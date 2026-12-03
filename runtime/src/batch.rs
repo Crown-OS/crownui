@@ -39,18 +39,21 @@ impl<T> RenderBatch<T> {
         for (id, layout) in self.text_uploads {
             renderer.upload_text(id, layout);
         }
-        for image in self.images {
-            if let Err(error) =
-                renderer.upload_image(image.id, image.width, image.height, &image.rgba)
-            {
-                tracing::error!("CUI0401: image {} rejected: {error}", image.id.0);
-            }
+        for image in &self.images {
+            upload_image(renderer, image);
         }
         let releases = Releases {
             text: self.text_releases,
             images: self.image_releases,
         };
         (self.ops, self.surface, releases)
+    }
+}
+
+/// Hands one image to `renderer`, logging it if the renderer rejects it.
+pub(crate) fn upload_image<R: Renderer>(renderer: &mut R, image: &ImageUpload) {
+    if let Err(error) = renderer.upload_image(image.id, image.width, image.height, &image.rgba) {
+        tracing::error!("CUI0401: image {} rejected: {error}", image.id.0);
     }
 }
 
