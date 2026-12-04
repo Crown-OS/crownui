@@ -143,6 +143,9 @@ fn the_wheel_nudges_the_value_by_notches_and_touchpad_pixels() {
                 delta,
                 position: Point::new(200.0, 39.0),
                 modifiers: Modifiers::NONE,
+                source: input::WheelSource::Wheel,
+                stop: false,
+                timestamp: std::time::Duration::ZERO,
             }))
             .unwrap();
     };

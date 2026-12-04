@@ -31,6 +31,9 @@ pub(crate) struct SeatDevices {
     pub(crate) pointer: Option<ThemedPointer>,
     touch: Option<WlTouch>,
     pub(crate) pointer_focus: Option<WindowId>,
+    /// The `wl_pointer.axis_source` of the current gesture; the source event arrives once per
+    /// gesture while the deltas keep coming, so the last one seen is kept here.
+    pub(crate) last_axis_source: Option<sctk::reexports::client::protocol::wl_pointer::AxisSource>,
     gestures: Option<SeatGestures>,
     pub(crate) text_input: Option<SeatTextInput>,
     pub(crate) data_device: Option<DataDevice>,
@@ -49,6 +52,7 @@ impl WaylandPlatform {
                     pointer: None,
                     touch: None,
                     pointer_focus: None,
+                    last_axis_source: None,
                     gestures: None,
                     text_input: self
                         .standard

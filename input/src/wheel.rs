@@ -1,3 +1,5 @@
+use std::time::Duration;
+
 use geometry::{Point, Vector};
 
 use crate::Modifiers;
@@ -12,6 +14,19 @@ pub enum WheelDelta {
     Lines(Vector),
 }
 
+/// What produced a scroll gesture, from `wl_pointer.axis_source`.
+#[derive(Debug, Default, Clone, Copy, PartialEq, Eq)]
+#[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]
+pub enum WheelSource {
+    /// A mouse wheel or another notched device.
+    #[default]
+    Wheel,
+    /// A touchpad two-finger scroll.
+    Finger,
+    /// A continuous device that is neither a wheel nor a touchpad.
+    Continuous,
+}
+
 /// A wheel or touchpad scroll, like the DOM's `WheelEvent`.
 #[derive(Debug, Clone, Copy, PartialEq)]
 #[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]
@@ -22,6 +37,12 @@ pub struct WheelEvent {
     pub position: Point,
     /// Modifiers held at the time.
     pub modifiers: Modifiers,
+    /// What produced the gesture.
+    pub source: WheelSource,
+    /// The gesture ended (the fingers lifted); no more deltas arrive until the next gesture.
+    pub stop: bool,
+    /// When the event happened, for velocity tracking.
+    pub timestamp: Duration,
 }
 
 impl WheelDelta {

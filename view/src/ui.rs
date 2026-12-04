@@ -358,14 +358,16 @@ impl Ui {
         self.cx.app_icons.take_requests()
     }
 
-    /// Whether a component asked for an animation frame (see [`Cx::request_animation_frame`]).
+    /// Whether a component asked for an animation frame (see [`Cx::request_animation_frame`])
+    /// or a scroll animation is running.
     pub fn wants_animation_frame(&self) -> bool {
-        !self.cx.animation_frames.is_empty()
+        !self.cx.animation_frames.is_empty() || self.dispatcher.scroll.animating()
     }
 
     /// Runs the queued animation-frame callbacks for the frame at `now`.
     pub fn run_animation_frames(&mut self, now: Duration) {
         self.cx.run_animation_frames(now);
+        self.run_scroll_momentum(now);
     }
 
     /// Whether the app asked to keep the system from idling (see [`Cx::set_idle_inhibited`]).

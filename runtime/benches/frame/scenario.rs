@@ -70,6 +70,9 @@ impl Scenario {
                     delta: WheelDelta::Pixels(Vector::new(0.0, step)),
                     position: center(fixture.viewport),
                     modifiers: Modifiers::NONE,
+                    source: input::WheelSource::Finger,
+                    stop: false,
+                    timestamp: app.now(),
                 }))?
             }
             Self::TextChange => {

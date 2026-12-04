@@ -2,7 +2,7 @@ use std::time::Duration;
 
 use geometry::{Point, Size, Vector};
 use graphics::{CreateRenderer, GraphicsBackend, GraphicsError, RecordingBackend};
-use input::{Keybind, Modifiers, PointerButton, PointerEvent};
+use input::{Keybind, Modifiers, PointerButton, PointerEvent, WheelDelta, WheelEvent, WheelSource};
 use runtime::InlineApp;
 use semantics::{Query, SemanticId, SemanticNode, UiAction};
 use taffy_layout::TaffyEngine;
@@ -193,6 +193,26 @@ impl<G: GraphicsBackend> TestApp<G> {
                 delta: Vector::new(0.0, dy),
             },
         )
+    }
+
+    /// Delivers a wheel or touchpad scroll at `(x, y)`, as the compositor reports it: the delta,
+    /// the source and whether the gesture stopped (the fingers lifted).
+    pub fn wheel(
+        &mut self,
+        x: f32,
+        y: f32,
+        delta: WheelDelta,
+        source: WheelSource,
+        stop: bool,
+    ) -> &mut Self {
+        self.deliver(WindowEvent::Wheel(WheelEvent {
+            delta,
+            position: Point::new(x, y),
+            modifiers: Modifiers::NONE,
+            source,
+            stop,
+            timestamp: self.app.now(),
+        }))
     }
 
     /// Drags the matching node to `(x, y)` in window coordinates.

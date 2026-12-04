@@ -17,4 +17,4 @@ pub use keyboard::KeyboardEvent;
 pub use modifiers::Modifiers;
 pub use pointer::{PointerButton, PointerEvent, PointerId, PointerType};
 pub use text_input::TextInputEvent;
-pub use wheel::{WheelDelta, WheelEvent};
+pub use wheel::{WheelDelta, WheelEvent, WheelSource};

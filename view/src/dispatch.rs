@@ -1,15 +1,17 @@
 use std::{collections::HashMap, time::Duration};
 
-use geometry::{Point, Vector};
+use geometry::{Point, Size, Vector};
 use gesture::{
     ArenaDecision, ClickConfig, ClickRecognizer, DragConfig, DragRecognizer, GestureArena,
-    GestureOutput, LongPressConfig, LongPressRecognizer, PinchRecognizer, Recognizer, Vote,
+    GestureOutput, LongPressConfig, LongPressRecognizer, PinchRecognizer, Recognizer,
+    VelocityTracker, Vote,
 };
 use input::{
     Key, KeyboardEvent, Modifiers, NamedKey, PointerButton, PointerEvent, PointerId,
-    TextInputEvent, TouchpadGesture, WheelEvent,
+    TextInputEvent, TouchpadGesture, WheelDelta, WheelEvent, WheelSource,
 };
 use layouting::Overflow;
+use motion::{Animation, Curve};
 use smallvec::SmallVec;
 
 use crate::{
@@ -20,7 +22,48 @@ use crate::{
     ui::Ui,
 };
 
-const WHEEL_LINE_HEIGHT: f32 = 40.0;
+/// Wheel steps glide to their target over this long; longer starts to lag behind fast notches.
+const WHEEL_ANIMATION_MILLIS: u64 = 120;
+/// Finger deltas scroll this much faster than the physical finger movement.
+const FINGER_SCROLL_FACTOR: f32 = 2.0;
+/// A fling slower than this never starts, in logical pixels per second.
+const MIN_FLING_SPEED: f32 = 50.0;
+/// A running fling ends once it decays below this speed.
+const FLING_STOP_SPEED: f32 = 10.0;
+/// How fast a fling loses speed: the velocity is multiplied by `e^(-FLING_DECAY * dt)`.
+const FLING_DECAY: f32 = 3.5;
+
+/// Pixels one wheel notch scrolls in a viewport of this many logical pixels; like GTK's
+/// `pow(page_size, 2/3)`, so a notch covers more of a taller page (about 71 px of 600).
+fn wheel_step(viewport: f32) -> f32 {
+    viewport.max(1.0).powf(2.0 / 3.0)
+}
+
+/// A touchpad fling: the decaying velocity a scroll container keeps after the fingers lift.
+#[derive(Debug, Clone, Copy)]
+pub(crate) struct Fling {
+    node: NodeId,
+    velocity: Vector,
+    last_frame: Duration,
+}
+
+/// Scroll animation state owned by [`Ui`]: wheel steps gliding to their targets and the kinetic
+/// fling after a touchpad gesture.
+#[derive(Default)]
+pub(crate) struct ScrollMomentum {
+    wheel_animations: HashMap<NodeId, Animation<Vector>>,
+    fling: Option<Fling>,
+    /// Velocity of the current touchpad gesture, fed with the scaled deltas.
+    tracker: VelocityTracker,
+    /// Where the current touchpad gesture has scrolled to; the tracker's position input.
+    gesture_position: Vector,
+}
+
+impl ScrollMomentum {
+    pub(crate) fn animating(&self) -> bool {
+        !self.wheel_animations.is_empty() || self.fling.is_some()
+    }
+}
 
 /// Which recognizer of a node an arena member is.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
@@ -87,6 +130,7 @@ pub(crate) struct Dispatcher {
     pub(crate) pressed: Option<NodeId>,
     pub(crate) last_pointer: Point,
     pub(crate) modifiers: Modifiers,
+    pub(crate) scroll: ScrollMomentum,
 }
 
 impl Ui {
@@ -374,6 +418,8 @@ impl Ui {
     pub(crate) fn pointer_down(&mut self, event: &PointerEvent) {
         self.dispatcher.last_pointer = event.position;
         self.dispatcher.modifiers = event.modifiers;
+        // A press interrupts a running fling, like the next axis event does.
+        self.dispatcher.scroll.fling = None;
         let path = self.hit_test(event.position);
         let pointer = event.pointer_id;
         let mut members: SmallVec<[GestureMember; 4]> = SmallVec::new();
@@ -565,39 +611,164 @@ impl Ui {
         if dom_event.is_default_prevented() {
             return;
         }
-        let delta = event.delta.to_pixels(WHEEL_LINE_HEIGHT);
-        self.scroll_nearest(&path, delta, synthetic);
+        let Some((node, viewport, max, current)) = self.scroll_container(&path) else {
+            return;
+        };
+        // A new gesture interrupts a running fling.
+        self.dispatcher.scroll.fling = None;
+        let delta = match event.delta {
+            WheelDelta::Pixels(pixels) => pixels,
+            WheelDelta::Lines(lines) => Vector::new(
+                lines.x * wheel_step(viewport.width),
+                lines.y * wheel_step(viewport.height),
+            ),
+        };
+        match event.source {
+            WheelSource::Finger => {
+                // Touchpads follow the finger at once; wheel animations do not mix with that.
+                self.dispatcher.scroll.wheel_animations.remove(&node);
+                let delta = delta * FINGER_SCROLL_FACTOR;
+                let momentum = &mut self.dispatcher.scroll;
+                momentum.gesture_position = momentum.gesture_position + delta;
+                momentum.tracker.add_sample(
+                    event.timestamp,
+                    Point::new(momentum.gesture_position.x, momentum.gesture_position.y),
+                );
+                if event.stop {
+                    let velocity = momentum.tracker.velocity();
+                    momentum.tracker.reset();
+                    momentum.gesture_position = Vector::ZERO;
+                    if velocity.x.abs().max(velocity.y.abs()) >= MIN_FLING_SPEED {
+                        momentum.fling = Some(Fling {
+                            node,
+                            velocity,
+                            last_frame: event.timestamp,
+                        });
+                    }
+                    return;
+                }
+                self.apply_scroll(node, current, max, current + delta, synthetic);
+            }
+            WheelSource::Wheel | WheelSource::Continuous => {
+                if matches!(event.delta, WheelDelta::Pixels(_)) {
+                    self.apply_scroll(node, current, max, current + delta, synthetic);
+                    return;
+                }
+                // Wheel steps glide to the accumulated target, so quick notches keep moving
+                // instead of restarting.
+                let momentum = &mut self.dispatcher.scroll;
+                let target = match momentum.wheel_animations.get(&node) {
+                    Some(running) => running.target() + delta,
+                    None => current + delta,
+                };
+                let target = Vector::new(target.x.clamp(0.0, max.x), target.y.clamp(0.0, max.y));
+                let animation = match momentum.wheel_animations.remove(&node) {
+                    Some(running) => running.retarget(
+                        event.timestamp,
+                        target,
+                        Curve::ease_out(WHEEL_ANIMATION_MILLIS),
+                    ),
+                    None => Animation::new(
+                        current,
+                        target,
+                        Vector::ZERO,
+                        event.timestamp,
+                        Curve::ease_out(WHEEL_ANIMATION_MILLIS),
+                    ),
+                };
+                momentum.wheel_animations.insert(node, animation);
+            }
+        }
     }
 
-    pub(crate) fn scroll_nearest(&mut self, path: &[NodeId], delta: Vector, synthetic: bool) {
-        let container = path.iter().copied().find(|node| {
+    /// The nearest scroll container on `path`, with its viewport size, scrollable extent and
+    /// current offset.
+    fn scroll_container(&self, path: &[NodeId]) -> Option<(NodeId, Size, Vector, Vector)> {
+        let node = path.iter().copied().find(|node| {
             self.cx
                 .tree
                 .get(*node)
                 .is_some_and(|element| element.style.layout.overflow == Overflow::Scroll)
-        });
-        let Some(node) = container else {
-            return;
-        };
-        let Some(element) = self.cx.tree.get(node) else {
-            return;
-        };
+        })?;
+        let (viewport, max, current) = self.scroll_state(node)?;
+        Some((node, viewport, max, current))
+    }
+
+    /// Viewport size, scrollable extent and current offset of the scroll container `node`.
+    fn scroll_state(&self, node: NodeId) -> Option<(Size, Vector, Vector)> {
+        let element = self.cx.tree.get(node)?;
         let geometry = element.geometry;
+        let viewport = geometry.rect.size;
         let max = Vector::new(
-            (geometry.content_size.width - geometry.rect.size.width).max(0.0),
-            (geometry.content_size.height - geometry.rect.size.height).max(0.0),
+            (geometry.content_size.width - viewport.width).max(0.0),
+            (geometry.content_size.height - viewport.height).max(0.0),
         );
-        let current = element.style.visual.content_offset;
-        let next = Vector::new(
-            (current.x + delta.x).clamp(0.0, max.x),
-            (current.y + delta.y).clamp(0.0, max.y),
-        );
+        Some((viewport, max, element.style.visual.content_offset))
+    }
+
+    /// Sets `node`'s content offset, clamped to `max`, and reports the scroll to its listeners;
+    /// returns whether the offset moved.
+    fn apply_scroll(
+        &mut self,
+        node: NodeId,
+        current: Vector,
+        max: Vector,
+        target: Vector,
+        synthetic: bool,
+    ) -> bool {
+        let next = Vector::new(target.x.clamp(0.0, max.x), target.y.clamp(0.0, max.y));
         if next == current {
-            return;
+            return false;
         }
         self.cx.apply_style(node, &StyleProp::ContentOffset(next));
         let mut scroll = Dispatchable::Scroll(Event::new(ScrollEvent { offset: next }, synthetic));
         self.bubble(node, &mut scroll);
+        true
+    }
+
+    /// Advances the wheel-step animations and the kinetic fling to `now`.
+    pub(crate) fn run_scroll_momentum(&mut self, now: Duration) {
+        let mut animations = std::mem::take(&mut self.dispatcher.scroll.wheel_animations);
+        for (node, animation) in animations.drain() {
+            let sample = animation.sample(now);
+            if let Some((_, max, current)) = self.scroll_state(node) {
+                self.apply_scroll(node, current, max, sample.value, false);
+            }
+            if !sample.finished {
+                self.dispatcher
+                    .scroll
+                    .wheel_animations
+                    .insert(node, animation);
+            }
+        }
+        if let Some(fling) = self.dispatcher.scroll.fling.take() {
+            let dt = now.saturating_sub(fling.last_frame).as_secs_f32();
+            let decay = (-FLING_DECAY * dt).exp();
+            let velocity = fling.velocity * decay;
+            let step = fling.velocity * ((1.0 - decay) / FLING_DECAY);
+            let mut alive = velocity.x.abs().max(velocity.y.abs()) >= FLING_STOP_SPEED;
+            if alive && dt > 0.0 {
+                alive = self
+                    .scroll_state(fling.node)
+                    .is_some_and(|(_, max, current)| {
+                        self.apply_scroll(fling.node, current, max, current + step, false)
+                    });
+            }
+            if alive {
+                self.dispatcher.scroll.fling = Some(Fling {
+                    velocity,
+                    last_frame: now,
+                    ..fling
+                });
+            }
+        }
+    }
+
+    pub(crate) fn scroll_nearest(&mut self, path: &[NodeId], delta: Vector, synthetic: bool) {
+        let Some((node, _, max, current)) = self.scroll_container(path) else {
+            return;
+        };
+        self.apply_scroll(node, current, max, current + delta, synthetic);
     }
 
     pub(crate) fn key_down(&mut self, event: &KeyboardEvent, synthetic: bool) {
