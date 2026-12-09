@@ -18,7 +18,7 @@ use crate::{
     },
     stack::hstack,
     text::text,
-    util::{interaction::Interaction, shared_prop::shared_prop, spring, themed::themed},
+    util::{interaction::Interaction, shared_prop::shared_prop, themed::themed},
 };
 
 /// The kind behind [`sidebar_item`](super::sidebar_item) and its siblings.
@@ -139,8 +139,7 @@ impl Kind for SidebarItemKind {
                     .shrink(bind(shown))
                     .min_w(0.0)
                     .ml(label_gap)
-                    .opacity(bind(shown))
-                    .transition(spring::smooth()),
+                    .opacity(bind(shown)),
             ),
         );
         if self.trailing_text.is_some() || self.trailing.is_some() {
@@ -156,8 +155,7 @@ impl Kind for SidebarItemKind {
                         .gap(TRAILING_GAP)
                         .shrink(0.0)
                         .ml(TRAILING_GAP)
-                        .opacity(bind(shown))
-                        .transition(spring::smooth()),
+                        .opacity(bind(shown)),
                 ),
             );
         }
@@ -167,8 +165,7 @@ impl Kind for SidebarItemKind {
                     fixed_icon(theme, body, TRAILING_SIZE, TRAILING_STROKE, |theme| {
                         theme.sidebar.icon
                     })
-                    .opacity(bind(shown))
-                    .transition(spring::smooth()),
+                    .opacity(bind(shown)),
                 ),
             );
         }
