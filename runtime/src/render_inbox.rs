@@ -2,9 +2,11 @@ use std::{ops::ControlFlow, time::Duration};
 
 use crossbeam_channel::{Receiver, TryRecvError};
 use graphics::Renderer;
+use view::ImageUpload;
 use windowing::SurfaceState;
 
 use crate::{
+    batch::upload_image,
     render::RenderTree,
     render_thread::{RenderMessage, merge_surface_state},
 };
@@ -17,6 +19,12 @@ pub(crate) struct RenderInbox {
     pub(crate) has_viewport: bool,
     pub(crate) paused: bool,
     pub(crate) ui_waits_for_frames: bool,
+    /// Images that arrived while paused. They reach the renderer when the window shows again:
+    /// a GPU upload that no frame follows is not cleaned up in full (Impeller on Vulkan frees
+    /// an upload's command resources when a frame is presented), so a camera feed in a hidden
+    /// window would fill GPU memory. Holding them here also drops a replaced image without
+    /// ever uploading it.
+    held_images: Vec<ImageUpload>,
 }
 
 impl RenderInbox {
@@ -54,6 +62,11 @@ impl RenderInbox {
             RenderMessage::Paused(paused) => {
                 tracing::debug!(paused, "render paused");
                 self.paused = paused;
+                if !paused {
+                    for image in self.held_images.drain(..) {
+                        upload_image(renderer, &image);
+                    }
+                }
                 self.dirty = true;
             }
             RenderMessage::AnimationFrames(waiting) => self.ui_waits_for_frames = waiting,
@@ -72,13 +85,27 @@ impl RenderInbox {
                 self.has_viewport = true;
                 self.dirty = true;
             }
-            RenderMessage::Batch(batch) => {
+            RenderMessage::Batch(mut batch) => {
+                if self.paused {
+                    self.held_images.append(&mut batch.images);
+                }
+                let held = &mut self.held_images;
+                batch.image_releases.retain(|id| {
+                    let Some(index) = held.iter().position(|image| image.id == *id) else {
+                        return true;
+                    };
+                    held.swap_remove(index);
+                    false
+                });
                 let (ops, surface_state, releases) = batch.upload(renderer);
                 if let Some(state) = surface_state {
                     merge_surface_state(&mut self.pending_surface, state);
                 }
                 tree.apply(ops, now, renderer);
                 tree.release_when_unused(releases);
+                // Free now, not with the next frame: a paused window draws no frames but
+                // still gets uploads, and a camera feed would fill GPU memory in seconds.
+                tree.flush_releases(renderer);
                 self.dirty = true;
             }
         }
@@ -89,7 +116,8 @@ impl RenderInbox {
 #[cfg(test)]
 mod tests {
     use geometry::TRANSPARENT;
-    use graphics::RecordingRenderer;
+    use graphics::{ImageId, RecordingRenderer};
+    use view::ImageUpload;
     use windowing::{
         SurfaceGeometry,
         dpi::{LogicalSize, ScaleFactor},
@@ -119,5 +147,87 @@ mod tests {
             inbox.pending_surface.and_then(|state| state.geometry),
             Some(geometry)
         );
+    }
+
+    fn frame_batch(
+        upload: u64,
+        release: Option<u64>,
+    ) -> RenderMessage<graphics::RecordingTextLayout> {
+        RenderMessage::Batch(Box::new(crate::batch::RenderBatch {
+            ops: Vec::new(),
+            text_uploads: Vec::new(),
+            text_releases: Vec::new(),
+            images: vec![ImageUpload {
+                id: ImageId(upload),
+                width: 1,
+                height: 1,
+                rgba: vec![0; 4],
+            }],
+            image_releases: release.map(ImageId).into_iter().collect(),
+            surface: None,
+        }))
+    }
+
+    #[test]
+    fn a_paused_window_uploads_only_the_newest_image_when_it_shows_again() {
+        let mut inbox = RenderInbox::default();
+        let mut tree = RenderTree::new(TRANSPARENT);
+        let mut renderer = RecordingRenderer::default();
+        let _ = inbox.receive(
+            RenderMessage::Paused(true),
+            &mut tree,
+            &mut renderer,
+            Duration::ZERO,
+        );
+        let _ = inbox.receive(
+            frame_batch(1, None),
+            &mut tree,
+            &mut renderer,
+            Duration::ZERO,
+        );
+        for frame in 2..100 {
+            let _ = inbox.receive(
+                frame_batch(frame, Some(frame - 1)),
+                &mut tree,
+                &mut renderer,
+                Duration::ZERO,
+            );
+        }
+
+        assert_eq!(
+            renderer.image_count(),
+            0,
+            "nothing reaches the GPU while paused"
+        );
+        let _ = inbox.receive(
+            RenderMessage::Paused(false),
+            &mut tree,
+            &mut renderer,
+            Duration::ZERO,
+        );
+        assert_eq!(renderer.image_count(), 1);
+    }
+
+    #[test]
+    fn a_shown_window_frees_replaced_images_without_waiting_for_a_frame() {
+        let mut inbox = RenderInbox::default();
+        let mut tree = RenderTree::new(TRANSPARENT);
+        let mut renderer = RecordingRenderer::default();
+        let _ = inbox.receive(
+            frame_batch(1, None),
+            &mut tree,
+            &mut renderer,
+            Duration::ZERO,
+        );
+        for frame in 2..100 {
+            let _ = inbox.receive(
+                frame_batch(frame, Some(frame - 1)),
+                &mut tree,
+                &mut renderer,
+                Duration::ZERO,
+            );
+        }
+
+        assert_eq!(renderer.image_count(), 1);
     }
 }

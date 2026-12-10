@@ -229,7 +229,8 @@ impl RenderTree {
         self.release_images_when_unused(releases.images);
     }
 
-    fn flush_releases<R: Renderer>(&mut self, renderer: &mut R) {
+    /// Frees the released text and images that no node draws anymore.
+    pub(crate) fn flush_releases<R: Renderer>(&mut self, renderer: &mut R) {
         if self.pending_text_releases.is_empty() && self.pending_image_releases.is_empty() {
             return;
         }
