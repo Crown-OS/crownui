@@ -4,23 +4,22 @@ expression: app.snapshot()
 ---
 ## semantics
 window @0,0 480x320
-  button "Allow" @24,24 82x34
+  button "Allow" @24,24 77x40
 
 ## layout
 stack @0,0 480x320 p-24 gap-12/12 w-100% h-100%
-stack > kit_button @24,24 82x34 flex-row pt-0 pr-20 pb-0 pl-20 h-34 rounded-17
-stack > kit_button > canvas @24,24 82x34 absolute
-stack > kit_button > stack[1] @24,24 82x34 absolute bg-#ffffff14 rounded-17 opacity-0
-stack > kit_button > stack[2] @24,24 82x34 absolute bg-#ffffff14 rounded-17 opacity-0
-stack > kit_button > stack[3] @44,32.6 42x16.8 flex-row
-stack > kit_button > stack[3] > text @44,32.6 42x16.8 
+stack > kit_button @24,24 77x40 flex-row pt-0 pr-16 pb-0 pl-16 h-40 rounded-20
+stack > kit_button > canvas @24,24 77x40 absolute
+stack > kit_button > stack[1] @24,24 77x40 absolute bg-#ffffff14 rounded-20 opacity-0
+stack > kit_button > stack[2] @40,35 45x18 flex-row
+stack > kit_button > stack[2] > text @40,35 45x18 
 
 ## frame
 clear #00000000
 layer
   layer at 24,24
     layer
-      fill 0,0 82x34 r17 gradient(#828fff42@0,#7170ff42@1)
-    layer at 20,8.6
+      fill 0,0 77x40 r20 gradient(#828fff42@0,#7170ff42@1)
+    layer at 16,11
       layer
         text "Allow" at 0,0

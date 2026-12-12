@@ -13,9 +13,9 @@ window @0,0 480x320
   text "How much room should CrownOS get?" @52,125.4 352.8x50.4
   text "Windows keeps everything it is using now." @52,181.8 344.4x16.8
   text "Disk controls go here." @52,218.6 376x16.8
-  separator @52,217 376x1
-  button "Back" @52,234 73.6x34
-  button "Continue" @320.8,234 107.2x34
+  separator @52,211 376x1
+  button "Back" @52,228 68x40
+  button "Continue" @322,228 106x40
 
 ## layout
 stack @0,0 480x320 p-24 gap-12/12 w-100% h-100%
@@ -42,26 +42,25 @@ stack > kit_wizard > kit_wizard_rail > stack[4] > stack @369,52 24x24 flex-row w
 stack > kit_wizard > kit_wizard_rail > stack[4] > stack > stack @364.5,47.5 33x33 absolute rounded-16.5
 stack > kit_wizard > kit_wizard_rail > stack[4] > stack > svg[1] @375,58 12x12 w-12 h-12
 stack > kit_wizard > kit_wizard_rail > stack[4] > text[1] @334,83 94x14.4 w-100%
-stack > kit_wizard > kit_wizard_page[1] @52,125.4 376x75.6 grow-1
+stack > kit_wizard > kit_wizard_page[1] @52,125.4 376x69.6 grow-1
 stack > kit_wizard > kit_wizard_page[1] > stack @52,125.4 376x73.2 gap-6/6
 stack > kit_wizard > kit_wizard_page[1] > stack > text @52,125.4 352.8x50.4 
 stack > kit_wizard > kit_wizard_page[1] > stack > text[1] @52,181.8 344.4x16.8 
 stack > kit_wizard > kit_wizard_page[1] > text[1] @52,218.6 376x16.8 
-stack > kit_wizard > kit_wizard_hairline[2] @52,217 376x1 h-1 bg-#23252aff
-stack > kit_wizard > stack[3] @52,234 376x34 flex-row gap-10/10
-stack > kit_wizard > stack[3] > kit_button @52,234 73.6x34 flex-row pt-0 pr-20 pb-0 pl-20 h-34 rounded-17
-stack > kit_wizard > stack[3] > kit_button > canvas @52,234 73.6x34 absolute
-stack > kit_wizard > stack[3] > kit_button > stack[1] @52,234 73.6x34 absolute bg-#ffffff14 rounded-17 opacity-0
-stack > kit_wizard > stack[3] > kit_button > stack[2] @52,234 73.6x34 absolute bg-#ffffff14 rounded-17 opacity-0
-stack > kit_wizard > stack[3] > kit_button > stack[3] @72,242.6 33.6x16.8 flex-row
-stack > kit_wizard > stack[3] > kit_button > stack[3] > text @72,242.6 33.6x16.8 
-stack > kit_wizard > stack[3] > spacer[1] @135.6,251 175.2x0 grow-1
-stack > kit_wizard > stack[3] > kit_button[2] @320.8,234 107.2x34 flex-row pt-0 pr-20 pb-0 pl-20 h-34 rounded-17
-stack > kit_wizard > stack[3] > kit_button[2] > canvas @320.8,234 107.2x34 absolute
-stack > kit_wizard > stack[3] > kit_button[2] > stack[1] @320.8,234 107.2x34 absolute bg-#ffffff14 rounded-17 opacity-0
-stack > kit_wizard > stack[3] > kit_button[2] > stack[2] @320.8,234 107.2x34 absolute bg-#ffffff14 rounded-17 opacity-0
-stack > kit_wizard > stack[3] > kit_button[2] > stack[3] @340.8,242.6 67.2x16.8 flex-row
-stack > kit_wizard > stack[3] > kit_button[2] > stack[3] > text @340.8,242.6 67.2x16.8 
+stack > kit_wizard > kit_wizard_hairline[2] @52,211 376x1 h-1 bg-#23252aff
+stack > kit_wizard > stack[3] @52,228 376x40 flex-row gap-10/10
+stack > kit_wizard > stack[3] > kit_button @52,228 68x40 flex-row pt-0 pr-16 pb-0 pl-16 h-40 rounded-20
+stack > kit_wizard > stack[3] > kit_button > stack @52,228 68x40 absolute rounded-20
+stack > kit_wizard > stack[3] > kit_button > canvas[1] @52,228 68x40 absolute
+stack > kit_wizard > stack[3] > kit_button > stack[2] @52,228 68x40 absolute bg-#191a1bff rounded-20 opacity-0
+stack > kit_wizard > stack[3] > kit_button > stack[3] @68,239 36x18 flex-row
+stack > kit_wizard > stack[3] > kit_button > stack[3] > text @68,239 36x18 
+stack > kit_wizard > stack[3] > spacer[1] @130,248 182x0 grow-1
+stack > kit_wizard > stack[3] > kit_button[2] @322,228 106x40 flex-row pt-0 pr-17 pb-0 pl-17 h-40 rounded-20
+stack > kit_wizard > stack[3] > kit_button[2] > canvas @322,228 106x40 absolute
+stack > kit_wizard > stack[3] > kit_button[2] > stack[1] @322,228 106x40 absolute bg-#ffffffff rounded-20 opacity-0
+stack > kit_wizard > stack[3] > kit_button[2] > stack[2] @339,239 72x18 flex-row
+stack > kit_wizard > stack[3] > kit_button[2] > stack[2] > text @339,239 72x18 
 
 ## frame
 clear #00000000
@@ -108,20 +107,27 @@ layer
           text "Windows keeps everything it is using now." at 0,0
       layer at 0,93.2
         text "Disk controls go here." at 0,0
-    layer at 28,193
+    layer at 28,187
       fill 0,0 376x1 #23252aff
-    layer at 28,210
+    layer at 28,204
       layer
+        layer clip 0,0 68x40 backdrop-blur4
         layer
-          fill 0,0 73.6x34 r17 gradient(#1c1c1fff@0,#1c1c1fff@1)
-          stroke1 0.5,0.5 72.6x33 r16.5 #23252aff
-        layer at 20,8.6
+          shadow 0,0 68x40 r20 #0000001a blur4 offset0,4
+          fill 0,0 68x40 r20 gradient(#ffffff0d@0,#ffffff0d@1)
+          stroke1 -0.5,-0.5 69x41 r20.5 #00000099
+          stroke1 0.5,0.5 67x39 r19.5 gradient(#ffffff12@0,#ffffff08@1)
+        layer at 16,11
           layer
             text "Back" at 0,0
-      layer at 83.6,17
-      layer at 268.8,0
+      layer at 78,20
+      layer at 270,0
         layer
-          fill 0,0 107.2x34 r17 gradient(#828fffff@0,#7170ffff@1)
-        layer at 20,8.6
+          shadow 0,0 106x40 r20 #00000003 blur2 offset0,5
+          shadow 0,0 106x40 r20 #0000000a blur2 offset0,3
+          shadow 0,0 106x40 r20 #00000012 blur1 offset0,1
+          shadow 0,0 106x40 r20 #00000014 blur1 offset0,0
+          fill 0,0 106x40 r20 gradient(#e5e5e6ff@0,#e5e5e6ff@1)
+        layer at 17,11
           layer
             text "Continue" at 0,0

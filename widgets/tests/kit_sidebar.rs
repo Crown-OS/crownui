@@ -412,7 +412,7 @@ fn a_header_row_hugs_the_window_top_and_the_card_by_the_layout_padding() {
     assert_eq!((search.origin.x, search.origin.y), (266.0, 6.0));
     assert_eq!(new.origin.x + new.size.width, 794.0);
     let content = app.find(text_query("content")).bounds;
-    assert_eq!(content.origin.y, 6.0 + 34.0 + 6.0);
+    assert_eq!(content.origin.y, 6.0 + search.size.height + 6.0);
 }
 
 fn search_header(width: f32) -> TestApp {

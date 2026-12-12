@@ -6,32 +6,41 @@ clear #00000000
 layer
   layer at 24,24
     layer
-      fill 0,0 98.8x34 r17 gradient(#828fffff@0,#7170ffff@1)
-    layer at 20,8.6
+      shadow 0,0 97x40 r20 #00000003 blur2 offset0,5
+      shadow 0,0 97x40 r20 #0000000a blur2 offset0,3
+      shadow 0,0 97x40 r20 #00000012 blur1 offset0,1
+      shadow 0,0 97x40 r20 #00000014 blur1 offset0,0
+      fill 0,0 97x40 r20 gradient(#e5e5e6ff@0,#e5e5e6ff@1)
+    layer at 17,11
       layer
         text "Primary" at 0,0
-  layer at 24,66
+  layer at 24,72
+    layer clip 0,0 113x40 backdrop-blur4
     layer
-      fill 0,0 115.6x34 r17 gradient(#1c1c1fff@0,#1c1c1fff@1)
-      stroke1 0.5,0.5 114.6x33 r16.5 #23252aff
-    layer at 20,8.6
+      shadow 0,0 113x40 r20 #0000001a blur4 offset0,4
+      fill 0,0 113x40 r20 gradient(#ffffff0d@0,#ffffff0d@1)
+      stroke1 -0.5,-0.5 114x41 r20.5 #00000099
+      stroke1 0.5,0.5 112x39 r19.5 gradient(#ffffff12@0,#ffffff08@1)
+    layer at 16,11
       layer
         text "Secondary" at 0,0
-  layer at 24,108
-    layer
-      fill 0,0 82x34 r17 gradient(#00000000@0,#00000000@1)
-    layer at 20,8.6
+  layer at 24,120
+    layer at 16,11
       layer
         text "Ghost" at 0,0
-  layer at 24,150
+  layer at 24,168
     layer
-      fill 0,0 132.4x34 r17 gradient(#eb5757ff@0,#eb5757ff@1)
-    layer at 20,8.6
+      shadow 0,0 131x40 r20 #00000003 blur2 offset0,5
+      shadow 0,0 131x40 r20 #0000000a blur2 offset0,3
+      shadow 0,0 131x40 r20 #00000012 blur1 offset0,1
+      shadow 0,0 131x40 r20 #00000014 blur1 offset0,0
+      fill 0,0 131x40 r20 gradient(#ed6464ff@0,#eb5757ff@1)
+    layer at 16,11
       layer
         text "Destructive" at 0,0
-  layer at 24,192
+  layer at 24,216
     layer
-      fill 0,0 90.4x34 r17 gradient(#828fff42@0,#7170ff42@1)
-    layer at 20,8.6
+      fill 0,0 86x40 r20 gradient(#828fff42@0,#7170ff42@1)
+    layer at 16,11
       layer
         text "Tinted" at 0,0

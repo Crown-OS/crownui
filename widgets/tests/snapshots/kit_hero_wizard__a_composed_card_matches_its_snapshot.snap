@@ -9,7 +9,7 @@ window @0,0 1000x700
   text "After selecting the disk, click Next" @457,167.4 324x18
   progress_bar value="step 2 of 4" @457,211.4 452x5
   text "Disk A" @457,242.4 452x16.8
-  button "Next step" @457,569 452x34
+  button "Next step" @457,563 452x40
 
 ## layout
 kit_hero_wizard @0,0 1000x700 w-100% h-100% bg-#08090aff
@@ -40,13 +40,12 @@ kit_hero_wizard > kit_soft_shadow > kit_pane > stack[2] > stack > stack > kit_st
 kit_hero_wizard > kit_soft_shadow > kit_pane > stack[2] > stack > stack > kit_step_bar[2] > stack[3] > stack > canvas @803.5,211.4 105.5x5 absolute
 kit_hero_wizard > kit_soft_shadow > kit_pane > stack[2] > stack > stack[1] @457,242.4 452x16.8 
 kit_hero_wizard > kit_soft_shadow > kit_pane > stack[2] > stack > stack[1] > text @457,242.4 452x16.8 
-kit_hero_wizard > kit_soft_shadow > kit_pane > stack[2] > stack > spacer[2] @457,259.2 452x309.8 grow-1
-kit_hero_wizard > kit_soft_shadow > kit_pane > stack[2] > stack > kit_button[3] @457,569 452x34 flex-row pt-0 pr-20 pb-0 pl-20 h-34 rounded-17
-kit_hero_wizard > kit_soft_shadow > kit_pane > stack[2] > stack > kit_button[3] > canvas @457,569 452x34 absolute
-kit_hero_wizard > kit_soft_shadow > kit_pane > stack[2] > stack > kit_button[3] > stack[1] @457,569 452x34 absolute bg-#ffffff14 rounded-17 opacity-0
-kit_hero_wizard > kit_soft_shadow > kit_pane > stack[2] > stack > kit_button[3] > stack[2] @457,569 452x34 absolute bg-#ffffff14 rounded-17 opacity-0
-kit_hero_wizard > kit_soft_shadow > kit_pane > stack[2] > stack > kit_button[3] > stack[3] @645.2,577.6 75.6x16.8 flex-row
-kit_hero_wizard > kit_soft_shadow > kit_pane > stack[2] > stack > kit_button[3] > stack[3] > text @645.2,577.6 75.6x16.8 
+kit_hero_wizard > kit_soft_shadow > kit_pane > stack[2] > stack > spacer[2] @457,259.2 452x303.8 grow-1
+kit_hero_wizard > kit_soft_shadow > kit_pane > stack[2] > stack > kit_button[3] @457,563 452x40 flex-row pt-0 pr-17 pb-0 pl-17 h-40 rounded-20
+kit_hero_wizard > kit_soft_shadow > kit_pane > stack[2] > stack > kit_button[3] > canvas @457,563 452x40 absolute
+kit_hero_wizard > kit_soft_shadow > kit_pane > stack[2] > stack > kit_button[3] > stack[1] @457,563 452x40 absolute bg-#ffffffff rounded-20 opacity-0
+kit_hero_wizard > kit_soft_shadow > kit_pane > stack[2] > stack > kit_button[3] > stack[2] @642.5,574 81x18 flex-row
+kit_hero_wizard > kit_soft_shadow > kit_pane > stack[2] > stack > kit_button[3] > stack[2] > text @642.5,574 81x18 
 
 ## frame
 clear #00000000
@@ -96,9 +95,13 @@ layer
             layer at 0,145.4
               layer
                 text "Disk A" at 0,0
-            layer at 0,472
+            layer at 0,466
               layer
-                fill 0,0 452x34 r17 gradient(#828fffff@0,#7170ffff@1)
-              layer at 188.2,8.6
+                shadow 0,0 452x40 r20 #00000003 blur2 offset0,5
+                shadow 0,0 452x40 r20 #0000000a blur2 offset0,3
+                shadow 0,0 452x40 r20 #00000012 blur1 offset0,1
+                shadow 0,0 452x40 r20 #00000014 blur1 offset0,0
+                fill 0,0 452x40 r20 gradient(#e5e5e6ff@0,#e5e5e6ff@1)
+              layer at 185.5,11
                 layer
                   text "Next step" at 0,0

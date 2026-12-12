@@ -1,6 +1,5 @@
 ---
 source: widgets/tests/kit_wizard.rs
-assertion_line: 341
 expression: app.frame_snapshot()
 ---
 clear #00000000
@@ -56,20 +55,27 @@ layer
             text "controls" at 0,0
         layer
           layer
-  layer at 28,521
+  layer at 28,515
     fill 0,0 744x1 #23252aff
-  layer at 28,538
+  layer at 28,532
     layer
+      layer clip 0,0 68x40 backdrop-blur4
       layer
-        fill 0,0 73.6x34 r17 gradient(#1c1c1fff@0,#1c1c1fff@1)
-        stroke1 0.5,0.5 72.6x33 r16.5 #23252aff
-      layer at 20,8.6
+        shadow 0,0 68x40 r20 #0000001a blur4 offset0,4
+        fill 0,0 68x40 r20 gradient(#ffffff0d@0,#ffffff0d@1)
+        stroke1 -0.5,-0.5 69x41 r20.5 #00000099
+        stroke1 0.5,0.5 67x39 r19.5 gradient(#ffffff12@0,#ffffff08@1)
+      layer at 16,11
         layer
           text "Back" at 0,0
-    layer at 83.6,17
-    layer at 636.8,0
+    layer at 78,20
+    layer at 638,0
       layer
-        fill 0,0 107.2x34 r17 gradient(#828fffff@0,#7170ffff@1)
-      layer at 20,8.6
+        shadow 0,0 106x40 r20 #00000003 blur2 offset0,5
+        shadow 0,0 106x40 r20 #0000000a blur2 offset0,3
+        shadow 0,0 106x40 r20 #00000012 blur1 offset0,1
+        shadow 0,0 106x40 r20 #00000014 blur1 offset0,0
+        fill 0,0 106x40 r20 gradient(#e5e5e6ff@0,#e5e5e6ff@1)
+      layer at 17,11
         layer
           text "Continue" at 0,0

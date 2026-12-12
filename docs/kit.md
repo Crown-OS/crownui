@@ -125,7 +125,7 @@ Use `theme.with(..)` to copy out one color instead of `theme.get(..)`, which cop
 | Field | Type | What it colors |
 |---|---|---|
 | `mode` | `ThemeMode` | Which palette this is, light or dark. Read only for the direction of a shadow or tint. |
-| `accent` | `GradientStops` | The accent gradient: toggle on state, slider fill, selected radio, focus rings, primary buttons. |
+| `accent` | `GradientStops` | The accent gradient: toggle on state, slider fill, selected radio, focus rings, tinted buttons. |
 | `surface` | `SurfaceColors` | Window background, raised and sunken surfaces, borders, hairlines, hover wash and shadow. |
 | `text` | `TextColors` | Text from primary to disabled, text on the accent, and two icon strokes. |
 | `control` | `ControlColors` | The slider track, the toggle knob and slider thumb, and the knob shadow. |

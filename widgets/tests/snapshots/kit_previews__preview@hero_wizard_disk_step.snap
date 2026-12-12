@@ -11,7 +11,7 @@ window @0,0 480x320
   text "Samsung SSD 990 PRO 1 TB" @449,222.4 229.6x44.8
   separator @449,267.2 229.6x1
   text "WD Blue SN580 500 GB" @449,268.2 229.6x44.8
-  button "Next step" [offscreen] @448,530 452x34
+  button "Next step" [offscreen] @448,524 452x40
 
 ## layout
 stack @0,0 480x320 p-24 gap-12/12 w-100% h-100%
@@ -47,13 +47,12 @@ stack > kit_hero_wizard > kit_soft_shadow > kit_pane > stack[2] > stack > stack[
 stack > kit_hero_wizard > kit_soft_shadow > kit_pane > stack[2] > stack > stack[1] > kit_card > kit_divider[1] @449,267.2 229.6x1 h-1
 stack > kit_hero_wizard > kit_soft_shadow > kit_pane > stack[2] > stack > stack[1] > kit_card > kit_divider[1] > stack @449,267.2 229.6x1 absolute h-1 bg-#23252aff
 stack > kit_hero_wizard > kit_soft_shadow > kit_pane > stack[2] > stack > stack[1] > kit_card > text[2] @449,268.2 229.6x44.8 p-14
-stack > kit_hero_wizard > kit_soft_shadow > kit_pane > stack[2] > stack > spacer[2] @448,314 452x216 grow-1
-stack > kit_hero_wizard > kit_soft_shadow > kit_pane > stack[2] > stack > kit_button[3] @448,530 452x34 flex-row pt-0 pr-20 pb-0 pl-20 h-34 rounded-17
-stack > kit_hero_wizard > kit_soft_shadow > kit_pane > stack[2] > stack > kit_button[3] > canvas @448,530 452x34 absolute
-stack > kit_hero_wizard > kit_soft_shadow > kit_pane > stack[2] > stack > kit_button[3] > stack[1] @448,530 452x34 absolute bg-#ffffff14 rounded-17 opacity-0
-stack > kit_hero_wizard > kit_soft_shadow > kit_pane > stack[2] > stack > kit_button[3] > stack[2] @448,530 452x34 absolute bg-#ffffff14 rounded-17 opacity-0
-stack > kit_hero_wizard > kit_soft_shadow > kit_pane > stack[2] > stack > kit_button[3] > stack[3] @636.2,538.6 75.6x16.8 flex-row
-stack > kit_hero_wizard > kit_soft_shadow > kit_pane > stack[2] > stack > kit_button[3] > stack[3] > text @636.2,538.6 75.6x16.8 
+stack > kit_hero_wizard > kit_soft_shadow > kit_pane > stack[2] > stack > spacer[2] @448,314 452x210 grow-1
+stack > kit_hero_wizard > kit_soft_shadow > kit_pane > stack[2] > stack > kit_button[3] @448,524 452x40 flex-row pt-0 pr-17 pb-0 pl-17 h-40 rounded-20
+stack > kit_hero_wizard > kit_soft_shadow > kit_pane > stack[2] > stack > kit_button[3] > canvas @448,524 452x40 absolute
+stack > kit_hero_wizard > kit_soft_shadow > kit_pane > stack[2] > stack > kit_button[3] > stack[1] @448,524 452x40 absolute bg-#ffffffff rounded-20 opacity-0
+stack > kit_hero_wizard > kit_soft_shadow > kit_pane > stack[2] > stack > kit_button[3] > stack[2] @633.5,535 81x18 flex-row
+stack > kit_hero_wizard > kit_soft_shadow > kit_pane > stack[2] > stack > kit_button[3] > stack[2] > text @633.5,535 81x18 
 
 ## frame
 clear #00000000
@@ -116,9 +115,13 @@ layer
                       fill 0,0 229.6x1 #23252aff
                   layer at 1,46.8
                     text "WD Blue SN580 500 GB" at 14,14
-              layer at 0,472
+              layer at 0,466
                 layer
-                  fill 0,0 452x34 r17 gradient(#828fffff@0,#7170ffff@1)
-                layer at 188.2,8.6
+                  shadow 0,0 452x40 r20 #00000003 blur2 offset0,5
+                  shadow 0,0 452x40 r20 #0000000a blur2 offset0,3
+                  shadow 0,0 452x40 r20 #00000012 blur1 offset0,1
+                  shadow 0,0 452x40 r20 #00000014 blur1 offset0,0
+                  fill 0,0 452x40 r20 gradient(#e5e5e6ff@0,#e5e5e6ff@1)
+                layer at 185.5,11
                   layer
                     text "Next step" at 0,0

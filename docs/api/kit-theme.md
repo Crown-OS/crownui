@@ -86,7 +86,7 @@ In dark mode, `theme.token("--color-bg-primary")` returns the original color. Us
 
 - `mode` (`ThemeMode`): Which palette this is, `ThemeMode::Light` or `ThemeMode::Dark`. Widgets read it only for the direction of a shadow or tint.
 
-- `accent` (`GradientStops`): The accent gradient: toggle on state, slider fill, selected radio, focus rings and primary buttons.
+- `accent` (`GradientStops`): The accent gradient: toggle on state, slider fill, selected radio, focus rings and tinted buttons.
 
 - `surface` (`SurfaceColors`): The stack of backgrounds a window is built from, ordered by elevation, plus the lines between them. Slots:
   - `bg` (`Color`): The window's own background.

@@ -41,7 +41,7 @@ fn screen() -> impl View {
     component(|cx| {
         provide_configured_theme(cx);
         vstack((
-            button("Save").variant(ButtonVariant::Primary),
+            button("Save").variant(ButtonVariant::Tinted),
             sidebar(sidebar_item("Inbox", icons::INBOX, true), text("page")).h(200.0),
         ))
     })
@@ -55,7 +55,7 @@ fn an_appearance_value_reaches_the_painted_widgets() {
     app.settle();
     let frame = app.frame_snapshot();
     let theme = Theme::for_mode(ThemeMode::Light, AccentColor::Green);
-    let green = accent_stops(AccentColor::Green);
+    let green = accent_stops(AccentColor::Green).fade(0.18);
     assert!(
         frame.contains(&format!(
             "gradient({}@0,{}@1)",

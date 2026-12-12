@@ -27,7 +27,7 @@ button("Save")
     .on_click(move |cx, _| saved.set(cx, true))
 ```
 
-Enter and Space click a focused button. Hover and press are washes of the palette's hover color.
+Enter and Space click a focused button. Hover changes the fill. The button scales to 97% over 160 ms while pressed. Its neighbors stay in place.
 
 ### Variants
 
@@ -35,8 +35,8 @@ Enter and Space click a focused button. Hover and press are washes of the palett
 
 | Variant | Look | Use it for |
 |---|---|---|
-| `Primary` | The accent gradient, lettered in `text.on_accent`. | The one main action of a surface. Use one per surface. |
-| `Secondary` | A bordered chip. | Everyday actions. |
+| `Primary` | A high-contrast pill with a layered shadow. | The one main action of a surface. Use one per surface. |
+| `Secondary` | A fine border and soft shadow. In dark mode the fill is translucent. | Everyday actions. |
 | `Tinted` | A wash of the accent, lettered in the accent. | A highlighted action that is not the main one. |
 | `Ghost` | No fill until hovered. | Toolbars and tertiary actions. |
 | `Destructive` | A red fill. | Actions that destroy something. |
@@ -52,13 +52,13 @@ hstack((
 
 ### Sizes
 
-`.control_size(ButtonSize)` sets height, padding, corner and text size as one choice. The default is `Medium`.
+`.control_size(ButtonSize)` sets height, padding, corner and text size as one choice. The default is `Medium`. Primary text buttons reserve one more pixel on each side for the border.
 
 | Size | Height | Notes |
 |---|---|---|
-| `Small` | 28px | Dense toolbars and table rows. |
-| `Medium` | 34px | The height of a text field, so a button lines up with an input beside it. |
-| `Icon` | 28px | A rounded square that shows only its icon. `icon_button` uses it. |
+| `Small` | 32px | 13px text, 12px side padding and an 8px icon gap. |
+| `Medium` | 40px | 15px text, 16px side padding and a 6px icon gap. |
+| `Icon` | 32px | A rounded square that shows only its icon. `icon_button` uses it. |
 
 `ButtonSize::height()` returns the height in logical pixels, for laying out something next to a button.
 

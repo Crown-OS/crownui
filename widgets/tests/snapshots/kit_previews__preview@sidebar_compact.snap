@@ -1,6 +1,5 @@
 ---
 source: widgets/tests/kit_previews.rs
-assertion_line: 10
 expression: app.snapshot()
 ---
 ## semantics
@@ -12,7 +11,7 @@ window @0,0 480x320
   menu_item "Tasks" @42,146 32x36
   separator @42,188 32x12
   menu_item "Settings" @42,206 32x36
-  button "Toggle sidebar" @86,30 157.6x34
+  button "Toggle sidebar" @86,30 158x40
 
 ## layout
 stack @0,0 480x320 p-24 gap-12/12 w-100% h-100%
@@ -70,12 +69,12 @@ stack > kit_sidebar_shell > kit_sidebar_menu > kit_sidebar_item[3] > stack[4] @8
 stack > kit_sidebar_shell > kit_sidebar_menu > kit_sidebar_item[3] > stack[4] > show @80,212.8 0x0 
 stack > kit_sidebar_shell > kit_sidebar_menu > kit_sidebar_item[3] > stack[4] > show > stack @80,212.8 0x0 
 stack > kit_sidebar_shell > kit_sidebar_card[1] @86,30 364x260 grow-1 bg-#08090aff rounded-16
-stack > kit_sidebar_shell > kit_sidebar_card[1] > kit_button @86,30 157.6x34 flex-row pt-0 pr-20 pb-0 pl-20 h-34 rounded-17
-stack > kit_sidebar_shell > kit_sidebar_card[1] > kit_button > canvas @86,30 157.6x34 absolute
-stack > kit_sidebar_shell > kit_sidebar_card[1] > kit_button > stack[1] @86,30 157.6x34 absolute bg-#ffffff14 rounded-17 opacity-0
-stack > kit_sidebar_shell > kit_sidebar_card[1] > kit_button > stack[2] @86,30 157.6x34 absolute bg-#ffffff14 rounded-17 opacity-0
-stack > kit_sidebar_shell > kit_sidebar_card[1] > kit_button > stack[3] @106,38.6 117.6x16.8 flex-row
-stack > kit_sidebar_shell > kit_sidebar_card[1] > kit_button > stack[3] > text @106,38.6 117.6x16.8 
+stack > kit_sidebar_shell > kit_sidebar_card[1] > kit_button @86,30 158x40 flex-row pt-0 pr-16 pb-0 pl-16 h-40 rounded-20
+stack > kit_sidebar_shell > kit_sidebar_card[1] > kit_button > stack @86,30 158x40 absolute rounded-20
+stack > kit_sidebar_shell > kit_sidebar_card[1] > kit_button > canvas[1] @86,30 158x40 absolute
+stack > kit_sidebar_shell > kit_sidebar_card[1] > kit_button > stack[2] @86,30 158x40 absolute bg-#191a1bff rounded-20 opacity-0
+stack > kit_sidebar_shell > kit_sidebar_card[1] > kit_button > stack[3] @102,41 126x18 flex-row
+stack > kit_sidebar_shell > kit_sidebar_card[1] > kit_button > stack[3] > text @102,41 126x18 
 
 ## frame
 clear #00000000
@@ -136,10 +135,13 @@ layer
       fill 0,0 364x260 r16 #08090aff
       stroke1 0.5,0.5 363x259 r15.5 #23252aff
       layer
+        layer clip 0,0 158x40 backdrop-blur4
         layer
-          fill 0,0 157.6x34 r17 gradient(#1c1c1fff@0,#1c1c1fff@1)
-          stroke1 0.5,0.5 156.6x33 r16.5 #23252aff
-        layer at 20,8.6
+          shadow 0,0 158x40 r20 #0000001a blur4 offset0,4
+          fill 0,0 158x40 r20 gradient(#ffffff0d@0,#ffffff0d@1)
+          stroke1 -0.5,-0.5 159x41 r20.5 #00000099
+          stroke1 0.5,0.5 157x39 r19.5 gradient(#ffffff12@0,#ffffff08@1)
+        layer at 16,11
           layer
             text "Toggle sidebar" at 0,0
 layer at 42,42

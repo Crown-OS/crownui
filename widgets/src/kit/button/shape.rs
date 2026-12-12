@@ -13,7 +13,7 @@ pub enum ButtonShape {
 impl ButtonShape {
     pub(super) const fn radius(self, size: ButtonSize, height: f32) -> f32 {
         match self {
-            Self::Sized => size.radius(),
+            Self::Sized => size.radius(height),
             Self::Pill => height / 2.0,
         }
     }

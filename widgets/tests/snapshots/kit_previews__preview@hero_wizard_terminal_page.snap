@@ -6,7 +6,7 @@ expression: app.snapshot()
 window @0,0 480x320
   image @183,263 96x96
   text "Installation complete" @448,58 327.6x31.2
-  button "Restart now" [offscreen] @448,530 452x34
+  button "Restart now" [offscreen] @448,524 452x40
 
 ## layout
 stack @0,0 480x320 p-24 gap-12/12 w-100% h-100%
@@ -23,13 +23,12 @@ stack > kit_hero_wizard > kit_soft_shadow > kit_pane > stack[2] > stack @448,58 
 stack > kit_hero_wizard > kit_soft_shadow > kit_pane > stack[2] > stack > stack @448,58 452x31.2 gap-8/8
 stack > kit_hero_wizard > kit_soft_shadow > kit_pane > stack[2] > stack > stack > text @448,58 327.6x31.2 
 stack > kit_hero_wizard > kit_soft_shadow > kit_pane > stack[2] > stack > stack[1] @448,115.2 452x0 
-stack > kit_hero_wizard > kit_soft_shadow > kit_pane > stack[2] > stack > spacer[2] @448,115.2 452x414.8 grow-1
-stack > kit_hero_wizard > kit_soft_shadow > kit_pane > stack[2] > stack > kit_button[3] @448,530 452x34 flex-row pt-0 pr-20 pb-0 pl-20 h-34 rounded-17
-stack > kit_hero_wizard > kit_soft_shadow > kit_pane > stack[2] > stack > kit_button[3] > canvas @448,530 452x34 absolute
-stack > kit_hero_wizard > kit_soft_shadow > kit_pane > stack[2] > stack > kit_button[3] > stack[1] @448,530 452x34 absolute bg-#ffffff14 rounded-17 opacity-0
-stack > kit_hero_wizard > kit_soft_shadow > kit_pane > stack[2] > stack > kit_button[3] > stack[2] @448,530 452x34 absolute bg-#ffffff14 rounded-17 opacity-0
-stack > kit_hero_wizard > kit_soft_shadow > kit_pane > stack[2] > stack > kit_button[3] > stack[3] @627.8,538.6 92.4x16.8 flex-row
-stack > kit_hero_wizard > kit_soft_shadow > kit_pane > stack[2] > stack > kit_button[3] > stack[3] > text @627.8,538.6 92.4x16.8 
+stack > kit_hero_wizard > kit_soft_shadow > kit_pane > stack[2] > stack > spacer[2] @448,115.2 452x408.8 grow-1
+stack > kit_hero_wizard > kit_soft_shadow > kit_pane > stack[2] > stack > kit_button[3] @448,524 452x40 flex-row pt-0 pr-17 pb-0 pl-17 h-40 rounded-20
+stack > kit_hero_wizard > kit_soft_shadow > kit_pane > stack[2] > stack > kit_button[3] > canvas @448,524 452x40 absolute
+stack > kit_hero_wizard > kit_soft_shadow > kit_pane > stack[2] > stack > kit_button[3] > stack[1] @448,524 452x40 absolute bg-#ffffffff rounded-20 opacity-0
+stack > kit_hero_wizard > kit_soft_shadow > kit_pane > stack[2] > stack > kit_button[3] > stack[2] @624.5,535 99x18 flex-row
+stack > kit_hero_wizard > kit_soft_shadow > kit_pane > stack[2] > stack > kit_button[3] > stack[2] > text @624.5,535 99x18 
 
 ## frame
 clear #00000000
@@ -58,9 +57,13 @@ layer
               layer
                 layer
                   text "Installation complete" at 0,0
-              layer at 0,472
+              layer at 0,466
                 layer
-                  fill 0,0 452x34 r17 gradient(#828fffff@0,#7170ffff@1)
-                layer at 179.8,8.6
+                  shadow 0,0 452x40 r20 #00000003 blur2 offset0,5
+                  shadow 0,0 452x40 r20 #0000000a blur2 offset0,3
+                  shadow 0,0 452x40 r20 #00000012 blur1 offset0,1
+                  shadow 0,0 452x40 r20 #00000014 blur1 offset0,0
+                  fill 0,0 452x40 r20 gradient(#e5e5e6ff@0,#e5e5e6ff@1)
+                layer at 176.5,11
                   layer
                     text "Restart now" at 0,0

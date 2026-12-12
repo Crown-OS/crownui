@@ -26,10 +26,6 @@ fn hex(color: Color) -> String {
     format!("#{red:02x}{green:02x}{blue:02x}{alpha:02x}")
 }
 
-fn flat_gradient(color: Color) -> String {
-    format!("gradient({0}@0,{0}@1)", hex(color))
-}
-
 fn gradient(start: Color, end: Color) -> String {
     format!("gradient({}@0,{}@1)", hex(start), hex(end))
 }
@@ -48,11 +44,11 @@ fn selected_row() -> impl View {
 }
 
 #[test]
-fn a_primary_button_paints_the_configured_accent_gradient() {
+fn a_tinted_button_paints_the_configured_accent_gradient() {
     for accent in ALL_ACCENTS {
         let theme = Theme::for_mode(ThemeMode::Dark, accent);
-        let stops = theme.accent;
-        let frame = frame_of(theme, button("Save").variant(ButtonVariant::Primary));
+        let stops = theme.accent.fade(0.26);
+        let frame = frame_of(theme, button("Save").variant(ButtonVariant::Tinted));
         assert!(
             frame.contains(&gradient(stops.start, stops.end)),
             "{accent:?}: {frame}"
@@ -177,7 +173,7 @@ fn the_destructive_fill_ignores_the_accent() {
             let theme = Theme::for_mode(mode, accent);
             let frame = frame_of(theme, button("Delete").variant(ButtonVariant::Destructive));
             assert!(
-                frame.contains(&flat_gradient(theme.status.danger_bg)),
+                frame.contains(&format!("{}@1)", hex(theme.status.danger_bg))),
                 "{mode:?} {accent:?}: {frame}"
             );
             fills.push(frame);
@@ -191,14 +187,14 @@ fn switching_the_accent_at_runtime_repaints_accent_surfaces() {
     let mut app = TestApp::new(component(|cx| {
         let theme = provide_theme(cx, Theme::for_mode(ThemeMode::Dark, AccentColor::Purple));
         vstack((
-            button("Save").variant(ButtonVariant::Primary),
+            button("Save").variant(ButtonVariant::Tinted),
             button("Green").on_click(move |cx, _| {
                 theme.set(cx, Theme::for_mode(ThemeMode::Dark, AccentColor::Green));
             }),
         ))
     }));
-    let purple = Theme::dark().accent;
-    let green = accent_stops(AccentColor::Green);
+    let purple = Theme::dark().accent.fade(0.26);
+    let green = accent_stops(AccentColor::Green).fade(0.26);
     assert!(
         app.frame_snapshot()
             .contains(&gradient(purple.start, purple.end))
