@@ -87,8 +87,9 @@ pub const fn accent_stops(accent: AccentColor) -> GradientStops {
     }
 }
 
-/// The CrownOS purple, the accent before the user picks one.
-pub const DEFAULT_ACCENT: GradientStops = accent_stops(AccentColor::Purple);
+/// The dark theme uses the accent hover color at the top and the base color at the bottom.
+pub const DEFAULT_ACCENT: GradientStops =
+    GradientStops::new(super::dark::ACCENT_HOVER, super::dark::ACCENT);
 
 #[cfg(test)]
 mod tests {

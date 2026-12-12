@@ -94,11 +94,11 @@ fn the_off_track_paints_the_palette_gradient_with_the_knob_two_pixels_in() {
     let mut app = lone_toggle(Theme::dark());
     let frame = settled_frame(&mut app);
     assert!(
-        frame.contains("fill 0,0 48x24 r12 gradient(#3f3f46ff@0,#2a2a2eff@1)"),
+        frame.contains("fill 0,0 48x24 r12 gradient(#3e3e44ff@0,#28282cff@1)"),
         "{frame}"
     );
     assert!(frame.contains("layer at 2,2"), "{frame}");
-    assert!(frame.contains("fill 0,0 28x20 r10 #fafafaff"), "{frame}");
+    assert!(frame.contains("fill 0,0 28x20 r10 #f7f8f8ff"), "{frame}");
     assert!(
         frame.contains("shadow 0,0 28x20 r10 #00000024 blur4"),
         "{frame}"
@@ -109,11 +109,11 @@ fn the_off_track_paints_the_palette_gradient_with_the_knob_two_pixels_in() {
 fn turning_on_fades_in_the_accent_and_slides_the_knob_sixteen_pixels() {
     let mut app = lone_toggle(Theme::dark());
     let before = settled_frame(&mut app);
-    assert!(!before.contains("#8f6dfbff"), "{before}");
+    assert!(!before.contains("#828fffff"), "{before}");
     app.click(role(Role::Switch));
     let after = settled_frame(&mut app);
     assert!(
-        after.contains("fill 0,0 48x24 r12 gradient(#8f6dfbff@0,#6d48e8ff@1)"),
+        after.contains("fill 0,0 48x24 r12 gradient(#828fffff@0,#7170ffff@1)"),
         "{after}"
     );
     assert!(!after.contains("opacity"), "{after}");
@@ -154,7 +154,7 @@ fn the_track_follows_the_theme_and_the_accent() {
     app.click(role(Role::Button).name("Dark"));
     let frame = settled_frame(&mut app);
     assert!(
-        frame.contains("#3f3f46ff") && !frame.contains("#edebf6ff"),
+        frame.contains("#3e3e44ff") && !frame.contains("#edebf6ff"),
         "{frame}"
     );
 }

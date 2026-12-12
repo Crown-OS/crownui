@@ -69,7 +69,7 @@ fn the_tile_the_text_and_the_radio_sit_at_the_original_offsets() {
     assert_eq!(plain_title.origin.x, plain.origin.x + 14.0);
     let frame = app.frame_snapshot();
     assert!(frame.contains("layer at 14,14"), "{frame}");
-    assert!(frame.contains("fill 0,0 44x44 r11 #6d48e829"), "{frame}");
+    assert!(frame.contains("fill 0,0 44x44 r11 #7170ff29"), "{frame}");
     assert!(frame.contains("layer at 320,27"), "{frame}");
 }
 
@@ -103,10 +103,10 @@ fn a_disabled_row_cannot_be_picked_hovered_or_marked_and_is_drawn_faded() {
     assert_eq!(picked(&mut app), "Picked Some(0)");
     app.pointer_move(bounds.center().x, bounds.center().y);
     let frame = settled_frame(&mut app);
-    assert!(!frame.contains("#ffffff10"), "{frame}");
-    assert!(frame.contains("fill 0,0 352x72 r14 #17171873"), "{frame}");
+    assert!(!frame.contains("#ffffff14"), "{frame}");
+    assert!(frame.contains("fill 0,0 352x72 r14 #0f101173"), "{frame}");
     assert!(
-        frame.contains("gradient(#27272a73@0,#27272a73@1)"),
+        frame.contains("gradient(#23252a73@0,#23252a73@1)"),
         "{frame}"
     );
     assert_eq!(frame.matches("fill 0,0 18x18 r9").count(), 3, "{frame}");
@@ -131,23 +131,23 @@ fn a_disabled_list_fades_every_row_and_ignores_input() {
     assert_eq!(picked(&mut app), "Picked Some(0)");
     let frame = settled_frame(&mut app);
     assert_eq!(
-        frame.matches("fill 0,0 752x72 r14 #17171873").count(),
+        frame.matches("fill 0,0 752x72 r14 #0f101173").count(),
         3,
         "{frame}"
     );
-    assert!(!frame.contains("#ffffff10"), "{frame}");
+    assert!(!frame.contains("#ffffff14"), "{frame}");
 }
 
 #[test]
 fn hovering_washes_a_row_on_the_snappy_spring() {
     let mut app = disk_picker(Some(0));
-    assert!(!app.frame_snapshot().contains("#ffffff10"));
+    assert!(!app.frame_snapshot().contains("#ffffff14"));
     app.hover(row("/dev/sdc"));
     app.advance_ms(16);
     assert!(app.is_animating());
     assert!(app.frame_snapshot().contains("opacity"));
     let frame = settled_frame(&mut app);
-    assert!(frame.contains("fill 0,0 352x72 r14 #ffffff10"), "{frame}");
+    assert!(frame.contains("fill 0,0 352x72 r14 #ffffff14"), "{frame}");
     assert!(!app.is_animating());
 }
 
@@ -157,11 +157,11 @@ fn the_selected_row_tints_borders_and_marks_itself_with_the_accent() {
     let frame = settled_frame(&mut app);
     assert!(frame.contains("layer opacity0.07"), "{frame}");
     assert!(
-        frame.contains("stroke1 0.5,0.5 351x71 r13.5 gradient(#8f6dfbff@0,#6d48e8ff@1)"),
+        frame.contains("stroke1 0.5,0.5 351x71 r13.5 gradient(#828fffff@0,#7170ffff@1)"),
         "{frame}"
     );
     assert!(
-        frame.contains("stroke1.8 path[2] 2,12 20x0 #6d48e8ff"),
+        frame.contains("stroke1.8 path[2] 2,12 20x0 #7170ffff"),
         "{frame}"
     );
     assert!(
@@ -253,7 +253,7 @@ fn the_palette_follows_a_theme_switch() {
     );
     app.click(role(Role::Button).name("Dark"));
     let dark = settled_frame(&mut app);
-    assert!(dark.contains("fill 0,0 752x72 r14 #171718ff"), "{dark}");
+    assert!(dark.contains("fill 0,0 752x72 r14 #0f1011ff"), "{dark}");
 }
 
 #[test]

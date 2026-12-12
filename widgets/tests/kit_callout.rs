@@ -63,10 +63,10 @@ fn the_glyph_sits_on_the_titles_line_not_the_blocks_middle() {
 fn the_wash_border_and_glyph_come_from_the_tone() {
     let app = stage(callout(Tone::Danger, "Couldn't join network"), 800.0);
     let frame = app.frame_snapshot();
-    assert!(frame.contains("r8 #f871711a"), "{frame}");
+    assert!(frame.contains("r8 #eb57571a"), "{frame}");
     assert!(frame.contains("stroke1 0.5,0.5"), "{frame}");
-    assert!(frame.contains("#f8717152"), "{frame}");
-    assert!(frame.contains("#f87171ff"), "{frame}");
+    assert!(frame.contains("#eb575752"), "{frame}");
+    assert!(frame.contains("#eb5757ff"), "{frame}");
 }
 
 #[test]

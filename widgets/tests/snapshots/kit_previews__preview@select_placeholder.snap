@@ -11,7 +11,7 @@ window @0,0 480x320
 ## layout
 stack @0,0 480x320 p-24 gap-12/12 w-100% h-100%
 stack > kit_select @24,24 252x34 w-252 h-34
-stack > kit_select > stack @24,24 252x34 absolute bg-#1c1c1cff rounded-16
+stack > kit_select > stack @24,24 252x34 absolute bg-#1c1c1fff rounded-16
 stack > kit_select > stack > canvas @24,24 252x34 absolute
 stack > kit_select > stack > canvas[1] @24,24 252x34 absolute opacity-0
 stack > kit_select > stack > stack[2] @24,24 252x34 flex-row absolute
@@ -27,9 +27,9 @@ clear #00000000
 layer
   layer at 24,24
     layer
-      fill 0,0 252x34 r16 #1c1c1cff
+      fill 0,0 252x34 r16 #1c1c1fff
       layer
-        stroke1 0.5,0.5 251x33 r15.5 #282828ff
+        stroke1 0.5,0.5 251x33 r15.5 #23252aff
       layer
         layer at 10,8.6
           layer
@@ -38,7 +38,7 @@ layer
         layer at 224,7
           save
           transform [0.8333333, 0.0, 0.0, 0.8333333, 0.0, 0.0]
-          stroke1.8 path[3] 6,9 12x6 #9f9f9fff
+          stroke1.8 path[3] 6,9 12x6 #8a8f98ff
           restore
 layer at 24,24
   layer

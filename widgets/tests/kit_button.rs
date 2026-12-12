@@ -54,7 +54,7 @@ fn a_hovered_button_washes_at_seven_tenths_and_a_pressed_one_at_full_strength() 
     app.settle();
     let pressed = app.frame_snapshot();
     assert!(
-        pressed.contains("layer\n      fill 0,0 73.6x34 r17 #ffffff10"),
+        pressed.contains("layer\n      fill 0,0 73.6x34 r17 #ffffff14"),
         "{pressed}"
     );
     assert!(!pressed.contains("opacity"), "{pressed}");
@@ -114,7 +114,7 @@ fn switching_themes_repaints_the_fill() {
         ))
         .p(24.0)
     }));
-    let dark_chip = "gradient(#1c1c1cff@0,#1c1c1cff@1)";
+    let dark_chip = "gradient(#1c1c1fff@0,#1c1c1fff@1)";
     assert!(!app.frame_snapshot().contains(dark_chip));
     app.click(role(Role::Button).name("Switch"));
     assert!(

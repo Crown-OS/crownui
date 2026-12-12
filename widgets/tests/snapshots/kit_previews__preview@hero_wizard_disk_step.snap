@@ -15,7 +15,7 @@ window @0,0 480x320
 
 ## layout
 stack @0,0 480x320 p-24 gap-12/12 w-100% h-100%
-stack > kit_hero_wizard @24,24 934x574 w-934 h-622 bg-#0f0f10cc
+stack > kit_hero_wizard @24,24 934x574 w-934 h-622 bg-#08090aff
 stack > kit_hero_wizard > kit_soft_shadow @48,24 886x574 rounded-22
 stack > kit_hero_wizard > kit_soft_shadow > kit_pane @48,24 886x574 flex-row overflow-clip rounded-22
 stack > kit_hero_wizard > kit_soft_shadow > kit_pane > canvas @48,24 886x574 absolute
@@ -29,29 +29,29 @@ stack > kit_hero_wizard > kit_soft_shadow > kit_pane > stack[2] > stack > stack 
 stack > kit_hero_wizard > kit_soft_shadow > kit_pane > stack[2] > stack > stack > text @448,58 390x62.4 
 stack > kit_hero_wizard > kit_soft_shadow > kit_pane > stack[2] > stack > stack > text[1] @448,128.4 378x36 
 stack > kit_hero_wizard > kit_soft_shadow > kit_pane > stack[2] > stack > stack > kit_step_bar[2] @448,190.4 452x5 flex-row gap-10/10 w-452 h-5
-stack > kit_hero_wizard > kit_soft_shadow > kit_pane > stack[2] > stack > stack > kit_step_bar[2] > stack @448,190.4 105.5x5 h-5 grow-1 overflow-clip bg-#3a3a3dff rounded-2.5
+stack > kit_hero_wizard > kit_soft_shadow > kit_pane > stack[2] > stack > stack > kit_step_bar[2] > stack @448,190.4 105.5x5 h-5 grow-1 overflow-clip bg-#34343aff rounded-2.5
 stack > kit_hero_wizard > kit_soft_shadow > kit_pane > stack[2] > stack > stack > kit_step_bar[2] > stack > stack @448,190.4 105.5x5 absolute overflow-clip rounded-2.5
 stack > kit_hero_wizard > kit_soft_shadow > kit_pane > stack[2] > stack > stack > kit_step_bar[2] > stack > stack > canvas @448,190.4 105.5x5 absolute
-stack > kit_hero_wizard > kit_soft_shadow > kit_pane > stack[2] > stack > stack > kit_step_bar[2] > stack[1] @563.5,190.4 105.5x5 h-5 grow-1 overflow-clip bg-#3a3a3dff rounded-2.5
+stack > kit_hero_wizard > kit_soft_shadow > kit_pane > stack[2] > stack > stack > kit_step_bar[2] > stack[1] @563.5,190.4 105.5x5 h-5 grow-1 overflow-clip bg-#34343aff rounded-2.5
 stack > kit_hero_wizard > kit_soft_shadow > kit_pane > stack[2] > stack > stack > kit_step_bar[2] > stack[1] > stack @563.5,190.4 105.5x5 absolute overflow-clip rounded-2.5
 stack > kit_hero_wizard > kit_soft_shadow > kit_pane > stack[2] > stack > stack > kit_step_bar[2] > stack[1] > stack > canvas @563.5,190.4 105.5x5 absolute
-stack > kit_hero_wizard > kit_soft_shadow > kit_pane > stack[2] > stack > stack > kit_step_bar[2] > stack[2] @679,190.4 105.5x5 h-5 grow-1 overflow-clip bg-#3a3a3dff rounded-2.5
+stack > kit_hero_wizard > kit_soft_shadow > kit_pane > stack[2] > stack > stack > kit_step_bar[2] > stack[2] @679,190.4 105.5x5 h-5 grow-1 overflow-clip bg-#34343aff rounded-2.5
 stack > kit_hero_wizard > kit_soft_shadow > kit_pane > stack[2] > stack > stack > kit_step_bar[2] > stack[2] > stack @679,190.4 105.5x5 absolute overflow-clip rounded-2.5
 stack > kit_hero_wizard > kit_soft_shadow > kit_pane > stack[2] > stack > stack > kit_step_bar[2] > stack[2] > stack > canvas @679,190.4 105.5x5 absolute
-stack > kit_hero_wizard > kit_soft_shadow > kit_pane > stack[2] > stack > stack > kit_step_bar[2] > stack[3] @794.5,190.4 105.5x5 h-5 grow-1 overflow-clip bg-#3a3a3dff rounded-2.5
+stack > kit_hero_wizard > kit_soft_shadow > kit_pane > stack[2] > stack > stack > kit_step_bar[2] > stack[3] @794.5,190.4 105.5x5 h-5 grow-1 overflow-clip bg-#34343aff rounded-2.5
 stack > kit_hero_wizard > kit_soft_shadow > kit_pane > stack[2] > stack > stack > kit_step_bar[2] > stack[3] > stack @794.5,190.4 105.5x5 absolute overflow-clip rounded-2.5
 stack > kit_hero_wizard > kit_soft_shadow > kit_pane > stack[2] > stack > stack > kit_step_bar[2] > stack[3] > stack > canvas @794.5,190.4 105.5x5 absolute
 stack > kit_hero_wizard > kit_soft_shadow > kit_pane > stack[2] > stack > stack[1] @448,221.4 452x92.6 
-stack > kit_hero_wizard > kit_soft_shadow > kit_pane > stack[2] > stack > stack[1] > kit_card @448,221.4 231.6x92.6 p-1 bg-#171718ff rounded-14
+stack > kit_hero_wizard > kit_soft_shadow > kit_pane > stack[2] > stack > stack[1] > kit_card @448,221.4 231.6x92.6 p-1 bg-#0f1011ff rounded-14
 stack > kit_hero_wizard > kit_soft_shadow > kit_pane > stack[2] > stack > stack[1] > kit_card > text @449,222.4 229.6x44.8 p-14
 stack > kit_hero_wizard > kit_soft_shadow > kit_pane > stack[2] > stack > stack[1] > kit_card > kit_divider[1] @449,267.2 229.6x1 h-1
-stack > kit_hero_wizard > kit_soft_shadow > kit_pane > stack[2] > stack > stack[1] > kit_card > kit_divider[1] > stack @449,267.2 229.6x1 absolute h-1 bg-#27272aff
+stack > kit_hero_wizard > kit_soft_shadow > kit_pane > stack[2] > stack > stack[1] > kit_card > kit_divider[1] > stack @449,267.2 229.6x1 absolute h-1 bg-#23252aff
 stack > kit_hero_wizard > kit_soft_shadow > kit_pane > stack[2] > stack > stack[1] > kit_card > text[2] @449,268.2 229.6x44.8 p-14
 stack > kit_hero_wizard > kit_soft_shadow > kit_pane > stack[2] > stack > spacer[2] @448,314 452x216 grow-1
 stack > kit_hero_wizard > kit_soft_shadow > kit_pane > stack[2] > stack > kit_button[3] @448,530 452x34 flex-row pt-0 pr-20 pb-0 pl-20 h-34 rounded-17
 stack > kit_hero_wizard > kit_soft_shadow > kit_pane > stack[2] > stack > kit_button[3] > canvas @448,530 452x34 absolute
-stack > kit_hero_wizard > kit_soft_shadow > kit_pane > stack[2] > stack > kit_button[3] > stack[1] @448,530 452x34 absolute bg-#ffffff10 rounded-17 opacity-0
-stack > kit_hero_wizard > kit_soft_shadow > kit_pane > stack[2] > stack > kit_button[3] > stack[2] @448,530 452x34 absolute bg-#ffffff10 rounded-17 opacity-0
+stack > kit_hero_wizard > kit_soft_shadow > kit_pane > stack[2] > stack > kit_button[3] > stack[1] @448,530 452x34 absolute bg-#ffffff14 rounded-17 opacity-0
+stack > kit_hero_wizard > kit_soft_shadow > kit_pane > stack[2] > stack > kit_button[3] > stack[2] @448,530 452x34 absolute bg-#ffffff14 rounded-17 opacity-0
 stack > kit_hero_wizard > kit_soft_shadow > kit_pane > stack[2] > stack > kit_button[3] > stack[3] @636.2,538.6 75.6x16.8 flex-row
 stack > kit_hero_wizard > kit_soft_shadow > kit_pane > stack[2] > stack > kit_button[3] > stack[3] > text @636.2,538.6 75.6x16.8 
 
@@ -59,17 +59,17 @@ stack > kit_hero_wizard > kit_soft_shadow > kit_pane > stack[2] > stack > kit_bu
 clear #00000000
 layer
   layer at 24,24
-    fill 0,0 934x574 #0f0f10cc
+    fill 0,0 934x574 #08090aff
     layer at 24,0
       shadow 0,0 886x574 r22 #00000059 blur20 offset0,3
       layer
         layer clip 0,0 886x574
           layer
-            fill 0,0 886x574 r22 #171718ff
+            fill 0,0 886x574 r22 #0f1011ff
           layer
             layer clip 0,0 366x574
               layer
-                fill 0,0 366x574 r22/0/0/22 gradient(#8f6dfbff@0,#6d48e8ff@1)
+                fill 0,0 366x574 r22/0/0/22 gradient(#828fffff@0,#7170ffff@1)
               layer
                 layer at 135,239
                   save
@@ -86,39 +86,39 @@ layer
                   text "After selecting the disk, click “Next” and continue with the installation" at 0,0
                 layer at 0,132.4
                   layer
-                    fill 0,0 105.5x5 r2.5 #3a3a3dff
+                    fill 0,0 105.5x5 r2.5 #34343aff
                     layer clip 0,0 105.5x5
                       layer
                         layer clip 0,0 105.5x5
                           layer
-                            fill 0,0 105.5x5 r2.5 gradient(#8f6dfbff@0,#6d48e8ff@1)
+                            fill 0,0 105.5x5 r2.5 gradient(#828fffff@0,#7170ffff@1)
                   layer at 115.5,0
-                    fill 0,0 105.5x5 r2.5 #3a3a3dff
+                    fill 0,0 105.5x5 r2.5 #34343aff
                     layer clip 0,0 105.5x5
                       layer
                         layer clip 0,0 105.5x5
                           layer
-                            fill 0,0 105.5x5 r2.5 gradient(#8f6dfbff@0,#6d48e8ff@1)
+                            fill 0,0 105.5x5 r2.5 gradient(#828fffff@0,#7170ffff@1)
                   layer at 231,0
-                    fill 0,0 105.5x5 r2.5 #3a3a3dff
+                    fill 0,0 105.5x5 r2.5 #34343aff
                     layer
                   layer at 346.5,0
-                    fill 0,0 105.5x5 r2.5 #3a3a3dff
+                    fill 0,0 105.5x5 r2.5 #34343aff
                     layer
               layer at 0,163.4
                 layer
-                  fill 0,0 231.6x92.6 r14 #171718ff
-                  stroke1 0.5,0.5 230.6x91.6 r13.5 #27272aff
+                  fill 0,0 231.6x92.6 r14 #0f1011ff
+                  stroke1 0.5,0.5 230.6x91.6 r13.5 #23252aff
                   layer at 1,1
                     text "Samsung SSD 990 PRO 1 TB" at 14,14
                   layer at 1,45.8
                     layer
-                      fill 0,0 229.6x1 #27272aff
+                      fill 0,0 229.6x1 #23252aff
                   layer at 1,46.8
                     text "WD Blue SN580 500 GB" at 14,14
               layer at 0,472
                 layer
-                  fill 0,0 452x34 r17 gradient(#8f6dfbff@0,#6d48e8ff@1)
+                  fill 0,0 452x34 r17 gradient(#828fffff@0,#7170ffff@1)
                 layer at 188.2,8.6
                   layer
                     text "Next step" at 0,0

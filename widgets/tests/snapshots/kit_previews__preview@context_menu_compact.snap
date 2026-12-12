@@ -14,20 +14,20 @@ window @0,0 480x320
 ## layout
 stack @0,0 480x320 p-24 gap-12/12 w-100% h-100%
 stack > kit_context_menu @24,24 180x100 pt-5 pr-6 pb-5 pl-6 rounded-14
-stack > kit_context_menu > stack @24,24 180x100 absolute bg-#1e1e20a6 rounded-14
+stack > kit_context_menu > stack @24,24 180x100 absolute bg-#1c1c1fa6 rounded-14
 stack > kit_context_menu > kit_menu_row[1] @30,29 168x26 flex-row pt-0 pr-12 pb-0 pl-12 h-26 rounded-13
 stack > kit_context_menu > kit_menu_row[1] > stack @42,35 23x14 w-23
 stack > kit_context_menu > kit_menu_row[1] > stack > svg @42,35 14x14 w-14 h-14
 stack > kit_context_menu > kit_menu_row[1] > text[1] @65,33.6 33.6x16.8 
 stack > kit_context_menu > kit_menu_row[1] > spacer[2] @98.6,42 38.2x0 grow-1
 stack > kit_context_menu > kit_menu_row[1] > text[3] @160.8,33.6 25.2x16.8 
-stack > kit_context_menu > kit_menu_row[2] @30,55 168x26 flex-row pt-0 pr-12 pb-0 pl-12 h-26 bg-#6d48e8ff rounded-13
+stack > kit_context_menu > kit_menu_row[2] @30,55 168x26 flex-row pt-0 pr-12 pb-0 pl-12 h-26 bg-#7170ffff rounded-13
 stack > kit_context_menu > kit_menu_row[2] > stack @42,61 23x14 w-23
 stack > kit_context_menu > kit_menu_row[2] > stack > svg @42,61 14x14 w-14 h-14
 stack > kit_context_menu > kit_menu_row[2] > text[1] @65,59.6 25.2x16.8 
 stack > kit_context_menu > kit_menu_row[2] > spacer[2] @90.2,68 46.6x0 grow-1
 stack > kit_context_menu > kit_menu_row[2] > text[3] @160.8,59.6 25.2x16.8 
-stack > kit_context_menu > kit_menu_separator[3] @42,86 144x1 h-1 bg-#ffffff1f
+stack > kit_context_menu > kit_menu_separator[3] @42,86 144x1 h-1 bg-#37393aff
 stack > kit_context_menu > kit_menu_row[4] @30,93 168x26 flex-row pt-0 pr-12 pb-0 pl-12 h-26 rounded-13
 stack > kit_context_menu > kit_menu_row[4] > stack @42,99 23x14 w-23
 stack > kit_context_menu > kit_menu_row[4] > stack > svg @42,99 14x14 w-14 h-14
@@ -40,15 +40,15 @@ layer
   layer at 24,24
     shadow 0,0 180x100 r14 #00000059 blur24 offset0,8
     layer clip 0,0 180x100 backdrop-blur30
-      fill 0,0 180x100 r14 #1e1e20a6
-      stroke1 0.5,0.5 179x99 r13.5 #ffffff26
+      fill 0,0 180x100 r14 #1c1c1fa6
+      stroke1 0.5,0.5 179x99 r13.5 #ffffff14
     layer at 6,5
       layer at 12,6
         layer
           save
           transform [0.5833333, 0.0, 0.0, 0.5833333, 0.0, 0.0]
-          stroke1.75 path[10] 8,8 14x14 #ffffffd9
-          stroke1.75 path[6] 2,2 14x14 #ffffffd9
+          stroke1.75 path[10] 8,8 14x14 #f7f8f8ff
+          stroke1.75 path[6] 2,2 14x14 #f7f8f8ff
           restore
       layer at 35,4.6
         text "Copy" at 0,0
@@ -56,8 +56,8 @@ layer
       layer at 130.8,4.6
         text "⌘ C" at 0,0
     layer at 6,31
-      fill 0,0 168x26 r13 #6d48e8ff
-      stroke1 0.5,0.5 167x25 r12.5 #8f6dfbff
+      fill 0,0 168x26 r13 #7170ffff
+      stroke1 0.5,0.5 167x25 r12.5 #828fffff
       layer at 12,6
         layer
           save
@@ -74,14 +74,14 @@ layer
       layer at 130.8,4.6
         text "⌘ X" at 0,0
     layer at 18,62
-      fill 0,0 144x1 #ffffff1f
+      fill 0,0 144x1 #37393aff
     layer at 6,69
       layer at 12,6
         layer
           save
           transform [0.5833333, 0.0, 0.0, 0.5833333, 0.0, 0.0]
-          stroke1.75 path[10] 8,2 8x4 #ffffff40
-          stroke1.75 path[10] 4,4 16x18 #ffffff40
+          stroke1.75 path[10] 8,2 8x4 #62666dff
+          stroke1.75 path[10] 4,4 16x18 #62666dff
           restore
       layer at 35,4.6
         text "Paste" at 0,0

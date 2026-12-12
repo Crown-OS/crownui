@@ -59,7 +59,7 @@ window @0,0 800x600
     text "8" @257.24,236.2 7.8x15.6
 
 ## layout
-kit_quick_panel @0,0 296x600 pt-8 pr-0 pb-8 pl-0 w-296 h-100% bg-#1d1d1da8 rounded-28
+kit_quick_panel @0,0 296x600 pt-8 pr-0 pb-8 pl-0 w-296 h-100% bg-#141516a8 rounded-28
 kit_quick_panel > kit_calendar @0,8 296x252 pt-0 pr-16 pb-0 pl-16
 kit_quick_panel > kit_calendar > stack @16,8 264x36 grid-cols-7 h-36
 kit_quick_panel > kit_calendar > stack > text @16,17 188.57x18 
@@ -98,7 +98,7 @@ kit_quick_panel > kit_calendar > stack[2] > stack[6] @242.29,68 37.71x32 flex-ro
 kit_quick_panel > kit_calendar > stack[2] > stack[6] > stack @247.14,70 28x28 flex-row w-28 h-28 bg-#00000000 rounded-14
 kit_quick_panel > kit_calendar > stack[2] > stack[6] > stack > text @257.24,76.2 7.8x15.6 
 kit_quick_panel > kit_calendar > stack[2] > stack[7] @16,100 37.71x32 flex-row h-32
-kit_quick_panel > kit_calendar > stack[2] > stack[7] > stack @20.86,102 28x28 flex-row w-28 h-28 bg-#6d48e8ff rounded-14
+kit_quick_panel > kit_calendar > stack[2] > stack[7] > stack @20.86,102 28x28 flex-row w-28 h-28 bg-#7170ffff rounded-14
 kit_quick_panel > kit_calendar > stack[2] > stack[7] > stack > text @30.96,108.2 7.8x15.6 
 kit_quick_panel > kit_calendar > stack[2] > stack[8] @53.71,100 37.71x32 flex-row h-32
 kit_quick_panel > kit_calendar > stack[2] > stack[8] > stack @58.57,102 28x28 flex-row w-28 h-28 bg-#00000000 rounded-14
@@ -206,8 +206,8 @@ kit_quick_panel > kit_calendar > stack[2] > stack[41] > stack > text @257.24,236
 ## frame
 clear #00000000
 layer
-  fill 0,0 296x600 r28 #1d1d1da8
-  stroke1 -0.5,-0.5 297x601 r28.5 #4e4e4e8c
+  fill 0,0 296x600 r28 #141516a8
+  stroke1 -0.5,-0.5 297x601 r28.5 #4748498c
   layer at 0,8
     layer at 16,0
       layer at 0,9
@@ -216,13 +216,13 @@ layer
         layer at 11.86,9
           save
           transform [0.5833333, 0.0, 0.0, 0.5833333, 0.0, 0.0]
-          stroke2 path[3] 8,5.5 6.5x13 #9f9f9fff
+          stroke2 path[3] 8,5.5 6.5x13 #8a8f98ff
           restore
       layer at 226.29,2
         layer at 11.86,9
           save
           transform [0.5833333, 0.0, 0.0, 0.5833333, 0.0, 0.0]
-          stroke2 path[3] 9.5,5.5 6.5x13 #9f9f9fff
+          stroke2 path[3] 9.5,5.5 6.5x13 #8a8f98ff
           restore
     layer at 16,36
       layer at 0,4.8
@@ -270,7 +270,7 @@ layer
             text "4" at 0,0
       layer at 0,32
         layer at 4.86,2
-          fill 0,0 28x28 r14 #6d48e8ff
+          fill 0,0 28x28 r14 #7170ffff
           layer at 10.1,6.2
             text "5" at 0,0
       layer at 37.71,32

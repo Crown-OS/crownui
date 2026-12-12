@@ -12,7 +12,7 @@ stack > kit_toggle @24,24 100x24 flex-row
 stack > kit_toggle > stack @24,24 48x24 w-48 h-24 rounded-12
 stack > kit_toggle > stack > canvas @24,24 48x24 absolute
 stack > kit_toggle > stack > canvas[1] @24,24 48x24 absolute
-stack > kit_toggle > stack > stack[2] @26,26 28x20 absolute w-28 h-20 bg-#fafafaff rounded-10
+stack > kit_toggle > stack > stack[2] @26,26 28x20 absolute w-28 h-20 bg-#f7f8f8ff rounded-10
 stack > kit_toggle > stack > stack[2] > canvas @26,26 28x20 absolute
 stack > kit_toggle > text[1] @82,27.6 42x16.8 
 
@@ -22,12 +22,12 @@ layer
   layer at 24,24
     layer
       layer
-        fill 0,0 48x24 r12 gradient(#3f3f46ff@0,#2a2a2eff@1)
+        fill 0,0 48x24 r12 gradient(#3e3e44ff@0,#28282cff@1)
       layer
-        fill 0,0 48x24 r12 gradient(#8f6dfbff@0,#6d48e8ff@1)
+        fill 0,0 48x24 r12 gradient(#828fffff@0,#7170ffff@1)
       layer at 18,2
         shadow 0,0 28x20 r10 #00000024 blur4 offset0,0
-        fill 0,0 28x20 r10 #fafafaff
+        fill 0,0 28x20 r10 #f7f8f8ff
         layer
           stroke2 1,1 26x18 r9 #f5deb314
     layer at 58,3.6

@@ -46,30 +46,30 @@ layer
   layer at 24,24
     layer clip 0,0 252x34
       layer
-        fill 0,0 252x34 r17 #1c1c1cff
-        stroke1 0.5,0.5 251x33 r16.5 #282828ff
+        fill 0,0 252x34 r17 #1c1c1fff
+        stroke1 0.5,0.5 251x33 r16.5 #23252aff
       layer at 6,0
         layer
           layer at 65.5,6
             layer
               layer
-                fill 0,0 52x22 r11 #fafafa1a
-                stroke1 0,0 52x22 r11 #fafafa29
-                fill 0,0 52x22 r11 gradient(#8f6dfb14@0,#8f6dfb00@1)
+                fill 0,0 52x22 r11 #f7f8f81a
+                stroke1 0,0 52x22 r11 #f7f8f829
+                fill 0,0 52x22 r11 gradient(#828fff14@0,#828fff00@1)
               layer at 8,3.8
                 text "Super" at 0,0
             layer at 57,0
               layer
-                fill 0,0 52x22 r11 #fafafa1a
-                stroke1 0,0 52x22 r11 #fafafa29
-                fill 0,0 52x22 r11 gradient(#8f6dfb14@0,#8f6dfb00@1)
+                fill 0,0 52x22 r11 #f7f8f81a
+                stroke1 0,0 52x22 r11 #f7f8f829
+                fill 0,0 52x22 r11 gradient(#828fff14@0,#828fff00@1)
               layer at 8,3.8
                 text "Space" at 0,0
   layer at 24,70
     layer clip 0,0 252x34
       layer
-        fill 0,0 252x34 r17 #1c1c1cff
-        stroke1 0.5,0.5 251x33 r16.5 #282828ff
+        fill 0,0 252x34 r17 #1c1c1fff
+        stroke1 0.5,0.5 251x33 r16.5 #23252aff
       layer at 6,0
         layer
           layer at 103.2,8.6
@@ -78,22 +78,22 @@ layer
   layer at 24,116
     layer clip 0,0 252x34
       layer
-        fill 0,0 252x34 r17 #1c1c1cff
-        stroke1 0.5,0.5 251x33 r16.5 #282828ff
+        fill 0,0 252x34 r17 #1c1c1fff
+        stroke1 0.5,0.5 251x33 r16.5 #23252aff
       layer at 6,0
         layer
           layer at 69.1,6
             layer
               layer
-                fill 0,0 52x22 r11 #fafafa1a
-                stroke1 0,0 52x22 r11 #fafafa29
-                fill 0,0 52x22 r11 gradient(#8f6dfb14@0,#8f6dfb00@1)
+                fill 0,0 52x22 r11 #f7f8f81a
+                stroke1 0,0 52x22 r11 #f7f8f829
+                fill 0,0 52x22 r11 gradient(#828fff14@0,#828fff00@1)
               layer at 8,3.8
                 text "Super" at 0,0
             layer at 57,0
               layer
-                fill 0,0 44.8x22 r11 #fafafa1a
-                stroke1 0,0 44.8x22 r11 #fafafa29
-                fill 0,0 44.8x22 r11 gradient(#8f6dfb14@0,#8f6dfb00@1)
+                fill 0,0 44.8x22 r11 #f7f8f81a
+                stroke1 0,0 44.8x22 r11 #f7f8f829
+                fill 0,0 44.8x22 r11 gradient(#828fff14@0,#828fff00@1)
               layer at 8,3.8
                 text "Ctrl" at 0,0

@@ -24,12 +24,12 @@ layer
     layer
       layer clip 0,0 90x64.8
         layer
-          fill 0,0 90x64.8 r24/0/0/24 gradient(#8f6dfbff@0,#6d48e8ff@1)
+          fill 0,0 90x64.8 r24/0/0/24 gradient(#828fffff@0,#7170ffff@1)
         layer
           text "Brand" at 24,24
     layer at 90,0
       layer clip 0,0 106.8x64.8
         layer
-          fill 0,0 106.8x64.8 r0/24/24/0 #171718ff
+          fill 0,0 106.8x64.8 r0/24/24/0 #0f1011ff
         layer
           text "Details" at 24,24

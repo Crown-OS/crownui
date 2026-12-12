@@ -20,21 +20,21 @@ stack > kit_dialog[1] > show @24,24 0x0
 stack > kit_dialog[1] > show > kit_dialog_sheet @0,0 480x320 absolute w-480 h-320
 stack > kit_dialog[1] > show > kit_dialog_sheet > stack @0,0 480x320 absolute bg-#0000008c
 stack > kit_dialog[1] > show > kit_dialog_sheet > kit_dialog_panel[1] @80,94.2 320x131.6 p-20 gap-12/12 rounded-14
-stack > kit_dialog[1] > show > kit_dialog_sheet > kit_dialog_panel[1] > stack @80,94.2 320x131.6 absolute bg-#1e1e20a6 rounded-14
+stack > kit_dialog[1] > show > kit_dialog_sheet > kit_dialog_panel[1] > stack @80,94.2 320x131.6 absolute bg-#1c1c1fa6 rounded-14
 stack > kit_dialog[1] > show > kit_dialog_sheet > kit_dialog_panel[1] > text[1] @100,114.2 280x16.8 
 stack > kit_dialog[1] > show > kit_dialog_sheet > kit_dialog_panel[1] > text[2] @100,143 280x16.8 
 stack > kit_dialog[1] > show > kit_dialog_sheet > kit_dialog_panel[1] > stack[3] @100,171.8 280x34 flex-row gap-8/8
 stack > kit_dialog[1] > show > kit_dialog_sheet > kit_dialog_panel[1] > stack[3] > spacer @100,171.8 83.2x34 grow-1
 stack > kit_dialog[1] > show > kit_dialog_sheet > kit_dialog_panel[1] > stack[3] > kit_button[1] @191.2,171.8 90.4x34 flex-row pt-0 pr-20 pb-0 pl-20 h-34 rounded-17
 stack > kit_dialog[1] > show > kit_dialog_sheet > kit_dialog_panel[1] > stack[3] > kit_button[1] > canvas @191.2,171.8 90.4x34 absolute
-stack > kit_dialog[1] > show > kit_dialog_sheet > kit_dialog_panel[1] > stack[3] > kit_button[1] > stack[1] @191.2,171.8 90.4x34 absolute bg-#ffffff10 rounded-17 opacity-0
-stack > kit_dialog[1] > show > kit_dialog_sheet > kit_dialog_panel[1] > stack[3] > kit_button[1] > stack[2] @191.2,171.8 90.4x34 absolute bg-#ffffff10 rounded-17 opacity-0
+stack > kit_dialog[1] > show > kit_dialog_sheet > kit_dialog_panel[1] > stack[3] > kit_button[1] > stack[1] @191.2,171.8 90.4x34 absolute bg-#ffffff14 rounded-17 opacity-0
+stack > kit_dialog[1] > show > kit_dialog_sheet > kit_dialog_panel[1] > stack[3] > kit_button[1] > stack[2] @191.2,171.8 90.4x34 absolute bg-#ffffff14 rounded-17 opacity-0
 stack > kit_dialog[1] > show > kit_dialog_sheet > kit_dialog_panel[1] > stack[3] > kit_button[1] > stack[3] @211.2,180.4 50.4x16.8 flex-row
 stack > kit_dialog[1] > show > kit_dialog_sheet > kit_dialog_panel[1] > stack[3] > kit_button[1] > stack[3] > text @211.2,180.4 50.4x16.8 
 stack > kit_dialog[1] > show > kit_dialog_sheet > kit_dialog_panel[1] > stack[3] > kit_button[2] @289.6,171.8 90.4x34 flex-row pt-0 pr-20 pb-0 pl-20 h-34 rounded-17
 stack > kit_dialog[1] > show > kit_dialog_sheet > kit_dialog_panel[1] > stack[3] > kit_button[2] > canvas @289.6,171.8 90.4x34 absolute
-stack > kit_dialog[1] > show > kit_dialog_sheet > kit_dialog_panel[1] > stack[3] > kit_button[2] > stack[1] @289.6,171.8 90.4x34 absolute bg-#ffffff10 rounded-17 opacity-0
-stack > kit_dialog[1] > show > kit_dialog_sheet > kit_dialog_panel[1] > stack[3] > kit_button[2] > stack[2] @289.6,171.8 90.4x34 absolute bg-#ffffff10 rounded-17 opacity-0
+stack > kit_dialog[1] > show > kit_dialog_sheet > kit_dialog_panel[1] > stack[3] > kit_button[2] > stack[1] @289.6,171.8 90.4x34 absolute bg-#ffffff14 rounded-17 opacity-0
+stack > kit_dialog[1] > show > kit_dialog_sheet > kit_dialog_panel[1] > stack[3] > kit_button[2] > stack[2] @289.6,171.8 90.4x34 absolute bg-#ffffff14 rounded-17 opacity-0
 stack > kit_dialog[1] > show > kit_dialog_sheet > kit_dialog_panel[1] > stack[3] > kit_button[2] > stack[3] @309.6,180.4 50.4x16.8 flex-row
 stack > kit_dialog[1] > show > kit_dialog_sheet > kit_dialog_panel[1] > stack[3] > kit_button[2] > stack[3] > text @309.6,180.4 50.4x16.8 
 
@@ -52,8 +52,8 @@ layer at 24,24
     layer at 80,94.2
       shadow 0,0 320x131.6 r14 #00000059 blur24 offset0,8
       layer clip 0,0 320x131.6 backdrop-blur30
-        fill 0,0 320x131.6 r14 #1e1e20a6
-        stroke1 0.5,0.5 319x130.6 r13.5 #ffffff26
+        fill 0,0 320x131.6 r14 #1c1c1fa6
+        stroke1 0.5,0.5 319x130.6 r13.5 #ffffff14
       layer at 20,20
         text "Delete 3 items permanently?" at 0,0
       layer at 20,48.8
@@ -62,14 +62,14 @@ layer at 24,24
         layer
         layer at 91.2,0
           layer
-            fill 0,0 90.4x34 r17 gradient(#1c1c1cff@0,#1c1c1cff@1)
-            stroke1 0.5,0.5 89.4x33 r16.5 #282828ff
+            fill 0,0 90.4x34 r17 gradient(#1c1c1fff@0,#1c1c1fff@1)
+            stroke1 0.5,0.5 89.4x33 r16.5 #23252aff
           layer at 20,8.6
             layer
               text "Cancel" at 0,0
         layer at 189.6,0
           layer
-            fill 0,0 90.4x34 r17 gradient(#c12b2bff@0,#c12b2bff@1)
+            fill 0,0 90.4x34 r17 gradient(#eb5757ff@0,#eb5757ff@1)
           layer at 20,8.6
             layer
               text "Delete" at 0,0

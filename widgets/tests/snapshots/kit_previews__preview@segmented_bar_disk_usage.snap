@@ -15,7 +15,7 @@ layer
   layer at 24,24
     save
     clip 0,0 360x14 r7
-    fill 0,0 86.4x14 #9f9f9fff
-    fill 86.4,0 57.6x14 #6d48e8ff
-    fill 144,0 216x14 #3a3a3dff
+    fill 0,0 86.4x14 #8a8f98ff
+    fill 86.4,0 57.6x14 #7170ffff
+    fill 144,0 216x14 #34343aff
     restore

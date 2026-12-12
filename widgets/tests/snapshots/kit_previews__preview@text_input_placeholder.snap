@@ -17,10 +17,10 @@ stack > kit_text_input > stack[2] > stack > text @34,32.6 100.8x16.8
 stack > kit_text_input > stack[2] > stack[1] @34,32.6 0x16.8 flex-row
 stack > kit_text_input > stack[2] > stack[1] > text @34,32.6 0x16.8 
 stack > kit_text_input > stack[2] > stack[1] > stack[1] @34,32.6 0x16.8 w-0
-stack > kit_text_input > stack[2] > stack[1] > stack[1] > stack @34,32.6 1.5x16.8 absolute w-1.5 bg-#6d48e8ff
-stack > kit_text_input > stack[2] > stack[1] > text[2] @34,32.6 0x16.8 bg-#6d48e82e
+stack > kit_text_input > stack[2] > stack[1] > stack[1] > stack @34,32.6 1.5x16.8 absolute w-1.5 bg-#7170ffff
+stack > kit_text_input > stack[2] > stack[1] > text[2] @34,32.6 0x16.8 bg-#7170ff2e
 stack > kit_text_input > stack[2] > stack[1] > stack[3] @34,32.6 0x16.8 w-0
-stack > kit_text_input > stack[2] > stack[1] > stack[3] > stack @34,32.6 1.5x16.8 absolute w-1.5 bg-#6d48e8ff
+stack > kit_text_input > stack[2] > stack[1] > stack[3] > stack @34,32.6 1.5x16.8 absolute w-1.5 bg-#7170ffff
 stack > kit_text_input > stack[2] > stack[1] > text[4] @34,32.6 0x16.8 
 
 ## frame
@@ -29,8 +29,8 @@ layer
   layer at 24,24
     layer clip 0,0 252x34
       layer
-        fill 0,0 252x34 r10 #1c1c1cff
-        stroke1 0.5,0.5 251x33 r9.5 #282828ff
+        fill 0,0 252x34 r10 #1c1c1fff
+        stroke1 0.5,0.5 251x33 r9.5 #23252aff
       layer at 10,0
         layer
           layer

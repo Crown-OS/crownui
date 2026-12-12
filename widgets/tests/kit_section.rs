@@ -51,9 +51,9 @@ fn the_heading_is_twelve_pixel_text_inset_four_pixels_and_the_rows_sit_eight_bel
 fn the_rows_share_one_card_surface() {
     let app = connectivity();
     let frame = app.frame_snapshot();
-    assert!(frame.contains("r14 #171718ff"), "{frame}");
-    assert!(frame.contains("r13.5 #27272aff"), "{frame}");
-    assert_eq!(frame.matches("r14 #171718ff").count(), 1, "{frame}");
+    assert!(frame.contains("r14 #0f1011ff"), "{frame}");
+    assert!(frame.contains("r13.5 #23252aff"), "{frame}");
+    assert_eq!(frame.matches("r14 #0f1011ff").count(), 1, "{frame}");
 }
 
 #[test]

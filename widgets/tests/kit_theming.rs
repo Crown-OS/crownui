@@ -50,8 +50,8 @@ fn selected_row() -> impl View {
 #[test]
 fn a_primary_button_paints_the_configured_accent_gradient() {
     for accent in ALL_ACCENTS {
-        let stops = accent_stops(accent);
         let theme = Theme::for_mode(ThemeMode::Dark, accent);
+        let stops = theme.accent;
         let frame = frame_of(theme, button("Save").variant(ButtonVariant::Primary));
         assert!(
             frame.contains(&gradient(stops.start, stops.end)),
@@ -197,7 +197,7 @@ fn switching_the_accent_at_runtime_repaints_accent_surfaces() {
             }),
         ))
     }));
-    let purple = accent_stops(AccentColor::Purple);
+    let purple = Theme::dark().accent;
     let green = accent_stops(AccentColor::Green);
     assert!(
         app.frame_snapshot()

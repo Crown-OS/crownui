@@ -13,9 +13,9 @@ window @0,0 480x320
 
 ## layout
 stack @0,0 480x320 p-24 gap-12/12 w-100% h-100%
-stack > kit_toggle_group @24,24 432x34 grid-cols-2 p-3 h-34 bg-#1c1c1cff rounded-17
+stack > kit_toggle_group @24,24 432x34 grid-cols-2 p-3 h-34 bg-#1c1c1fff rounded-17
 stack > kit_toggle_group > stack @27,27 426x28 absolute
-stack > kit_toggle_group > stack > stack @27,27 213x28 w-50% h-28 bg-#3a3a3dff rounded-14
+stack > kit_toggle_group > stack > stack @27,27 213x28 w-50% h-28 bg-#34343aff rounded-14
 stack > kit_toggle_group > stack[1] @27,27 213x28 flex-row pt-0 pr-12 pb-0 pl-12 h-28 bg-#00000000 rounded-14
 stack > kit_toggle_group > stack[1] > svg @126,33.5 15x15 w-15 h-15
 stack > kit_toggle_group > stack[1] > stack[1] @27,27 213x28 flex-row absolute
@@ -29,42 +29,42 @@ stack > kit_toggle_group > stack[2] > stack[1] > svg @339,33.5 15x15 w-15 h-15
 clear #00000000
 layer
   layer at 24,24
-    fill 0,0 432x34 r17 #1c1c1cff
-    stroke1 0.5,0.5 431x33 r16.5 #282828ff
+    fill 0,0 432x34 r17 #1c1c1fff
+    stroke1 0.5,0.5 431x33 r16.5 #23252aff
     layer at 3,3
       layer
-        fill 0,0 213x28 r14 #3a3a3dff
+        fill 0,0 213x28 r14 #34343aff
     layer at 3,3
       layer at 99,6.5
         save
         transform [0.625, 0.0, 0.0, 0.625, 0.0, 0.0]
-        stroke1.8 path[6] 8,8 8x8 #9f9f9fff
-        stroke1.8 path[2] 12,2 0x2 #9f9f9fff
-        stroke1.8 path[2] 12,20 0x2 #9f9f9fff
-        stroke1.8 path[2] 4.93,4.93 1.41x1.41 #9f9f9fff
-        stroke1.8 path[2] 17.66,17.66 1.41x1.41 #9f9f9fff
-        stroke1.8 path[2] 2,12 2x0 #9f9f9fff
-        stroke1.8 path[2] 20,12 2x0 #9f9f9fff
-        stroke1.8 path[2] 4.93,17.66 1.41x1.41 #9f9f9fff
-        stroke1.8 path[2] 17.66,4.93 1.41x1.41 #9f9f9fff
+        stroke1.8 path[6] 8,8 8x8 #8a8f98ff
+        stroke1.8 path[2] 12,2 0x2 #8a8f98ff
+        stroke1.8 path[2] 12,20 0x2 #8a8f98ff
+        stroke1.8 path[2] 4.93,4.93 1.41x1.41 #8a8f98ff
+        stroke1.8 path[2] 17.66,17.66 1.41x1.41 #8a8f98ff
+        stroke1.8 path[2] 2,12 2x0 #8a8f98ff
+        stroke1.8 path[2] 20,12 2x0 #8a8f98ff
+        stroke1.8 path[2] 4.93,17.66 1.41x1.41 #8a8f98ff
+        stroke1.8 path[2] 17.66,4.93 1.41x1.41 #8a8f98ff
         restore
       layer
         layer at 99,6.5
           save
           transform [0.625, 0.0, 0.0, 0.625, 0.0, 0.0]
-          stroke1.8 path[6] 8,8 8x8 #fafafaff
-          stroke1.8 path[2] 12,2 0x2 #fafafaff
-          stroke1.8 path[2] 12,20 0x2 #fafafaff
-          stroke1.8 path[2] 4.93,4.93 1.41x1.41 #fafafaff
-          stroke1.8 path[2] 17.66,17.66 1.41x1.41 #fafafaff
-          stroke1.8 path[2] 2,12 2x0 #fafafaff
-          stroke1.8 path[2] 20,12 2x0 #fafafaff
-          stroke1.8 path[2] 4.93,17.66 1.41x1.41 #fafafaff
-          stroke1.8 path[2] 17.66,4.93 1.41x1.41 #fafafaff
+          stroke1.8 path[6] 8,8 8x8 #f7f8f8ff
+          stroke1.8 path[2] 12,2 0x2 #f7f8f8ff
+          stroke1.8 path[2] 12,20 0x2 #f7f8f8ff
+          stroke1.8 path[2] 4.93,4.93 1.41x1.41 #f7f8f8ff
+          stroke1.8 path[2] 17.66,17.66 1.41x1.41 #f7f8f8ff
+          stroke1.8 path[2] 2,12 2x0 #f7f8f8ff
+          stroke1.8 path[2] 20,12 2x0 #f7f8f8ff
+          stroke1.8 path[2] 4.93,17.66 1.41x1.41 #f7f8f8ff
+          stroke1.8 path[2] 17.66,4.93 1.41x1.41 #f7f8f8ff
           restore
     layer at 216,3
       layer at 99,6.5
         save
         transform [0.625, 0.0, 0.0, 0.625, 0.0, 0.0]
-        stroke1.8 path[8] 2.91,2.99 18.09x18.09 #9f9f9fff
+        stroke1.8 path[8] 2.91,2.99 18.09x18.09 #8a8f98ff
         restore

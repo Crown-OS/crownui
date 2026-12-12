@@ -48,8 +48,8 @@ layer
                 layer at 6,4.4
                   save
                   transform [0.6666667, 0.0, 0.0, 0.6666667, 0.0, 0.0]
-                  stroke1.8 path[6] 9,12 6x9 #9f9f9fff
-                  stroke1.8 path[11] 3,1.84 18x19.16 #9f9f9fff
+                  stroke1.8 path[6] 9,12 6x9 #8a8f98ff
+                  stroke1.8 path[11] 3,1.84 18x19.16 #8a8f98ff
                   restore
                 layer at 28,4
                   text "Home" at 0,0
@@ -57,7 +57,7 @@ layer
               layer at 0,5.4
                 save
                 transform [0.5833333, 0.0, 0.0, 0.5833333, 0.0, 0.0]
-                stroke1.8 path[3] 9,6 6x12 #5a5a60ff
+                stroke1.8 path[3] 9,6 6x12 #62666dff
                 restore
               layer at 16,0
                 layer at 6,4
@@ -66,7 +66,7 @@ layer
               layer at 0,5.4
                 save
                 transform [0.5833333, 0.0, 0.0, 0.5833333, 0.0, 0.0]
-                stroke1.8 path[3] 9,6 6x12 #5a5a60ff
+                stroke1.8 path[3] 9,6 6x12 #62666dff
                 restore
               layer at 16,0
                 layer at 6,4
@@ -75,7 +75,7 @@ layer
               layer at 0,5.4
                 save
                 transform [0.5833333, 0.0, 0.0, 0.5833333, 0.0, 0.0]
-                stroke1.8 path[3] 9,6 6x12 #5a5a60ff
+                stroke1.8 path[3] 9,6 6x12 #62666dff
                 restore
               layer at 16,0
                 layer at 6,4

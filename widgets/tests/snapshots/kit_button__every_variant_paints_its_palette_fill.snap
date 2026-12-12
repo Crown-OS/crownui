@@ -6,14 +6,14 @@ clear #00000000
 layer
   layer at 24,24
     layer
-      fill 0,0 98.8x34 r17 gradient(#8f6dfbff@0,#6d48e8ff@1)
+      fill 0,0 98.8x34 r17 gradient(#828fffff@0,#7170ffff@1)
     layer at 20,8.6
       layer
         text "Primary" at 0,0
   layer at 24,66
     layer
-      fill 0,0 115.6x34 r17 gradient(#1c1c1cff@0,#1c1c1cff@1)
-      stroke1 0.5,0.5 114.6x33 r16.5 #282828ff
+      fill 0,0 115.6x34 r17 gradient(#1c1c1fff@0,#1c1c1fff@1)
+      stroke1 0.5,0.5 114.6x33 r16.5 #23252aff
     layer at 20,8.6
       layer
         text "Secondary" at 0,0
@@ -25,13 +25,13 @@ layer
         text "Ghost" at 0,0
   layer at 24,150
     layer
-      fill 0,0 132.4x34 r17 gradient(#c12b2bff@0,#c12b2bff@1)
+      fill 0,0 132.4x34 r17 gradient(#eb5757ff@0,#eb5757ff@1)
     layer at 20,8.6
       layer
         text "Destructive" at 0,0
   layer at 24,192
     layer
-      fill 0,0 90.4x34 r17 gradient(#8f6dfb42@0,#6d48e842@1)
+      fill 0,0 90.4x34 r17 gradient(#828fff42@0,#7170ff42@1)
     layer at 20,8.6
       layer
         text "Tinted" at 0,0

@@ -50,7 +50,7 @@ fn the_field_is_a_34px_pill_wide_as_a_select_trigger() {
     assert_eq!((bounds.size.width, bounds.size.height), (252.0, 34.0));
     assert!(
         app.frame_snapshot()
-            .contains("fill 0,0 252x34 r10 #1c1c1cff")
+            .contains("fill 0,0 252x34 r10 #1c1c1fff")
     );
 }
 
@@ -367,7 +367,7 @@ fn the_caret_is_an_accent_bar_that_exists_only_while_focused() {
     app.focus(field());
     app.settle();
     assert!(
-        app.frame_snapshot().contains("fill 0,0 1.5x16.8 #6d48e8ff"),
+        app.frame_snapshot().contains("fill 0,0 1.5x16.8 #7170ffff"),
         "{}",
         app.frame_snapshot()
     );
@@ -383,7 +383,7 @@ fn a_selection_is_an_accent_wash_that_dims_when_the_field_loses_focus() {
     app.focus(field());
     app.press_key("Ctrl+A");
     assert!(
-        app.frame_snapshot().contains("#6d48e859"),
+        app.frame_snapshot().contains("#7170ff59"),
         "{}",
         app.frame_snapshot()
     );
@@ -391,7 +391,7 @@ fn a_selection_is_an_accent_wash_that_dims_when_the_field_loses_focus() {
     app.settle();
     let blurred = app.frame_snapshot();
     assert!(
-        blurred.contains("#6d48e82e") && !blurred.contains("#6d48e859"),
+        blurred.contains("#7170ff2e") && !blurred.contains("#7170ff59"),
         "{blurred}"
     );
 }
@@ -537,10 +537,10 @@ fn switching_themes_repaints_the_surface() {
         ))
         .p(24.0)
     }));
-    assert!(!app.frame_snapshot().contains("#1c1c1cff"));
+    assert!(!app.frame_snapshot().contains("#1c1c1fff"));
     app.click(role(Role::Button).name("Switch"));
     app.settle();
-    assert!(app.frame_snapshot().contains("#1c1c1cff"));
+    assert!(app.frame_snapshot().contains("#1c1c1fff"));
 }
 
 #[test]

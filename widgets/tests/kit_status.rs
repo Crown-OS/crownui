@@ -59,10 +59,10 @@ fn each_tone_paints_its_palette_dot() {
     let app = stage(theme);
     let frame = app.frame_snapshot();
     for dot in [
-        "fill 0,0 7x7 r3.5 #4ade80ff",
-        "#fbbf24ff",
-        "#f87171ff",
-        "#8a8a93ff",
+        "fill 0,0 7x7 r3.5 #27a644ff",
+        "#f0bf00ff",
+        "#eb5757ff",
+        "#8a8f98ff",
     ] {
         assert!(frame.contains(dot), "{dot}\n{frame}");
     }
@@ -108,7 +108,7 @@ fn switching_the_theme_fades_the_dot_instead_of_snapping() {
     app.settle();
     let frame = app.frame_snapshot();
     assert!(
-        frame.contains("#4ade80ff") && !frame.contains("#10793dff"),
+        frame.contains("#27a644ff") && !frame.contains("#10793dff"),
         "{frame}"
     );
 }

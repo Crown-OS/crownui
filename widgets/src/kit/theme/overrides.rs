@@ -53,8 +53,10 @@ impl Theme {
 
     /// The color behind a dotted token such as `surface.bg` or `accent.start`; `None` for a name
     /// the palette does not have.
+    /// In dark mode, `--color-*` names return the original Linear values before overrides.
     pub fn token(&self, path: &str) -> Option<Color> {
         match path {
+            name if self.mode.is_dark() && name.starts_with("--color-") => super::dark::token(name),
             "accent.start" => Some(self.accent.start),
             "accent.end" => Some(self.accent.end),
             _ => {
@@ -111,6 +113,21 @@ mod tests {
         assert_eq!(themed.menu.selected_text, rgb(0xff0000));
         assert_eq!(themed.toggle_off.end, rgb(0x000000));
         assert_eq!(themed.text, base.text);
+    }
+
+    #[test]
+    fn dark_tokens_preserve_aliases_and_alpha() {
+        let theme = Theme::dark();
+        assert_eq!(theme.token("--color-bg-primary"), Some(rgb(0x08090a)));
+        assert_eq!(theme.token("--color-bg-level-0"), Some(theme.surface.bg));
+        assert_eq!(theme.token("--color-fg-primary"), Some(theme.text.primary));
+        assert_eq!(theme.token("--color-text-secondary"), Some(theme.text.body));
+        assert_eq!(
+            theme.token("--color-bg-translucent"),
+            Some(geometry::rgba(0xffffff0d))
+        );
+        assert_eq!(theme.token("--color-accent"), Some(theme.accent.end));
+        assert_eq!(Theme::light().token("--color-accent"), None);
     }
 
     #[test]

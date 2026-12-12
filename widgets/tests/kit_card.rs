@@ -16,9 +16,9 @@ fn stage(theme: Theme, content: impl view::ViewSeq) -> TestApp {
 fn the_card_paints_the_raised_surface_with_a_one_pixel_border_at_radius_fourteen() {
     let app = stage(Theme::dark(), card(text("Network")));
     let frame = app.frame_snapshot();
-    assert!(frame.contains("r14 #171718ff"), "{frame}");
+    assert!(frame.contains("r14 #0f1011ff"), "{frame}");
     assert!(frame.contains("stroke1 0.5,0.5"), "{frame}");
-    assert!(frame.contains("r13.5 #27272aff"), "{frame}");
+    assert!(frame.contains("r13.5 #23252aff"), "{frame}");
 }
 
 #[test]
@@ -79,5 +79,5 @@ fn switching_the_theme_fades_the_surface() {
     app.advance_ms(16);
     assert!(app.is_animating());
     app.settle();
-    assert!(app.frame_snapshot().contains("r14 #171718ff"));
+    assert!(app.frame_snapshot().contains("r14 #0f1011ff"));
 }

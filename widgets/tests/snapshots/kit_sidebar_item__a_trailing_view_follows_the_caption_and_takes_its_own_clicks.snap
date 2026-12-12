@@ -10,7 +10,7 @@ window @0,0 800x600
 ## layout
 stack @0,0 260x600 p-8 w-260 h-100%
 stack > kit_sidebar_item @8,8 244x36 flex-row pt-0 pr-10 pb-0 pl-10 h-36
-stack > kit_sidebar_item > stack @8.5,8.5 243x35 absolute bg-#ffffff0e rounded-18 opacity-0
+stack > kit_sidebar_item > stack @8.5,8.5 243x35 absolute bg-#ffffff0d rounded-18 opacity-0
 stack > kit_sidebar_item > stack[1] @8,8 244x36 absolute opacity-0
 stack > kit_sidebar_item > stack[1] > stack @8.5,8.5 243x35 absolute bg-#232326ff rounded-18
 stack > kit_sidebar_item > stack[1] > canvas[1] @8,8 244x36 absolute
@@ -22,8 +22,8 @@ stack > kit_sidebar_item > stack[4] @172,12 70x28 flex-row gap-6/6
 stack > kit_sidebar_item > stack[4] > text @172,18.8 36x14.4 
 stack > kit_sidebar_item > stack[4] > kit_button[1] @214,12 28x28 flex-row pt-0 pr-6.5 pb-0 pl-6.5 h-28 rounded-8
 stack > kit_sidebar_item > stack[4] > kit_button[1] > canvas @214,12 28x28 absolute
-stack > kit_sidebar_item > stack[4] > kit_button[1] > stack[1] @214,12 28x28 absolute bg-#ffffff10 rounded-8 opacity-0
-stack > kit_sidebar_item > stack[4] > kit_button[1] > stack[2] @214,12 28x28 absolute bg-#ffffff10 rounded-8 opacity-0
+stack > kit_sidebar_item > stack[4] > kit_button[1] > stack[1] @214,12 28x28 absolute bg-#ffffff14 rounded-8 opacity-0
+stack > kit_sidebar_item > stack[4] > kit_button[1] > stack[2] @214,12 28x28 absolute bg-#ffffff14 rounded-8 opacity-0
 stack > kit_sidebar_item > stack[4] > kit_button[1] > stack[3] @220.5,18.5 15x15 flex-row
 stack > kit_sidebar_item > stack[4] > kit_button[1] > stack[3] > svg @220.5,18.5 15x15 w-15 h-15
 stack > kit_sidebar_item > stack[4] > kit_button[1] > stack[3] > text[1] @220.5,18.8 36x14.4 absolute opacity-0
@@ -40,10 +40,10 @@ layer
       layer
         save
         transform [0.75, 0.0, 0.0, 0.75, 0.0, 0.0]
-        stroke1.8 path[2] 2,12 20x0 #8a8a93ff
-        stroke1.8 path[12] 2,4 20x16 #8a8a93ff
-        stroke1.8 path[2] 6,16 0.01x0 #8a8a93ff
-        stroke1.8 path[2] 10,16 0.01x0 #8a8a93ff
+        stroke1.8 path[2] 2,12 20x0 #8a8f98ff
+        stroke1.8 path[12] 2,4 20x16 #8a8f98ff
+        stroke1.8 path[2] 6,16 0.01x0 #8a8f98ff
+        stroke1.8 path[2] 10,16 0.01x0 #8a8f98ff
         restore
     layer at 38,9.6
       text "USB Drive" at 0,0
@@ -57,9 +57,9 @@ layer
           layer
             save
             transform [0.625, 0.0, 0.0, 0.625, 0.0, 0.0]
-            stroke1.8 path[3] 6,3 12x6 #d4d4d8ff
-            stroke1.8 path[2] 12,3 0x14 #d4d4d8ff
-            stroke1.8 path[2] 5,21 14x0 #d4d4d8ff
+            stroke1.8 path[3] 6,3 12x6 #d0d6e0ff
+            stroke1.8 path[2] 12,3 0x14 #d0d6e0ff
+            stroke1.8 path[2] 5,21 14x0 #d0d6e0ff
             restore
   layer at 8,44
     text "ejected" at 0,0

@@ -113,7 +113,7 @@ fn the_field_is_a_34px_pill_wide_as_a_select_trigger() {
     assert_eq!((bounds.size.width, bounds.size.height), (252.0, 34.0));
     assert!(
         app.frame_snapshot()
-            .contains("fill 0,0 252x34 r17 #1c1c1cff")
+            .contains("fill 0,0 252x34 r17 #1c1c1fff")
     );
 }
 
@@ -370,10 +370,10 @@ fn switching_themes_repaints_the_plate() {
         ))
         .p(FIELD_ORIGIN)
     }));
-    assert!(!app.frame_snapshot().contains("#1c1c1cff"));
+    assert!(!app.frame_snapshot().contains("#1c1c1fff"));
     app.click(role(Role::Button).name("Switch"));
     app.settle();
-    assert!(app.frame_snapshot().contains("#1c1c1cff"));
+    assert!(app.frame_snapshot().contains("#1c1c1fff"));
 }
 
 #[test]

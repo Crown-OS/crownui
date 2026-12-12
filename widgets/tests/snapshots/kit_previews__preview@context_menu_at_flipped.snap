@@ -19,7 +19,7 @@ stack > kit_context_menu_at[1] @24,24 0x0 absolute
 stack > kit_context_menu_at[1] > show @24,24 0x0 
 stack > kit_context_menu_at[1] > show > kit_context_menu_layer @0,0 480x320 absolute w-480 h-320
 stack > kit_context_menu_at[1] > show > kit_context_menu_layer > kit_context_menu @220,160 180x100 absolute pt-5 pr-6 pb-5 pl-6 rounded-14
-stack > kit_context_menu_at[1] > show > kit_context_menu_layer > kit_context_menu > stack @220,160 180x100 absolute bg-#1e1e20a6 rounded-14
+stack > kit_context_menu_at[1] > show > kit_context_menu_layer > kit_context_menu > stack @220,160 180x100 absolute bg-#1c1c1fa6 rounded-14
 stack > kit_context_menu_at[1] > show > kit_context_menu_layer > kit_context_menu > kit_menu_row[1] @226,165 168x26 flex-row pt-0 pr-12 pb-0 pl-12 h-26 rounded-13
 stack > kit_context_menu_at[1] > show > kit_context_menu_layer > kit_context_menu > kit_menu_row[1] > text @238,169.6 33.6x16.8 
 stack > kit_context_menu_at[1] > show > kit_context_menu_layer > kit_context_menu > kit_menu_row[1] > spacer[1] @271.6,178 110.4x0 grow-1
@@ -28,7 +28,7 @@ stack > kit_context_menu_at[1] > show > kit_context_menu_layer > kit_context_men
 stack > kit_context_menu_at[1] > show > kit_context_menu_layer > kit_context_menu > kit_menu_row[2] > stack > svg @238,197 14x14 w-14 h-14
 stack > kit_context_menu_at[1] > show > kit_context_menu_layer > kit_context_menu > kit_menu_row[2] > text[1] @261,195.6 33.6x16.8 
 stack > kit_context_menu_at[1] > show > kit_context_menu_layer > kit_context_menu > kit_menu_row[2] > spacer[2] @294.6,204 87.4x0 grow-1
-stack > kit_context_menu_at[1] > show > kit_context_menu_layer > kit_context_menu > kit_menu_separator[3] @238,222 144x1 h-1 bg-#ffffff1f
+stack > kit_context_menu_at[1] > show > kit_context_menu_layer > kit_context_menu > kit_menu_separator[3] @238,222 144x1 h-1 bg-#37393aff
 stack > kit_context_menu_at[1] > show > kit_context_menu_layer > kit_context_menu > kit_menu_row[4] @226,229 168x26 flex-row pt-0 pr-12 pb-0 pl-12 h-26 rounded-13
 stack > kit_context_menu_at[1] > show > kit_context_menu_layer > kit_context_menu > kit_menu_row[4] > text @238,233.6 109.2x16.8 
 stack > kit_context_menu_at[1] > show > kit_context_menu_layer > kit_context_menu > kit_menu_row[4] > spacer[1] @347.2,242 34.8x0 grow-1
@@ -45,8 +45,8 @@ layer at 24,24
     layer at 220,160
       shadow 0,0 180x100 r14 #00000059 blur24 offset0,8
       layer clip 0,0 180x100 backdrop-blur30
-        fill 0,0 180x100 r14 #1e1e20a6
-        stroke1 0.5,0.5 179x99 r13.5 #ffffff26
+        fill 0,0 180x100 r14 #1c1c1fa6
+        stroke1 0.5,0.5 179x99 r13.5 #ffffff14
       layer at 6,5
         layer at 12,4.6
           text "Open" at 0,0
@@ -56,14 +56,14 @@ layer at 24,24
           layer
             save
             transform [0.5833333, 0.0, 0.0, 0.5833333, 0.0, 0.0]
-            stroke1.75 path[10] 8,8 14x14 #ffffffd9
-            stroke1.75 path[6] 2,2 14x14 #ffffffd9
+            stroke1.75 path[10] 8,8 14x14 #f7f8f8ff
+            stroke1.75 path[6] 2,2 14x14 #f7f8f8ff
             restore
         layer at 35,4.6
           text "Copy" at 0,0
         layer at 68.6,13
       layer at 18,62
-        fill 0,0 144x1 #ffffff1f
+        fill 0,0 144x1 #37393aff
       layer at 6,69
         layer at 12,4.6
           text "Move to Trash" at 0,0

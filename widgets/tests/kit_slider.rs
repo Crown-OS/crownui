@@ -71,12 +71,12 @@ fn the_thumb_sits_where_the_value_is_and_the_fill_gradient_spans_the_whole_track
     let frame = settled_frame(&mut app);
     assert!(frame.contains("layer at 13,11"), "{frame}");
     assert!(
-        frame.contains("fill 0,0 454x8 r4 gradient(#8f6dfbff@0,#6d48e8ff@1)"),
+        frame.contains("fill 0,0 454x8 r4 gradient(#828fffff@0,#7170ffff@1)"),
         "{frame}"
     );
     assert!(frame.contains("layer at 113.5,0"), "{frame}");
     assert!(frame.contains("layer at 113.5,5"), "{frame}");
-    assert!(frame.contains("fill 0,0 26x20 r10 #fafafad9"), "{frame}");
+    assert!(frame.contains("fill 0,0 26x20 r10 #f7f8f8d9"), "{frame}");
     assert!(frame.contains("clip 0,0 26x20 backdrop-blur2.9"), "{frame}");
     assert!(
         frame.contains("stroke4.3 -1.15,-1.15 30.3x24.3 r12.15 #00000012 blur1.1"),
@@ -258,8 +258,8 @@ fn the_palette_colors_the_track_and_thumb_and_follows_a_theme_switch() {
     assert!(light.contains("fill 0,0 26x20 r10 #ffffffd9"), "{light}");
     app.click(role(Role::Button).name("Dark"));
     let dark = settled_frame(&mut app);
-    assert!(dark.contains("fill 0,0 454x8 #3a3a3dff"), "{dark}");
-    assert!(dark.contains("fill 0,0 26x20 r10 #fafafad9"), "{dark}");
+    assert!(dark.contains("fill 0,0 454x8 #34343aff"), "{dark}");
+    assert!(dark.contains("fill 0,0 26x20 r10 #f7f8f8d9"), "{dark}");
 }
 
 #[test]

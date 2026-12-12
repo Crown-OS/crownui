@@ -3,6 +3,7 @@ use geometry::{Color, rgb};
 
 use super::{
     accent::{DEFAULT_ACCENT, GradientStops, accent_stops},
+    dark,
     mode::ThemeMode,
     palette::{
         ControlColors, MenuColors, PopoverColors, RadioColors, SidebarColors, StatusColors,
@@ -12,12 +13,8 @@ use super::{
 
 /// The compositor's light title bar, so the sidebar layout reads as one with other windows.
 const LIGHT_TITLE_BAR: Color = rgb(0xebebed);
-/// The compositor's dark title bar.
-const DARK_TITLE_BAR: Color = rgb(0x2b2b30);
 /// The tint of the compositor's light title bar glass, for the sidebar on the frame glass.
 const LIGHT_FRAME_GLASS: Color = tint(0xebebed, 0xba);
-/// The tint of the compositor's dark title bar glass.
-const DARK_FRAME_GLASS: Color = tint(0x2b2b30, 0xcc);
 
 /// A color from `0xRRGGBB` and an explicit 8-bit alpha.
 const fn tint(hex: u32, alpha: u8) -> Color {
@@ -65,7 +62,10 @@ impl Theme {
 
     /// The palette for `mode` with a named `accent`.
     pub const fn for_mode(mode: ThemeMode, accent: AccentColor) -> Self {
-        Self::with_stops(mode, accent_stops(accent))
+        match (mode, accent) {
+            (ThemeMode::Dark, AccentColor::Purple) => Self::dark(),
+            _ => Self::with_stops(mode, accent_stops(accent)),
+        }
     }
 
     /// The palette for `mode` with the accent given directly as gradient stops.
@@ -78,7 +78,7 @@ impl Theme {
 
     /// The light palette with the default accent.
     pub const fn light() -> Self {
-        Self::light_with(DEFAULT_ACCENT)
+        Self::light_with(accent_stops(AccentColor::Purple))
     }
 
     /// The dark palette with the default accent.
@@ -177,83 +177,89 @@ impl Theme {
             mode: ThemeMode::Dark,
             accent,
             surface: SurfaceColors {
-                bg: tint(0x0f0f10, 0xcc),
-                raised: rgb(0x171718),
-                sunken: rgb(0x121212),
-                border: rgb(0x27272a),
-                hairline: rgb(0x232326),
-                hover: tint(0xffffff, 16),
+                bg: dark::BG_PRIMARY,
+                raised: dark::BG_PANEL,
+                sunken: dark::BG_PRIMARY,
+                border: dark::BORDER_PRIMARY,
+                hairline: dark::LINE_SECONDARY,
+                hover: dark::BORDER_TRANSLUCENT_STRONG,
                 shadow: tint(0x000000, 89),
             },
             text: TextColors {
-                primary: rgb(0xfafafa),
-                body: rgb(0xd4d4d8),
-                muted: rgb(0x9f9f9f),
-                disabled: rgb(0x5a5a60),
-                on_accent: rgb(0xffffff),
-                icon: rgb(0xd4d4d8),
-                icon_muted: rgb(0x8a8a93),
+                primary: dark::TEXT_PRIMARY,
+                body: dark::TEXT_SECONDARY,
+                muted: dark::TEXT_TERTIARY,
+                disabled: dark::TEXT_QUATERNARY,
+                on_accent: dark::WHITE,
+                icon: dark::TEXT_SECONDARY,
+                icon_muted: dark::TEXT_TERTIARY,
             },
             control: ControlColors {
-                track: rgb(0x3a3a3d),
-                knob: rgb(0xfafafa),
-                knob_shadow: tint(0x000000, 115),
+                track: dark::BORDER_SECONDARY,
+                knob: dark::TEXT_PRIMARY,
+                knob_shadow: tint(0x000000, 89),
             },
-            toggle_off: GradientStops::new(rgb(0x3f3f46), rgb(0x2a2a2e)),
+            toggle_off: GradientStops::new(dark::BORDER_TERTIARY, dark::BG_QUATERNARY),
             status: StatusColors {
-                success: rgb(0x4ade80),
-                warning: rgb(0xfbbf24),
-                danger: rgb(0xf87171),
-                neutral: rgb(0x8a8a93),
-                danger_bg: rgb(0xc12b2b),
-                on_danger: rgb(0xffffff),
+                success: dark::GREEN,
+                warning: dark::YELLOW,
+                danger: dark::RED,
+                neutral: dark::TEXT_TERTIARY,
+                danger_bg: dark::RED,
+                on_danger: dark::BG_PRIMARY,
             },
             popover: PopoverColors {
-                bg: rgb(0x1d1d1d),
-                border: rgb(0x282828),
-                text: rgb(0xfafafa),
-                muted_text: rgb(0x9f9f9f),
-                hover_bg: rgb(0x2a2a2a),
-                trigger_bg: rgb(0x1c1c1c),
+                bg: dark::BG_TINT,
+                border: dark::BORDER_PRIMARY,
+                text: dark::TEXT_PRIMARY,
+                muted_text: dark::TEXT_TERTIARY,
+                hover_bg: dark::BG_QUATERNARY,
+                trigger_bg: dark::BG_SECONDARY,
                 ring: accent,
             },
             radio: RadioColors {
                 accent,
-                unselected_bg: rgb(0x1c1c1c),
-                unselected_border: rgb(0x3e3e3e),
-                hole: rgb(0x1d1d1d),
-                text: rgb(0xfafafa),
+                unselected_bg: dark::BG_SECONDARY,
+                unselected_border: dark::BORDER_TERTIARY,
+                hole: dark::BG_TINT,
+                text: dark::TEXT_PRIMARY,
             },
             menu: MenuColors {
-                bg: tint(0x1e1e20, 0xa6),
-                border: tint(0xffffff, 0x26),
-                text: tint(0xffffff, 0xd9),
-                shortcut_text: tint(0xffffff, 0x8c),
-                disabled_text: tint(0xffffff, 0x40),
-                header_text: tint(0xffffff, 0x8c),
-                separator: tint(0xffffff, 0x1f),
+                bg: Color {
+                    a: 0.65,
+                    ..dark::BG_SECONDARY
+                },
+                border: dark::BORDER_TRANSLUCENT_STRONG,
+                text: dark::TEXT_PRIMARY,
+                shortcut_text: dark::TEXT_TERTIARY,
+                disabled_text: dark::TEXT_QUATERNARY,
+                header_text: dark::TEXT_TERTIARY,
+                separator: dark::LINE_PRIMARY,
                 selected_bg: accent.end,
                 selected_border: accent.start,
-                selected_text: rgb(0xffffff),
+                selected_text: dark::WHITE,
             },
             sidebar: SidebarColors {
-                bg: DARK_FRAME_GLASS,
-                separator: rgb(0x262628),
-                text: rgb(0xa1a1aa),
-                selected_text: rgb(0xfafafa),
-                subitem_text: rgb(0x93939b),
-                brand_text: rgb(0xfafafa),
-                icon: rgb(0x8a8a93),
-                selected_icon: rgb(0xfafafa),
-                hover_bg: tint(0xffffff, 14),
-                selected_bg: rgb(0x232326),
-                selected_border: tint(0xffffff, 28),
+                bg: Color {
+                    a: 0.8,
+                    ..dark::BG_PANEL
+                },
+                separator: dark::LINE_SECONDARY,
+                text: dark::TEXT_SECONDARY,
+                selected_text: dark::TEXT_PRIMARY,
+                subitem_text: dark::TEXT_TERTIARY,
+                brand_text: dark::TEXT_PRIMARY,
+                icon: dark::TEXT_TERTIARY,
+                selected_icon: dark::TEXT_PRIMARY,
+                hover_bg: dark::BORDER_TRANSLUCENT,
+                selected_bg: dark::BG_TERTIARY,
+                selected_border: dark::BORDER_TRANSLUCENT_STRONG,
             },
             title_bar: TitleBarColors {
-                bg: DARK_TITLE_BAR,
-                control: tint(0xffffff, 41),
-                control_hover: tint(0xffffff, 55),
-                control_glyph: tint(0xffffff, 209),
+                bg: dark::BG_PANEL,
+                control: dark::BORDER_SECONDARY,
+                control_hover: dark::BORDER_TERTIARY,
+                control_glyph: dark::TEXT_SECONDARY,
             },
         }
     }

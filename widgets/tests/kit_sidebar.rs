@@ -72,8 +72,8 @@ fn fill_row(color: &str) -> String {
 }
 
 const PILL_FILL: &str = "#232326ff";
-const PILL_BORDER: &str = "stroke1 0.5,0.5 235x35 r18 #ffffff1c";
-const HOVER_FILL: &str = "#ffffff0e";
+const PILL_BORDER: &str = "stroke1 0.5,0.5 235x35 r18 #ffffff14";
+const HOVER_FILL: &str = "#ffffff0d";
 
 /// The height a collapsing group body is cut to, or `None` when it shows whole and so needs no
 /// clip.
@@ -126,7 +126,7 @@ fn a_group_header_pins_a_sixteen_pixel_chevron_ten_pixels_from_the_edge() {
     );
     assert!(
         app.frame_snapshot()
-            .contains("stroke1.6 path[3] 6,9 12x6 #8a8a93ff")
+            .contains("stroke1.6 path[3] 6,9 12x6 #8a8f98ff")
     );
 }
 
@@ -219,8 +219,8 @@ fn a_selected_row_shows_the_pill_and_hairline_and_ignores_hover() {
 #[test]
 fn selection_fades_the_pill_and_the_icon_color_in_with_a_spring() {
     let mut app = TestApp::new(sidebar_demo(Theme::dark()));
-    let idle_icon = "stroke1.8 path[6] 2,2 20x20 #8a8a93ff";
-    let selected_icon = "stroke1.8 path[6] 2,2 20x20 #fafafaff";
+    let idle_icon = "stroke1.8 path[6] 2,2 20x20 #8a8f98ff";
+    let selected_icon = "stroke1.8 path[6] 2,2 20x20 #f7f8f8ff";
     assert!(app.frame_snapshot().contains(idle_icon));
     app.click(role(Role::MenuItem).name("Tasks"));
     app.advance_ms(40);
@@ -278,7 +278,7 @@ fn the_shell_stands_on_the_frame_glass() {
 fn the_frame_is_tinted_glass_only_where_the_platform_blurs() {
     let mut app = TestApp::new(sidebar_demo(Theme::dark()));
     assert!(
-        app.frame_snapshot().contains("#2b2b30ff"),
+        app.frame_snapshot().contains("#0f1011ff"),
         "{}",
         app.frame_snapshot()
     );
@@ -288,8 +288,8 @@ fn the_frame_is_tinted_glass_only_where_the_platform_blurs() {
     });
     app.settle();
     let frame = app.frame_snapshot();
-    assert!(frame.contains("#2b2b30cc"), "{frame}");
-    assert!(!frame.contains("#2b2b30ff"), "{frame}");
+    assert!(frame.contains("#0f1011cc"), "{frame}");
+    assert!(!frame.contains("#0f1011ff"), "{frame}");
 }
 
 fn vstack_of(theme: Signal<Theme>) -> impl View {
@@ -374,7 +374,7 @@ fn the_separator_is_a_twelve_pixel_gap_with_a_centered_hairline() {
     assert_eq!((separator.size.width, separator.size.height), (236.0, 12.0));
     let frame = app.frame_snapshot();
     assert!(frame.contains("layer at 0,5.5\n"), "{frame}");
-    assert!(frame.contains("fill 0,0 236x1 #262628ff"), "{frame}");
+    assert!(frame.contains("fill 0,0 236x1 #202122ff"), "{frame}");
 }
 
 #[test]
@@ -390,9 +390,9 @@ fn the_shell_is_a_260_wide_menu_beside_a_rounded_bordered_card() {
         "{layout}"
     );
     let frame = app.frame_snapshot();
-    assert!(frame.contains("fill 0,0 528x588 r16 #0f0f10cc"), "{frame}");
+    assert!(frame.contains("fill 0,0 528x588 r16 #08090aff"), "{frame}");
     assert!(
-        frame.contains("stroke1 0.5,0.5 527x587 r15.5 #27272aff"),
+        frame.contains("stroke1 0.5,0.5 527x587 r15.5 #23252aff"),
         "{frame}"
     );
 }
