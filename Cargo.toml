@@ -24,10 +24,12 @@ members = [
   "widgets",
   "crownui",
   "crowntest",
+  "capture",
   "crownmcp",
   "crowndev",
   "xtask",
 ]
+exclude = ["benchmarks"]
 
 [profile.release]
 lto = "thin"
@@ -40,7 +42,7 @@ debug = true
 strip = "none"
 
 [workspace.package]
-version = "0.1.1"
+version = "0.2.0"
 edition = "2024"
 rust-version = "1.97"
 license = "MIT OR Apache-2.0"
@@ -60,6 +62,7 @@ insta = "1"
 proptest = "1"
 raw-window-handle = "0.6"
 rayon = "1"
+rustc-hash = "2"
 serde = { version = "1", features = ["derive"] }
 serde_json = "1"
 slotmap = "1"

@@ -8,11 +8,13 @@ use slotmap::new_key_type;
 use smallvec::SmallVec;
 
 use crate::{
+    dirty::Queued,
     dynamic::DynamicChildren,
     handler::Listener,
     modifier::Variant,
     style::{NodeStyle, TextOverrides, Visual},
     style_prop::StyleProp,
+    text_cache::TextMetrics,
 };
 
 new_key_type! {
@@ -38,6 +40,8 @@ pub struct TextContent {
     pub text: String,
     /// The shaped layout drawn last, if any.
     pub layout: Option<TextLayoutId>,
+    /// The unbroken metrics of the text last laid out.
+    pub(crate) measured: Option<TextMetrics>,
 }
 
 /// A canvas's painter output and size feed.
@@ -150,11 +154,16 @@ pub struct ElementNode {
     pub(crate) key: Option<u64>,
     pub(crate) semantic_id: SemanticId,
     pub(crate) geometry: NodeGeometry,
+    /// Window-space union of this node's rect and every descendant's, so hit tests skip
+    /// subtrees that cannot contain the point; a clipping node's is just its own rect.
+    pub(crate) subtree_rect: Rect,
     pub(crate) interaction: InteractionState,
     pub(crate) dirty: Dirty,
+    pub(crate) queued: Queued,
     pub(crate) sent: SentState,
     pub(crate) dynamic: Option<DynamicChildren>,
     pub(crate) size_signal: Option<Signal<Size>>,
+    pub(crate) rect_signal: Option<Signal<Rect>>,
     pub(crate) disabled_signal: Option<Signal<bool>>,
 }
 
@@ -182,6 +191,7 @@ impl ElementNode {
             key: None,
             semantic_id: SemanticId(0),
             geometry: NodeGeometry::default(),
+            subtree_rect: Rect::ZERO,
             interaction: InteractionState::default(),
             dirty: Dirty {
                 style: true,
@@ -191,9 +201,11 @@ impl ElementNode {
                 content: true,
                 frame: true,
             },
+            queued: Queued::default(),
             sent: SentState::default(),
             dynamic: None,
             size_signal: None,
+            rect_signal: None,
             disabled_signal: None,
         }
     }

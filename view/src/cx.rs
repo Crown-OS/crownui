@@ -1,6 +1,6 @@
 use std::ops::{Deref, DerefMut};
 
-use geometry::Size;
+use geometry::{Rect, Size, Vector};
 use graphics::DrawList;
 use input::Keybind;
 use motion::{Curve, Transaction};
@@ -19,6 +19,7 @@ use crate::{
     modifier::{Modifier, SemanticProp, Variant, VariantProp},
     node::{CanvasContent, ElementNode, NodeContent, TextContent},
     prop::{IntoProp, Prop},
+    style::TextOverrides,
     style_prop::StyleProp,
     tasks::Tasks,
     tree::ElementTree,
@@ -63,13 +64,17 @@ pub struct Cx {
     pub(crate) idle_inhibited: bool,
     pub(crate) keyboard_interactivity: Option<windowing::KeyboardInteractivity>,
     pub(crate) layer_height: Option<windowing::LayerExtent>,
+    pub(crate) layer_exclusive_zone: Option<i32>,
     pub(crate) app_icons: AppIcons,
     pub(crate) close_requests: CloseRequests,
     pub(crate) capabilities: Signal<windowing::Capabilities>,
     pub(crate) scale_factor: Signal<f32>,
+    pub(crate) output_size: Signal<Option<Size>>,
     pub(crate) drag_request: Option<windowing::DragSource>,
     pub(crate) window_requests: Vec<crate::WindowRequest>,
     pub(crate) drag_end: Option<DragEnd>,
+    /// A role, name, value or state changed, so the semantic tree is stale.
+    pub(crate) semantics_changed: bool,
 }
 
 type DragEnd = Box<dyn FnOnce(&mut Cx, windowing::DragOutcome)>;
@@ -129,6 +134,7 @@ impl Cx {
         let color_scheme = runtime.provide(ColorScheme::Light);
         let capabilities = runtime.signal(windowing::Capabilities::default());
         let scale_factor = runtime.signal(1.0);
+        let output_size = runtime.signal(None);
         Self {
             runtime,
             tree: ElementTree::default(),
@@ -150,13 +156,16 @@ impl Cx {
             idle_inhibited: false,
             keyboard_interactivity: None,
             layer_height: None,
+            layer_exclusive_zone: None,
             app_icons: AppIcons::default(),
             close_requests: CloseRequests::default(),
             capabilities,
             scale_factor,
+            output_size,
             drag_request: None,
             window_requests: Vec::new(),
             drag_end: None,
+            semantics_changed: false,
         }
     }
 
@@ -174,6 +183,12 @@ impl Cx {
     /// Device pixels per logical pixel of the window, so pixel art can be made at the size it shows.
     pub fn scale_factor(&self) -> Signal<f32> {
         self.scale_factor
+    }
+
+    /// Logical size of the output the window is shown on, once the platform has said; a layer
+    /// surface reads it to place itself against the whole screen.
+    pub fn output_size(&self) -> Signal<Option<Size>> {
+        self.output_size
     }
 
     /// Hands `source` to the platform to drag out of the window, the compositor moving its icon
@@ -238,6 +253,12 @@ impl Cx {
     /// The new size arrives as a resize. Toplevel windows ignore it.
     pub fn set_layer_height(&mut self, height: windowing::LayerExtent) {
         self.layer_height = Some(height);
+    }
+
+    /// Changes how much of its anchored edge a layer-surface window reserves, e.g. after the
+    /// surface's resting size changed. Toplevel windows ignore it.
+    pub fn set_layer_exclusive_zone(&mut self, zone: i32) {
+        self.layer_exclusive_zone = Some(zone);
     }
 
     /// Requests the clipboard's text; it is delivered as a paste into the focused element.
@@ -313,6 +334,8 @@ impl Cx {
             element.dirty.measure = true;
             element.dirty.content = true;
         }
+        self.tree.mark_layout(node);
+        self.tree.mark_render(node);
     }
 
     /// Mounts a view as a child of nothing; the caller attaches the returned root.
@@ -381,6 +404,23 @@ impl Cx {
         signal
     }
 
+    /// A signal that follows where `node` is laid out in the window.
+    pub fn observe_rect(&mut self, node: NodeId) -> Signal<Rect> {
+        if let Some(existing) = self.tree.get(node).and_then(|element| element.rect_signal) {
+            return existing;
+        }
+        let initial = self
+            .tree
+            .get(node)
+            .map(|element| element.geometry.window_rect)
+            .unwrap_or_default();
+        let signal = self.runtime.signal(initial);
+        if let Some(element) = self.tree.get_mut(node) {
+            element.rect_signal = Some(signal);
+        }
+        signal
+    }
+
     /// A signal that follows whether `node` is disabled (by its `disabled` modifier).
     pub fn observe_disabled(&mut self, node: NodeId) -> Signal<bool> {
         if let Some(existing) = self
@@ -402,6 +442,7 @@ impl Cx {
         let Some(element) = self.tree.get_mut(node) else {
             return;
         };
+        self.semantics_changed |= element.disabled != disabled;
         element.disabled = disabled;
         if let Some(signal) = element.disabled_signal {
             signal.set(&mut self.runtime, disabled);
@@ -412,6 +453,7 @@ impl Cx {
     pub fn set_role(&mut self, node: NodeId, role: Role) {
         if let Some(element) = self.tree.get_mut(node) {
             element.role = role;
+            self.semantics_changed = true;
         }
     }
 
@@ -447,10 +489,13 @@ impl Cx {
             element.content = NodeContent::Text(TextContent {
                 text: initial,
                 layout: None,
+                measured: None,
             });
             element.dirty.measure = true;
             element.dirty.content = true;
         }
+        self.tree.mark_layout(node);
+        self.tree.mark_render(node);
     }
 
     /// Makes `node` draw with `painter`, re-run when its size or the signals it reads change.
@@ -587,10 +632,12 @@ impl Cx {
     fn set_shortcut(&mut self, node: NodeId, keybind: Keybind) {
         if let Some(element) = self.tree.get_mut(node) {
             element.shortcut = Some(keybind);
+            self.tree.index_shortcut(node, keybind);
         }
     }
 
     fn apply_semantic(&mut self, node: NodeId, prop: SemanticProp) {
+        self.semantics_changed = true;
         match prop {
             SemanticProp::Label(label) => {
                 let initial = self.bind_prop(node, label, Command::Label);
@@ -687,12 +734,27 @@ impl Cx {
         let Some(element) = self.tree.get_mut(node) else {
             return;
         };
+        let previous_offset = element.style.visual.content_offset;
         prop.apply(&mut element.style);
+        let has_material = element.style.material.is_some();
+        let offset = element.style.visual.content_offset;
         if impact.layout {
             element.dirty.style = true;
         }
         if impact.text {
             element.text = element.style.text.clone();
+        }
+        if impact.layout {
+            self.tree.mark_layout(node);
+        }
+        if offset != previous_offset {
+            let delta = Vector::new(previous_offset.x - offset.x, previous_offset.y - offset.y);
+            self.tree.translate_descendants(node, delta);
+        }
+        if matches!(prop, StyleProp::Material(_)) {
+            self.tree.track_material(node, has_material);
+        }
+        if impact.text {
             self.mark_text_subtree(node);
         }
         if impact.visual {
@@ -700,19 +762,28 @@ impl Cx {
         }
     }
 
+    /// Reshapes every text below `node` (inclusive): inherited text properties changed.
     fn mark_text_subtree(&mut self, node: NodeId) {
         let mut stack = vec![node];
         while let Some(current) = stack.pop() {
             let Some(element) = self.tree.get_mut(current) else {
                 continue;
             };
-            element.dirty.measure = true;
-            element.dirty.content = true;
+            let is_text = matches!(element.content, NodeContent::Text(_));
+            if is_text {
+                element.dirty.measure = true;
+                element.dirty.content = true;
+            }
             stack.extend(element.children.iter().copied());
+            if is_text {
+                self.tree.mark_layout(current);
+                self.tree.mark_render(current);
+            }
         }
     }
 
-    /// Recomputes a node's effective visual from its base style and active variants.
+    /// Recomputes a node's effective visual and text from its base style and active variants.
+    /// Variants hold only paint, composite and text properties, so the base layout is untouched.
     pub(crate) fn refresh_visual(&mut self, node: NodeId) {
         let dark = self
             .color_scheme
@@ -721,31 +792,43 @@ impl Cx {
             return;
         };
         let state = element.interaction;
+        let disabled = element.disabled;
         let active = |variant: Variant| match variant {
             Variant::Hover => state.hovered,
             Variant::Active => state.pressed,
             Variant::Focus => state.focused,
             Variant::FocusVisible => state.focus_visible,
-            Variant::Disabled => element.disabled,
+            Variant::Disabled => disabled,
             Variant::Dark => dark,
         };
-        let mut style = element.style.clone();
-        let mut text_changed = false;
-        for (variant, props) in &element.variants {
-            if active(*variant) {
-                for prop in props {
-                    text_changed |= prop.impact().text;
-                    prop.apply(&mut style);
-                }
+        let mut visual = element.style.visual;
+        let mut text: Option<TextOverrides> = None;
+        for prop in element
+            .variants
+            .iter()
+            .filter(|(variant, _)| active(*variant))
+            .flat_map(|(_, props)| props)
+        {
+            if !prop.apply_visual(&mut visual) {
+                prop.apply_text(text.get_or_insert_with(|| element.style.text.clone()));
             }
         }
-        if element.visual != style.visual {
-            element.visual = style.visual;
+        let visual_changed = element.visual != visual;
+        let top_layer_changed = element.visual.top_layer != visual.top_layer;
+        if visual_changed {
+            element.visual = visual;
             element.dirty.visual = true;
         }
-        if style.text != element.text {
-            element.text = style.text;
-            text_changed = true;
+        let resolved_text = text.as_ref().unwrap_or(&element.style.text);
+        let text_changed = *resolved_text != element.text;
+        if text_changed {
+            element.text = resolved_text.clone();
+        }
+        if top_layer_changed {
+            self.tree.track_top_layer(node, visual.top_layer);
+        }
+        if visual_changed {
+            self.tree.mark_render(node);
         }
         if text_changed {
             self.mark_text_subtree(node);
@@ -795,23 +878,34 @@ impl Cx {
         match command {
             Command::Style(node, prop) => self.apply_style(node, &prop),
             Command::Text(node, text) => {
-                if let Some(element) = self.tree.get_mut(node)
-                    && let NodeContent::Text(content) = &mut element.content
-                    && content.text != text
-                {
-                    content.text = text;
-                    element.dirty.measure = true;
-                    element.dirty.content = true;
+                let changed =
+                    self.tree
+                        .get_mut(node)
+                        .is_some_and(|element| match &mut element.content {
+                            NodeContent::Text(content) if content.text != text => {
+                                content.text = text;
+                                element.dirty.measure = true;
+                                element.dirty.content = true;
+                                true
+                            }
+                            _ => false,
+                        });
+                if changed {
+                    self.tree.mark_layout(node);
+                    self.tree.mark_render(node);
+                    self.semantics_changed = true;
                 }
             }
             Command::Label(node, label) => {
                 if let Some(element) = self.tree.get_mut(node) {
                     element.semantics.label = Some(label);
+                    self.semantics_changed = true;
                 }
             }
             Command::Value(node, value) => {
                 if let Some(element) = self.tree.get_mut(node) {
                     element.semantics.value = Some(value);
+                    self.semantics_changed = true;
                 }
             }
             Command::Disabled(node, disabled) => {
@@ -819,14 +913,25 @@ impl Cx {
                 self.refresh_visual(node);
             }
             Command::Canvas(node, list) => {
-                if let Some(element) = self.tree.get_mut(node)
-                    && let NodeContent::Canvas(canvas) = &mut element.content
-                {
-                    canvas.list = list;
-                    element.dirty.content = true;
+                let painted =
+                    self.tree
+                        .get_mut(node)
+                        .is_some_and(|element| match &mut element.content {
+                            NodeContent::Canvas(canvas) => {
+                                canvas.list = list;
+                                element.dirty.content = true;
+                                true
+                            }
+                            _ => false,
+                        });
+                if painted {
+                    self.tree.mark_render(node);
                 }
             }
-            Command::Checked(node, checked) => self.set_checked(node, Some(checked)),
+            Command::Checked(node, checked) => {
+                self.set_checked(node, Some(checked));
+                self.semantics_changed = true;
+            }
             Command::VariantProp(node, slot, index, prop) => {
                 self.set_variant_prop(node, slot, index, prop);
                 self.refresh_visual(node);
@@ -842,7 +947,25 @@ impl Cx {
         let Some(root) = self.tree.root() else {
             return;
         };
-        let mut stack = vec![(root, SemanticId(0), 0_u64)];
+        self.assign_semantic_ids_from(vec![(root, SemanticId(0), 0_u64)]);
+    }
+
+    /// Reassigns the ids below `parent`, whose own id stays, after its children changed.
+    pub(crate) fn assign_semantic_ids_below(&mut self, parent: NodeId) {
+        let Some(element) = self.tree.get(parent) else {
+            return;
+        };
+        let id = element.semantic_id;
+        let stack = element
+            .children
+            .iter()
+            .enumerate()
+            .map(|(index, child)| (*child, id, index as u64))
+            .collect();
+        self.assign_semantic_ids_from(stack);
+    }
+
+    fn assign_semantic_ids_from(&mut self, mut stack: Vec<(NodeId, SemanticId, u64)>) {
         while let Some((node, parent_id, position)) = stack.pop() {
             let Some(element) = self.tree.get_mut(node) else {
                 continue;

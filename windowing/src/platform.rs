@@ -60,6 +60,10 @@ pub trait WindowControl {
     fn inner_size(&self) -> PhysicalSize;
     /// Current scale factor.
     fn scale_factor(&self) -> ScaleFactor;
+    /// Logical size of the output the window is shown on, when the platform knows it.
+    fn output_size(&self) -> Option<LogicalSize> {
+        None
+    }
     /// Whether the window has acknowledged its first configuration from the platform; nothing
     /// may be presented to it before, and [`WindowEvent::Resized`] follows when it is.
     fn is_configured(&self) -> bool;
@@ -90,6 +94,8 @@ pub trait WindowControl {
     /// Changes a layer surface's height; the new size arrives as [`WindowEvent::Resized`].
     /// Toplevel windows ignore it.
     fn set_layer_height(&mut self, height: LayerExtent);
+    /// Changes how much of its anchored edge a layer surface reserves. Toplevel windows ignore it.
+    fn set_layer_exclusive_zone(&mut self, zone: i32);
 }
 
 /// A windowing backend; the runtime is generic over it.
@@ -111,8 +117,9 @@ pub trait Platform: Sized + 'static {
     fn window_mut(&mut self, id: WindowId) -> Option<&mut Self::Window>;
     /// Closes a window; its surfaces stop presenting.
     fn close_window(&mut self, id: WindowId);
-    /// A surface for presenting `id` from another thread.
-    fn surface(&self, id: WindowId) -> Option<Self::Surface>;
+    /// A surface for presenting `id` from another thread. From then on the buffer's geometry
+    /// changes only with the frames presented through it.
+    fn surface(&mut self, id: WindowId) -> Option<Self::Surface>;
     /// What this platform supports.
     fn capabilities(&self) -> Capabilities;
     /// Sets when the loop wakes up next.

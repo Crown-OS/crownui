@@ -9,7 +9,9 @@ mod clipboard;
 mod close_requests;
 mod color_scheme;
 mod component;
+mod counters;
 mod cx;
+mod dirty;
 mod dispatch;
 mod drop_target;
 mod dynamic;
@@ -23,6 +25,7 @@ mod lazy;
 mod lazy_index;
 mod listeners;
 mod modifier;
+mod momentum;
 mod node;
 mod pointer_events;
 mod prop;
@@ -45,6 +48,7 @@ mod window_requests;
 pub use app_icons::AppIconRequest;
 pub use color_scheme::ColorScheme;
 pub use component::{Component, component};
+pub use counters::UiCounters;
 pub use cx::{ClipboardRequest, Cx, ImageUpload};
 pub use dynamic::{
     DynamicChildren, ErrorBoundaryKind, ForEachKind, KeyedKind, ShowKind, error_boundary, for_each,
@@ -54,6 +58,9 @@ pub use element::{Element, Kind, VariantStyle};
 pub use event::{
     ClickEvent, DragEvent, DragLeaveEvent, DragOverEvent, DropEvent, Event, FocusEvent, InputEvent,
     LongPressEvent, PinchEvent, ScrollEvent,
+};
+pub use gesture::{
+    OverscrollChange, OverscrollDirection, OverscrollNavigation, OverscrollProgress, OverscrollStep,
 };
 pub use handler::{Handler, Listener, ListenerKind};
 pub use image_stream::{ImageStream, PushError, StreamedFrame};

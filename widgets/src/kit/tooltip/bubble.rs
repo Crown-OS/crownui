@@ -1,19 +1,19 @@
-use geometry::Vector;
 use reactive::{Memo, Signal};
 use semantics::Role;
-use view::{Cx, Edges, Element, Kind, NodeId, Semantic, Shadow, StyleProp, Styled, bind};
+use view::{Cx, Edges, Element, Kind, NodeId, Semantic, StyleProp, Styled, bind};
 
-use super::{hover::AnchorFrame, metrics::*};
+use super::{attach::TooltipSide, hover::AnchorFrame, metrics::*};
 use crate::{
     kit::{INTER_FAMILY, use_theme},
     text::text,
-    util::{spring, themed::bind_themed_style},
+    util::{glass::glass_surface, spring, themed::bind_themed_style},
 };
 
 /// The kind behind the small label a [`tooltip`](super::tooltip) shows.
 pub struct TooltipBubbleKind {
     label: Memo<String>,
     frame: Signal<AnchorFrame>,
+    side: TooltipSide,
 }
 
 impl Kind for TooltipBubbleKind {
@@ -23,26 +23,20 @@ impl Kind for TooltipBubbleKind {
         let theme = use_theme(cx);
         let label = self.label;
         let frame = self.frame;
+        let side = self.side;
         cx.set_role(node, Role::Tooltip);
         let size = cx.observe_size(node);
-        cx.bind_style(node, move |runtime| {
-            let left = frame.get(runtime).label_left(size.get(runtime).width);
-            StyleProp::Margin(Edges::Left, left)
-        });
+        if side == TooltipSide::Below {
+            cx.bind_style(node, move |runtime| {
+                let left = frame.get(runtime).label_left(size.get(runtime).width);
+                StyleProp::Margin(Edges::Left, left)
+            });
+        }
+        let plate = glass_surface(cx, node, theme, RADIUS);
         bind_themed_style(cx, node, theme, |theme| {
-            StyleProp::Background(Some(theme.popover.bg))
+            StyleProp::TextColor(theme.menu.text)
         });
-        bind_themed_style(cx, node, theme, |theme| {
-            StyleProp::BorderColor(theme.popover.border)
-        });
-        bind_themed_style(cx, node, theme, |theme| {
-            StyleProp::TextColor(theme.popover.text)
-        });
-        bind_themed_style(cx, node, theme, |theme| {
-            let offset = Vector::new(0.0, SHADOW_OFFSET_Y);
-            StyleProp::Shadow(Some(Shadow::new(theme.surface.shadow, SHADOW_BLUR, offset)))
-        });
-        cx.set_children(node, text(bind(move |runtime| label.get(runtime))));
+        cx.set_children(node, (plate, text(bind(move |runtime| label.get(runtime)))));
     }
 }
 
@@ -50,9 +44,19 @@ pub(super) fn tooltip_bubble(
     label: Memo<String>,
     frame: Signal<AnchorFrame>,
     flipped: bool,
+    side: TooltipSide,
 ) -> Element<TooltipBubbleKind> {
-    let slide = if flipped { 4.0 } else { -4.0 };
-    Element::new(TooltipBubbleKind { label, frame })
+    let slide = match (side, flipped) {
+        (TooltipSide::Right, _) => 0.0,
+        (_, true) => 4.0,
+        (_, false) => -4.0,
+    };
+    let origin_y = match (side, flipped) {
+        (TooltipSide::Right, _) => 0.5,
+        (_, true) => 1.0,
+        (_, false) => 0.0,
+    };
+    Element::new(TooltipBubbleKind { label, frame, side })
         .label(bind(move |runtime| label.get(runtime)))
         .shrink(0.0)
         .max_w(MAX_WIDTH)
@@ -64,7 +68,7 @@ pub(super) fn tooltip_bubble(
         .leading(LINE_HEIGHT)
         .font_family(INTER_FAMILY)
         .pointer_events_none()
-        .origin(0.5, if flipped { 1.0 } else { 0.0 })
+        .origin(if side == TooltipSide::Right { 0.0 } else { 0.5 }, origin_y)
         .enter(|style| style.opacity(0.0).scale(APPEAR_SCALE).translate_y(slide))
         .exit(|style| style.opacity(0.0).scale(APPEAR_SCALE))
         .transition(spring::crisp())

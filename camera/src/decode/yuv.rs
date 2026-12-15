@@ -47,8 +47,10 @@ pub(super) fn yuyv_to_rgba(
         .zip(out.chunks_exact_mut(width * BYTES_PER_PIXEL))
     {
         for (quad, pair) in source[..width * 2]
-            .chunks_exact(4)
-            .zip(target.chunks_exact_mut(2 * BYTES_PER_PIXEL))
+            .as_chunks::<4>()
+            .0
+            .iter()
+            .zip(target.as_chunks_mut::<{ 2 * BYTES_PER_PIXEL }>().0)
         {
             let (y0, u, y1, v) = (quad[0], quad[1], quad[2], quad[3]);
             pair[..4].copy_from_slice(&rgba(y0, u, v));
@@ -77,7 +79,12 @@ pub(super) fn nv12_to_rgba(
     for (row, target) in out.chunks_exact_mut(width * BYTES_PER_PIXEL).enumerate() {
         let luma_row = &luma[row * stride..row * stride + width];
         let chroma_row = &chroma[(row / 2) * stride..];
-        for (column, pixel) in target.chunks_exact_mut(BYTES_PER_PIXEL).enumerate() {
+        for (column, pixel) in target
+            .as_chunks_mut::<BYTES_PER_PIXEL>()
+            .0
+            .iter_mut()
+            .enumerate()
+        {
             let pair = column & !1;
             pixel.copy_from_slice(&rgba(
                 luma_row[column],

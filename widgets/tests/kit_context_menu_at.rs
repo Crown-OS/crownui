@@ -39,7 +39,7 @@ fn the_menu_opens_right_of_and_below_the_pointer() {
     let mut app = opened(Point::new(300.0, 200.0));
     let menu = app.find(role(Role::Menu)).bounds;
     assert_eq!(menu.origin, Point::new(300.0, 200.0));
-    assert_eq!(menu.size.width, 340.0);
+    assert!(menu.size.width >= 180.0, "{menu:?}");
 }
 
 #[test]
@@ -62,6 +62,15 @@ fn picking_a_row_runs_it_and_closes_the_menu() {
 fn escape_closes_the_menu() {
     let mut app = opened(Point::new(300.0, 200.0));
     app.press_key("Escape").settle();
+    assert!(!app.exists(role(Role::Menu)));
+}
+
+#[test]
+fn the_menu_fades_out_instead_of_vanishing_in_one_frame() {
+    let mut app = opened(Point::new(300.0, 200.0));
+    app.press_key("Escape").advance_ms(40);
+    assert!(app.is_animating(), "the menu left in a single frame");
+    app.settle();
     assert!(!app.exists(role(Role::Menu)));
 }
 

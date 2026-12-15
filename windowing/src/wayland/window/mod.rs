@@ -32,7 +32,7 @@ use crate::{
         color_management::SurfaceColorTag,
         error::Error,
         event_loop::WaylandPlatform,
-        output::Output,
+        output::{Output, OutputId},
         protocols::background_effects::{BackgroundEffect, BackgroundEffectSurface},
         util::no_events::NoEvents,
     },
@@ -69,7 +69,9 @@ fn xdg_decorations(decorations: Decorations) -> WindowDecorations {
 pub struct Window {
     shell: ShellSurface,
     layer: Option<LayerOptions>,
-    /// The primary output's logical size when last seen, which `LayerExtent::Output` resolves to.
+    /// The output the surface was placed on or last entered.
+    output: Option<OutputId>,
+    /// That output's logical size when last seen, which `LayerExtent::Output` resolves to.
     output_size: Option<(u32, u32)>,
     idle_inhibitor: Option<ZwpIdleInhibitorV1>,
     idle_inhibit_manager: Option<ZwpIdleInhibitManagerV1>,
@@ -81,6 +83,8 @@ pub struct Window {
     text_input_changed: bool,
     background_effect: Option<BackgroundEffectSurface>,
     scaling: SurfaceScaling,
+    /// Whether a render surface took over committing the buffer's geometry.
+    frames_carry_geometry: bool,
     connection: Connection,
     queue_handle: QueueHandle<WaylandPlatform>,
     floating_size: LogicalSize,
@@ -113,10 +117,15 @@ impl WaylandPlatform {
         }
 
         let mut logical_size = attributes.inner_size;
-        let output_size = shell::primary_output_size(self.outputs());
         let layer = attributes
             .layer
             .filter(|_| self.standard.layer_shell.is_some());
+        let requested_output = layer
+            .as_ref()
+            .and_then(|options| options.output.as_deref())
+            .and_then(|name| self.output_by_name(name));
+        let output = requested_output.as_ref().map(|output| output.id);
+        let output_size = self.output_sizes().size_of(output);
         let shell = match (&layer, &self.standard.layer_shell) {
             (Some(options), Some(layer_shell)) => {
                 let fallback = (attributes.inner_size.width, attributes.inner_size.height);
@@ -137,6 +146,7 @@ impl WaylandPlatform {
                     layer_shell,
                     surface,
                     options,
+                    requested_output.as_ref().map(|output| &output.proxy),
                     requested,
                     qh,
                 ))
@@ -166,6 +176,7 @@ impl WaylandPlatform {
             Window {
                 shell,
                 layer,
+                output,
                 output_size,
                 idle_inhibitor: None,
                 idle_inhibit_manager: self.standard.idle_inhibit.clone(),
@@ -177,6 +188,7 @@ impl WaylandPlatform {
                 text_input_changed: false,
                 background_effect,
                 scaling,
+                frames_carry_geometry: false,
                 connection: self.connection.clone(),
                 queue_handle: qh.clone(),
                 floating_size: logical_size,
@@ -255,9 +267,12 @@ impl Window {
         )
     }
 
-    /// Frame pacing for a render thread, on an event queue of its own.
-    pub fn render_surface(&self) -> RenderSurface {
-        RenderSurface::new(self.surface_handle())
+    /// Frame pacing for a render thread, on an event queue of its own. The render thread then
+    /// commits every change of buffer geometry together with the buffer drawn for it.
+    pub fn render_surface(&mut self) -> Result<RenderSurface, Error> {
+        let surface = RenderSurface::new(self.surface_handle(), self.scaling.mapping())?;
+        self.frames_carry_geometry = true;
+        Ok(surface)
     }
 
     pub fn inner_size(&self) -> PhysicalSize {
@@ -443,6 +458,11 @@ impl WindowControl for Window {
         self.scale_factor
     }
 
+    fn output_size(&self) -> Option<LogicalSize> {
+        self.output_size
+            .map(|(width, height)| LogicalSize::new(width, height))
+    }
+
     fn is_configured(&self) -> bool {
         self.configured
     }
@@ -505,6 +525,18 @@ impl WindowControl for Window {
         let fallback = (self.logical_size.width, self.logical_size.height);
         let (width, height) = options.requested_size(self.output_size, fallback);
         layer.set_size(width, height);
+        self.shell.commit();
+    }
+
+    fn set_layer_exclusive_zone(&mut self, zone: i32) {
+        let (Some(options), ShellSurface::Layer(layer)) = (&mut self.layer, &self.shell) else {
+            return;
+        };
+        if options.exclusive_zone == zone {
+            return;
+        }
+        options.exclusive_zone = zone;
+        layer.set_exclusive_zone(zone);
         self.shell.commit();
     }
 

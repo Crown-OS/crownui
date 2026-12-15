@@ -1,13 +1,14 @@
 mod layer;
 mod paint;
 
-use geometry::{CornerRadii, CornerShape, Rect, WHITE};
+use geometry::{Color, CornerRadii, CornerShape, Rect, WHITE};
 use graphics::{Brush, DrawCommand, DrawList, Paint, Path, Stroke};
 use impellers::{
     BlurStyle, ClipOperation, Context, DisplayList, DisplayListBuilder, MaskFilter, TextureSampling,
 };
 
-pub(crate) use layer::save_layer;
+pub(crate) use layer::{save_layer, unbounded_rect};
+pub(crate) use paint::opacity_paint;
 use paint::{fill_paint, stroke_paint};
 
 use crate::{
@@ -94,6 +95,9 @@ impl Recorder<'_> {
             DrawCommand::ClipRoundedRect(rect, radii) => {
                 Outline::new(*rect, *radii, self.corners).clip(builder);
             }
+            DrawCommand::ClipPath(path) => {
+                builder.clip_path(&to_path(path), ClipOperation::Intersect);
+            }
             DrawCommand::FillRect(rect, paint) => {
                 builder.draw_rect(&to_rect(*rect), &fill_paint(paint, self.resources));
             }
@@ -115,23 +119,11 @@ impl Recorder<'_> {
                 color,
                 blur,
                 offset,
-            } if *blur <= 0.0 => {
-                self.rounded_rect(rect.translate(*offset), *radii, &Paint::solid(*color), None);
-            }
-            DrawCommand::Shadow {
-                rect,
-                radii,
-                color,
-                blur,
-                offset,
             } => {
-                let mut paint = impellers::Paint::default();
-                paint.set_color(to_color(*color));
-                paint.set_mask_filter(&MaskFilter::new_blur(
-                    BlurStyle::Normal,
-                    shadow_sigma(*blur),
-                ));
-                Outline::new(rect.translate(*offset), *radii, self.corners).draw(builder, &paint);
+                builder.save();
+                Outline::new(*rect, *radii, self.corners).knock_out(builder);
+                self.shadow(rect.translate(*offset), *radii, *color, *blur);
+                self.builder.restore();
             }
             DrawCommand::Text(id, origin) => {
                 if let Some(paragraph) = self.resources.paragraphs.get(id) {
@@ -154,6 +146,17 @@ impl Recorder<'_> {
                 }
             }
         }
+    }
+
+    fn shadow(&mut self, rect: Rect, radii: CornerRadii, color: Color, blur: f32) {
+        let Some(sigma) = shadow_sigma(blur) else {
+            self.rounded_rect(rect, radii, &Paint::solid(color), None);
+            return;
+        };
+        let mut paint = impellers::Paint::default();
+        paint.set_color(to_color(color));
+        paint.set_mask_filter(&MaskFilter::new_blur(BlurStyle::Normal, sigma));
+        Outline::new(rect, radii, self.corners).draw(&mut self.builder, &paint);
     }
 
     /// Draws with analytic coverage when the shader is loaded and the paint is not blurred;

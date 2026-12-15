@@ -3,7 +3,9 @@ mod keyboard;
 pub(crate) mod keymap;
 mod pointer;
 mod pointer_gestures;
+mod relative_pointer;
 mod touch;
+mod wheel;
 
 pub(crate) use touch::TouchPoint;
 
@@ -24,6 +26,7 @@ use crate::{
     wayland::{event_loop::WaylandPlatform, text_input::SeatTextInput},
 };
 use pointer_gestures::SeatGestures;
+use relative_pointer::SeatRelativePointer;
 
 pub(crate) struct SeatDevices {
     pub(crate) seat: WlSeat,
@@ -31,7 +34,10 @@ pub(crate) struct SeatDevices {
     pub(crate) pointer: Option<ThemedPointer>,
     touch: Option<WlTouch>,
     pub(crate) pointer_focus: Option<WindowId>,
+    /// What the compositor last said produced a scroll; it announces this ahead of the axis events.
+    axis_source: input::AxisSource,
     gestures: Option<SeatGestures>,
+    pub(crate) relative: Option<SeatRelativePointer>,
     pub(crate) text_input: Option<SeatTextInput>,
     pub(crate) data_device: Option<DataDevice>,
 }
@@ -49,7 +55,9 @@ impl WaylandPlatform {
                     pointer: None,
                     touch: None,
                     pointer_focus: None,
+                    axis_source: input::AxisSource::Wheel,
                     gestures: None,
+                    relative: None,
                     text_input: self
                         .standard
                         .text_input
@@ -117,6 +125,14 @@ impl SeatHandler for WaylandPlatform {
                     .as_ref()
                     .zip(devices.pointer.as_ref())
                     .map(|(manager, themed)| SeatGestures::new(manager, themed.pointer(), qh));
+                devices.relative = self
+                    .standard
+                    .relative_pointer
+                    .as_ref()
+                    .zip(devices.pointer.as_ref())
+                    .map(|(manager, themed)| {
+                        SeatRelativePointer::new(manager, themed.pointer(), qh)
+                    });
             }
             Capability::Touch if devices.touch.is_none() => {
                 devices.touch = self.seat_state.get_touch(qh, &seat).ok();
@@ -143,6 +159,7 @@ impl SeatHandler for WaylandPlatform {
             }
             Capability::Pointer => {
                 devices.gestures = None;
+                devices.relative = None;
                 if let Some(pointer) = devices.pointer.take() {
                     pointer.pointer().release();
                 }

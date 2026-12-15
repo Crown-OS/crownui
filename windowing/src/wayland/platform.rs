@@ -37,8 +37,8 @@ impl Platform for WaylandPlatform {
         WaylandPlatform::close_window(self, id);
     }
 
-    fn surface(&self, id: WindowId) -> Option<RenderSurface> {
-        WaylandPlatform::window(self, id).map(Window::render_surface)
+    fn surface(&mut self, id: WindowId) -> Option<RenderSurface> {
+        WaylandPlatform::window_mut(self, id).and_then(|window| window.render_surface().ok())
     }
 
     fn capabilities(&self) -> Capabilities {

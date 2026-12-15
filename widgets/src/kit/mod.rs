@@ -12,6 +12,7 @@ mod context_menu;
 mod dialog;
 mod divider;
 mod font;
+mod frame_glass;
 mod icon;
 mod keybind_input;
 mod layouts;
@@ -37,6 +38,7 @@ mod slider;
 mod spinner;
 mod status;
 mod step_bar;
+mod swipe_navigation;
 mod tag_chip;
 mod text_input;
 mod theme;
@@ -70,16 +72,18 @@ pub use context_menu::{
 pub use dialog::{DialogKind, DialogOptions, DialogPanelKind, DialogSheetKind, dialog};
 pub use divider::{DividerKind, DividerOptions, divider};
 pub use font::{INTER_FAMILY, TEXT_SIZE, inter_font};
+pub use frame_glass::{FRAME_GLASS, frame_glass_color};
 pub use icon::{IconKind, icon, icon_colored, icon_muted, icons};
 pub use keybind_input::{KeybindInputKind, KeybindInputOptions, keybind_input};
 pub use layouts::{
     HERO_CARD_RADIUS, HERO_COLUMN_WIDTH, HeroStep, HeroWizardKind, SidebarCardKind,
     SidebarCollapseKind, SidebarItemKind, SidebarItemOptions, SidebarItemVariant, SidebarMenuKind,
-    SidebarSectionKind, SidebarSeparatorKind, SidebarShellKind, SlideTransitionKind, WizardKind,
-    WizardPageKind, WizardRailKind, hero_pane, hero_wizard, sidebar, sidebar_brand,
-    sidebar_collapse, sidebar_column, sidebar_group, sidebar_item, sidebar_search, sidebar_section,
-    sidebar_separator, sidebar_subitem, sidebar_with_header, slide_transition, wizard,
-    wizard_footer, wizard_page, wizard_rail, wizard_scroll,
+    SidebarOptions, SidebarSectionKind, SidebarSeparatorKind, SidebarShellKind,
+    SlideTransitionKind, WizardKind, WizardPageKind, WizardRailKind, hero_pane, hero_wizard,
+    sidebar, sidebar_brand, sidebar_collapse, sidebar_column, sidebar_group, sidebar_item,
+    sidebar_search, sidebar_section, sidebar_separator, sidebar_subitem, sidebar_with_header,
+    slide_transition, use_sidebar_compact, wizard, wizard_footer, wizard_page, wizard_rail,
+    wizard_scroll,
 };
 pub use level_meter::{LevelMeterKind, LevelMeterOptions, level_meter};
 #[cfg(feature = "audio")]
@@ -112,6 +116,7 @@ pub use slider::{SliderKind, SliderOptions, slider};
 pub use spinner::{SpinnerKind, spinner};
 pub use status::{StatusKind, StatusOptions, status};
 pub use step_bar::{IntoStep, StepBarKind, step_bar};
+pub use swipe_navigation::{SwipeDirection, SwipeNavigationKind, swipe_navigation};
 pub use tag_chip::{TagChipKind, tag_chip};
 pub use text_input::{ClearButton, FieldShape, TextInputKind, TextInputOptions, text_input};
 pub use title_bar::{

@@ -1,9 +1,13 @@
-use geometry::Point;
+use geometry::{Point, Vector};
 use graphics::TextLayoutId;
+use input::{Key, Keybind, KeyboardEvent};
+use rustc_hash::FxHashMap;
 use slotmap::SlotMap;
+use smallvec::SmallVec;
 
 use crate::{
     PointerEvents,
+    dirty::DirtyQueues,
     node::{ElementNode, NodeContent, NodeId},
 };
 
@@ -23,11 +27,156 @@ pub struct ElementTree {
     nodes: SlotMap<NodeId, ElementNode>,
     root: Option<NodeId>,
     removed: Vec<RemovedNode>,
+    pub(crate) queues: DirtyQueues,
+    /// Nodes styled with a platform material, so their shapes are found without a walk.
+    pub(crate) material_nodes: Vec<NodeId>,
+    /// Nodes by their shortcut, letters lowercased, so a key press finds its target directly.
+    shortcuts: FxHashMap<Keybind, SmallVec<[NodeId; 1]>>,
+    /// Nodes painted in the top layer, hit-tested before everything else.
+    top_layer_nodes: Vec<NodeId>,
+    /// Nodes whose window rect moved outside a layout pass (scrolling), for semantics to follow.
+    pub(crate) moved_outside_layout: Vec<NodeId>,
+    /// Nodes visited while translating scrolled subtrees since the counters were last taken.
+    pub(crate) scroll_visits: u32,
+}
+
+/// Letters compare case-insensitively (see [`Keybind::matches`]), so shortcuts index lowercase.
+fn shortcut_key(keybind: Keybind) -> Keybind {
+    match keybind.key {
+        Key::Character(letter) => Keybind {
+            key: Key::Character(letter.to_ascii_lowercase()),
+            modifiers: keybind.modifiers,
+        },
+        _ => keybind,
+    }
 }
 
 impl ElementTree {
     pub(crate) fn insert(&mut self, node: ElementNode) -> NodeId {
-        self.nodes.insert(node)
+        let id = self.nodes.insert(node);
+        self.mark_layout(id);
+        self.mark_render(id);
+        id
+    }
+
+    /// Queues `id` for the next layout pass and tells its ancestors the write-back must descend.
+    pub(crate) fn mark_layout(&mut self, id: NodeId) {
+        let Some(node) = self.nodes.get_mut(id) else {
+            return;
+        };
+        if !node.queued.layout {
+            node.queued.layout = true;
+            self.queues.layout.push(id);
+        }
+        let mut current = Some(id);
+        while let Some(id) = current {
+            let Some(node) = self.nodes.get_mut(id) else {
+                break;
+            };
+            if node.queued.needs_visit {
+                break;
+            }
+            node.queued.needs_visit = true;
+            current = node.parent;
+        }
+    }
+
+    /// Queues `id` for the next render-op collection.
+    pub(crate) fn mark_render(&mut self, id: NodeId) {
+        if let Some(node) = self.nodes.get_mut(id)
+            && !node.queued.render
+        {
+            node.queued.render = true;
+            self.queues.render.push(id);
+        }
+    }
+
+    /// Shifts every descendant of `node` by `delta` in window space, as scrolling does: their
+    /// parent-relative rects and the layout engine are untouched, so no layout pass follows.
+    pub(crate) fn translate_descendants(&mut self, node: NodeId, delta: Vector) {
+        let Some(parent) = self.nodes.get(node) else {
+            return;
+        };
+        let clips = parent.visual.clip;
+        let mut stack: Vec<NodeId> = parent.children.clone();
+        while let Some(id) = stack.pop() {
+            let Some(element) = self.nodes.get_mut(id) else {
+                continue;
+            };
+            self.scroll_visits += 1;
+            element.geometry.window_rect = element.geometry.window_rect.translate(delta);
+            element.subtree_rect = element.subtree_rect.translate(delta);
+            stack.extend(element.children.iter().copied());
+            self.moved_outside_layout.push(id);
+        }
+        if !clips {
+            self.mark_layout(node);
+        }
+    }
+
+    /// Lists `id` among the top-layer nodes, or drops it.
+    pub(crate) fn track_top_layer(&mut self, id: NodeId, top_layer: bool) {
+        let listed = self.top_layer_nodes.iter().position(|node| *node == id);
+        match (top_layer, listed) {
+            (true, None) => self.top_layer_nodes.push(id),
+            (false, Some(index)) => {
+                self.top_layer_nodes.remove(index);
+            }
+            _ => {}
+        }
+    }
+
+    /// Whether a layout pass has anything to do.
+    pub(crate) fn has_layout_work(&self) -> bool {
+        !self.queues.layout.is_empty() || !self.removed.is_empty()
+    }
+
+    /// Whether any node waits for layout or for the renderer.
+    pub(crate) fn has_dirty(&self) -> bool {
+        self.has_layout_work() || !self.queues.render.is_empty()
+    }
+
+    /// The nearest transition set on an ancestor of `id`.
+    pub(crate) fn inherited_transition(&self, id: NodeId) -> Option<motion::Curve> {
+        self.ancestors(id)
+            .skip(1)
+            .find_map(|ancestor| self.nodes.get(ancestor)?.transition)
+    }
+
+    /// Records that `node` activates on `keybind`.
+    pub(crate) fn index_shortcut(&mut self, node: NodeId, keybind: Keybind) {
+        let targets = self.shortcuts.entry(shortcut_key(keybind)).or_default();
+        if !targets.contains(&node) {
+            targets.push(node);
+        }
+    }
+
+    /// The first enabled node whose shortcut `event` presses.
+    pub(crate) fn shortcut_target(&self, event: &KeyboardEvent) -> Option<NodeId> {
+        let pressed = shortcut_key(Keybind {
+            key: event.key,
+            modifiers: event.modifiers,
+        });
+        self.shortcuts.get(&pressed)?.iter().copied().find(|node| {
+            self.nodes.get(*node).is_some_and(|element| {
+                !element.disabled
+                    && element
+                        .shortcut
+                        .is_some_and(|keybind| keybind.matches(event))
+            })
+        })
+    }
+
+    /// Lists `id` among the material nodes, or drops it.
+    pub(crate) fn track_material(&mut self, id: NodeId, has_material: bool) {
+        let listed = self.material_nodes.iter().position(|node| *node == id);
+        match (has_material, listed) {
+            (true, None) => self.material_nodes.push(id),
+            (false, Some(index)) => {
+                self.material_nodes.swap_remove(index);
+            }
+            _ => {}
+        }
     }
 
     /// The root element.
@@ -63,10 +212,6 @@ impl ElementTree {
         self.nodes.iter()
     }
 
-    pub(crate) fn iter_all_mut(&mut self) -> impl Iterator<Item = (NodeId, &mut ElementNode)> + '_ {
-        self.nodes.iter_mut()
-    }
-
     pub(crate) fn set_children(&mut self, parent: NodeId, children: Vec<NodeId>) {
         for child in &children {
             if let Some(node) = self.nodes.get_mut(*child) {
@@ -77,15 +222,20 @@ impl ElementTree {
             node.children = children;
             node.dirty.children = true;
         }
+        self.mark_layout(parent);
+        self.mark_render(parent);
     }
 
     /// Removes `id` and its descendants; returns how many nodes were removed.
     pub(crate) fn remove_subtree(&mut self, id: NodeId) -> usize {
-        if let Some(parent) = self.nodes.get(id).and_then(|node| node.parent)
-            && let Some(parent) = self.nodes.get_mut(parent)
-        {
+        let parent = self.nodes.get(id).and_then(|node| node.parent);
+        if let Some(parent) = parent.and_then(|parent| self.nodes.get_mut(parent)) {
             parent.children.retain(|child| *child != id);
             parent.dirty.children = true;
+        }
+        if let Some(parent) = parent {
+            self.mark_layout(parent);
+            self.mark_render(parent);
         }
         let inherited_curve = self.ancestors(id).find_map(|ancestor| {
             self.nodes
@@ -124,6 +274,17 @@ impl ElementTree {
                 });
                 stack.extend(node.children);
                 count += 1;
+                if !self.material_nodes.is_empty() {
+                    self.material_nodes.retain(|node| *node != current);
+                }
+                if node.visual.top_layer {
+                    self.top_layer_nodes.retain(|node| *node != current);
+                }
+                if let Some(keybind) = node.shortcut
+                    && let Some(targets) = self.shortcuts.get_mut(&shortcut_key(keybind))
+                {
+                    targets.retain(|target| *target != current);
+                }
             }
         }
         count
@@ -190,20 +351,28 @@ impl ElementTree {
 
     /// The deepest visible node under `point` that takes pointer events, followed by its ancestors.
     pub fn hit_test(&self, point: Point) -> Vec<NodeId> {
+        self.hit_test_counted(point, &mut 0)
+    }
+
+    /// [`ElementTree::hit_test`], adding the nodes it looked at to `visits`. Top layers are
+    /// tried first, the most recently raised one first, then the tree from the root.
+    pub(crate) fn hit_test_counted(&self, point: Point, visits: &mut u32) -> Vec<NodeId> {
         let Some(root) = self.root else {
             return Vec::new();
         };
         let mut path = Vec::new();
-        let hit_layer = self.top_layers(root).into_iter().find(|&layer| {
-            self.hit_test_node(
-                layer,
-                point,
-                self.inherited_pointer_events(layer),
-                &mut path,
-            )
+        let hit_layer = self.top_layer_nodes.iter().rev().copied().find(|&layer| {
+            !self.hidden_by_ancestor(layer)
+                && self.hit_test_node(
+                    layer,
+                    point,
+                    self.inherited_pointer_events(layer),
+                    &mut path,
+                    visits,
+                )
         });
         if hit_layer.is_none() {
-            self.hit_test_node(root, point, PointerEvents::Auto, &mut path);
+            self.hit_test_node(root, point, PointerEvents::Auto, &mut path, visits);
         }
         path.reverse();
         path.extend(
@@ -214,22 +383,12 @@ impl ElementTree {
         path
     }
 
-    fn top_layers(&self, root: NodeId) -> Vec<NodeId> {
-        let mut layers = Vec::new();
-        let mut stack = vec![root];
-        while let Some(id) = stack.pop() {
-            let Some(node) = self.nodes.get(id) else {
-                continue;
-            };
-            if node.visual.hidden {
-                continue;
-            }
-            if node.visual.top_layer {
-                layers.push(id);
-            }
-            stack.extend(node.children.iter().copied());
-        }
-        layers
+    fn hidden_by_ancestor(&self, id: NodeId) -> bool {
+        self.ancestors(id).skip(1).any(|ancestor| {
+            self.nodes
+                .get(ancestor)
+                .is_some_and(|node| node.visual.hidden)
+        })
     }
 
     fn inherited_pointer_events(&self, id: NodeId) -> PointerEvents {
@@ -245,11 +404,13 @@ impl ElementTree {
         point: Point,
         inherited: PointerEvents,
         path: &mut Vec<NodeId>,
+        visits: &mut u32,
     ) -> bool {
         let Some(node) = self.nodes.get(id) else {
             return false;
         };
-        if node.visual.hidden {
+        *visits += 1;
+        if node.visual.hidden || !node.subtree_rect.contains(point) {
             return false;
         }
         let events = node.style.pointer_events.unwrap_or(inherited);
@@ -257,25 +418,33 @@ impl ElementTree {
         if node.visual.clip && !node.geometry.window_rect.contains(point) {
             return false;
         }
-        let mut ordered: Vec<NodeId> = node
+        path.push(id);
+        let child_of = |child: &NodeId| self.nodes.get(*child);
+        let stacked = node
             .children
             .iter()
-            .copied()
-            .filter(|child| {
-                self.nodes
-                    .get(*child)
-                    .is_some_and(|child| !child.visual.top_layer)
-            })
-            .collect();
-        ordered.sort_by_key(|child| {
-            self.nodes
-                .get(*child)
-                .map_or(0, |child| child.visual.z_index)
-        });
-        path.push(id);
-        for child in ordered.iter().rev() {
-            if self.hit_test_node(*child, point, events, path) {
-                return true;
+            .any(|child| child_of(child).is_some_and(|child| child.visual.z_index != 0));
+        if stacked {
+            let mut ordered: Vec<NodeId> = node
+                .children
+                .iter()
+                .copied()
+                .filter(|child| child_of(child).is_some_and(|child| !child.visual.top_layer))
+                .collect();
+            ordered.sort_by_key(|child| child_of(child).map_or(0, |child| child.visual.z_index));
+            for child in ordered.iter().rev() {
+                if self.hit_test_node(*child, point, events, path, visits) {
+                    return true;
+                }
+            }
+        } else {
+            for child in node.children.iter().rev() {
+                if child_of(child).is_some_and(|child| child.visual.top_layer) {
+                    continue;
+                }
+                if self.hit_test_node(*child, point, events, path, visits) {
+                    return true;
+                }
             }
         }
         if inside {

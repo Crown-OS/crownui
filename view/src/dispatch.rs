@@ -1,13 +1,13 @@
 use std::{collections::HashMap, time::Duration};
 
-use geometry::{Point, Vector};
+use geometry::{Point, Size, Vector};
 use gesture::{
     ArenaDecision, ClickConfig, ClickRecognizer, DragConfig, DragRecognizer, GestureArena,
     GestureOutput, LongPressConfig, LongPressRecognizer, PinchRecognizer, Recognizer, Vote,
 };
 use input::{
-    Key, KeyboardEvent, Modifiers, NamedKey, PointerButton, PointerEvent, PointerId,
-    TextInputEvent, TouchpadGesture, WheelEvent,
+    AxisSource, Key, KeyboardEvent, Modifiers, NamedKey, PointerButton, PointerEvent, PointerId,
+    RelativeMotionEvent, TextInputEvent, TouchpadGesture, WheelDelta, WheelEvent,
 };
 use layouting::Overflow;
 use smallvec::SmallVec;
@@ -20,7 +20,9 @@ use crate::{
     ui::Ui,
 };
 
-const WHEEL_LINE_HEIGHT: f32 = 40.0;
+/// A wheel notch scrolls this power of the viewport's extent, so it covers a useful share of a
+/// small view and still not a whole page of a large one.
+const WHEEL_STEP_EXPONENT: f32 = 2.0 / 3.0;
 
 /// Which recognizer of a node an arena member is.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
@@ -90,6 +92,14 @@ pub(crate) struct Dispatcher {
 }
 
 impl Ui {
+    /// The nodes under `point`, deepest first, counting the work.
+    pub(crate) fn hit_test(&mut self, point: Point) -> Vec<NodeId> {
+        self.counters.hit_tests += 1;
+        self.cx
+            .tree
+            .hit_test_counted(point, &mut self.counters.hit_visits)
+    }
+
     fn ensure_recognizers(&mut self, node: NodeId) {
         let Some(element) = self.cx.tree.get(node) else {
             return;
@@ -346,7 +356,7 @@ impl Ui {
     }
 
     pub(crate) fn update_hover(&mut self, position: Point, pointer: &PointerEvent) {
-        let path = self.cx.tree.hit_test(position);
+        let path = self.hit_test(position);
         let previous = std::mem::take(&mut self.dispatcher.hovered);
         for node in previous.iter().filter(|node| !path.contains(node)) {
             self.set_interaction(*node, |state| state.hovered = false);
@@ -364,9 +374,10 @@ impl Ui {
     }
 
     pub(crate) fn pointer_down(&mut self, event: &PointerEvent) {
+        self.momentum.cancel();
         self.dispatcher.last_pointer = event.position;
         self.dispatcher.modifiers = event.modifiers;
-        let path = self.cx.tree.hit_test(event.position);
+        let path = self.hit_test(event.position);
         let pointer = event.pointer_id;
         let mut members: SmallVec<[GestureMember; 4]> = SmallVec::new();
         let mut votes = Vec::new();
@@ -453,9 +464,17 @@ impl Ui {
             }
         }
         self.drain_winners(pointer);
-        let path = self.cx.tree.hit_test(event.position);
+        let path = self.dispatcher.hovered.clone();
         let mut dom_event =
             Dispatchable::Pointer(ListenerKind::PointerMove, Event::new(*event, false));
+        self.dispatch_along(&path, &mut dom_event);
+    }
+
+    pub(crate) fn relative_motion(&mut self, event: &RelativeMotionEvent) {
+        // The hovered path can be stale when layout moves the target under a stationary
+        // pointer; relative motion is exactly the case where no absolute move refreshes it.
+        let path = self.hit_test(self.dispatcher.last_pointer);
+        let mut dom_event = Dispatchable::RelativeMotion(Event::new(*event, false));
         self.dispatch_along(&path, &mut dom_event);
     }
 
@@ -490,7 +509,7 @@ impl Ui {
         if let Some(node) = self.dispatcher.pressed.take() {
             self.set_interaction(node, |state| state.pressed = false);
         }
-        let path = self.cx.tree.hit_test(event.position);
+        let path = self.hit_test(event.position);
         let mut dom_event =
             Dispatchable::Pointer(ListenerKind::PointerUp, Event::new(*event, false));
         self.dispatch_along(&path, &mut dom_event);
@@ -508,7 +527,7 @@ impl Ui {
         if let Some(node) = self.dispatcher.pressed.take() {
             self.set_interaction(node, |state| state.pressed = false);
         }
-        let path = self.cx.tree.hit_test(event.position);
+        let path = self.hit_test(event.position);
         let mut dom_event =
             Dispatchable::Pointer(ListenerKind::PointerCancel, Event::new(*event, false));
         self.dispatch_along(&path, &mut dom_event);
@@ -531,7 +550,7 @@ impl Ui {
     }
 
     pub(crate) fn touchpad(&mut self, gesture: &TouchpadGesture) {
-        let path = self.cx.tree.hit_test(self.dispatcher.last_pointer);
+        let path = self.hit_test(self.dispatcher.last_pointer);
         for node in path {
             self.ensure_recognizers(node);
             let member = (node, RecognizerSlot::Pinch);
@@ -551,28 +570,75 @@ impl Ui {
     }
 
     pub(crate) fn wheel(&mut self, event: &WheelEvent, synthetic: bool) {
-        let path = self.cx.tree.hit_test(event.position);
+        let path = self.hit_test(event.position);
         let mut dom_event = Dispatchable::Wheel(Event::new(*event, synthetic));
         self.dispatch_along(&path, &mut dom_event);
         if dom_event.is_default_prevented() {
             return;
         }
-        let delta = event.delta.to_pixels(WHEEL_LINE_HEIGHT);
-        self.scroll_nearest(&path, delta, synthetic);
+        if event.source == AxisSource::Finger {
+            self.momentum.stop_fling();
+        } else {
+            self.momentum.cancel();
+        }
+        let container = self.scroll_container(&path);
+        let delta = match (event.delta, container) {
+            (WheelDelta::Pixels(pixels), _) => pixels,
+            (WheelDelta::Lines(lines), Some(node)) => {
+                let viewport = self
+                    .cx
+                    .tree
+                    .get(node)
+                    .map_or(Size::ZERO, |element| element.geometry.rect.size);
+                Vector::new(
+                    lines.x * viewport.width.max(0.0).powf(WHEEL_STEP_EXPONENT),
+                    lines.y * viewport.height.max(0.0).powf(WHEEL_STEP_EXPONENT),
+                )
+            }
+            (WheelDelta::Lines(_), None) => return,
+        };
+        let Some(node) = container else {
+            return;
+        };
+        if event.source == AxisSource::Finger {
+            if event.stop {
+                self.momentum.release(node, event.timestamp);
+                return;
+            }
+            self.momentum.track(event.timestamp, delta);
+        }
+        self.scroll_container_by(node, delta, synthetic);
     }
 
-    pub(crate) fn scroll_nearest(&mut self, path: &[NodeId], delta: Vector, synthetic: bool) {
-        let container = path.iter().copied().find(|node| {
+    /// Moves a fling on by the frame at `now`.
+    pub(crate) fn step_fling(&mut self, now: Duration) {
+        let Some((node, delta)) = self.momentum.step(now) else {
+            return;
+        };
+        if !self.scroll_container_by(node, delta, false) {
+            self.momentum.stop_fling();
+        }
+    }
+
+    fn scroll_container(&self, path: &[NodeId]) -> Option<NodeId> {
+        path.iter().copied().find(|node| {
             self.cx
                 .tree
                 .get(*node)
                 .is_some_and(|element| element.style.layout.overflow == Overflow::Scroll)
-        });
-        let Some(node) = container else {
-            return;
-        };
+        })
+    }
+
+    pub(crate) fn scroll_nearest(&mut self, path: &[NodeId], delta: Vector, synthetic: bool) {
+        if let Some(node) = self.scroll_container(path) {
+            self.scroll_container_by(node, delta, synthetic);
+        }
+    }
+
+    /// Scrolls `node` by `delta`, clamped to its content; whether it moved.
+    fn scroll_container_by(&mut self, node: NodeId, delta: Vector, synthetic: bool) -> bool {
         let Some(element) = self.cx.tree.get(node) else {
-            return;
+            return false;
         };
         let geometry = element.geometry;
         let max = Vector::new(
@@ -585,38 +651,19 @@ impl Ui {
             (current.y + delta.y).clamp(0.0, max.y),
         );
         if next == current {
-            return;
+            return false;
         }
         self.cx.apply_style(node, &StyleProp::ContentOffset(next));
-        if let Some(element) = self.cx.tree.get_mut(node) {
-            element.dirty.frame = true;
-            for child in element.children.clone() {
-                if let Some(child) = self.cx.tree.get_mut(child) {
-                    child.dirty.frame = true;
-                }
-            }
-        }
-        self.layout_needed = true;
         let mut scroll = Dispatchable::Scroll(Event::new(ScrollEvent { offset: next }, synthetic));
         self.bubble(node, &mut scroll);
+        true
     }
 
     pub(crate) fn key_down(&mut self, event: &KeyboardEvent, synthetic: bool) {
         if !synthetic {
             self.dispatcher.modifiers = event.modifiers;
         }
-        let shortcut_target = self
-            .cx
-            .tree
-            .iter()
-            .find(|(_, element)| {
-                element
-                    .shortcut
-                    .is_some_and(|keybind| keybind.matches(event))
-                    && !element.disabled
-            })
-            .map(|(id, _)| id);
-        if let Some(node) = shortcut_target {
+        if let Some(node) = self.cx.tree.shortcut_target(event) {
             self.click(node, synthetic);
             return;
         }
@@ -643,6 +690,7 @@ impl Ui {
             self.click(node, synthetic);
             return;
         }
+        self.ensure_focusables();
         if let Some(change) = self.focus_manager.handle_key(event) {
             let target = self.focus_manager.focused();
             let _ = change;
@@ -730,6 +778,7 @@ impl Ui {
         self.focused = target;
         match target {
             Some(node) => {
+                self.ensure_focusables();
                 self.focus_manager.focus(node);
                 self.set_interaction(node, |state| {
                     state.focused = true;
@@ -750,7 +799,7 @@ impl Ui {
                 self.focus_manager.blur();
             }
         }
-        self.semantics_dirty = true;
+        self.mark_semantics_dirty();
     }
 
     pub(crate) fn apply_focus_request(&mut self) {

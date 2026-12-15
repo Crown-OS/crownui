@@ -2,10 +2,15 @@
 #![deny(missing_docs)]
 
 mod run;
+/// Shell apps with surfaces on some or all monitors, kept in step as monitors come and go.
+#[cfg(all(feature = "wayland", feature = "impeller"))]
+pub mod surfaces;
 
 #[cfg(all(feature = "wayland", feature = "impeller"))]
 pub use run::{run, run_windows};
-pub use runtime::{AppConfig, RunError};
+pub use runtime::{AppConfig, FramePacing, RunError};
+#[cfg(all(feature = "wayland", feature = "impeller"))]
+pub use surfaces::{Surfaces, run_surfaces};
 pub use widgets::kit;
 
 /// Everything an app author needs, in one import.
@@ -17,7 +22,7 @@ pub mod prelude {
     pub use layouting::GridTrack;
     pub use motion::{Curve, Spring};
     pub use reactive::{Memo, Runtime, Signal, Store};
-    pub use runtime::AppConfig;
+    pub use runtime::{AppConfig, FramePacing};
     pub use semantics::Role;
     pub use view::{
         AnyView, ColorScheme, Cx, Element, Event, IntoProp, Listeners, PointerEvents, ScrollHandle,
@@ -44,8 +49,12 @@ pub mod ext {
         Paint, Path, PathCommand, Renderer, Stroke, StrokeCap, StrokeJoin, TextLayout, TextStyle,
         TextSystem,
     };
-    pub use input::{Key, Keybind, KeyboardEvent, Modifiers, NamedKey, PointerEvent, WheelEvent};
+    pub use input::{
+        AxisSource, Key, Keybind, KeyboardEvent, Modifiers, NamedKey, PointerButton, PointerEvent,
+        WheelDelta, WheelEvent,
+    };
     pub use layouting::LayoutEngine;
+    pub use motion::{Animation, Sample};
     pub use runtime::{InlineApp, Runner};
     pub use view::{
         AppIconRequest, AppTool, ClickEvent, DragEvent, DragLeaveEvent, DragOverEvent, DropEvent,
@@ -54,6 +63,6 @@ pub mod ext {
     };
     pub use windowing::{
         AppIconPlacement, AppWindows, ApplicationHandler, ClipboardReadId, DropAcceptance,
-        Platform, PlatformSurface,
+        Platform, PlatformSurface, WindowEvent,
     };
 }

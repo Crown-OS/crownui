@@ -5,13 +5,14 @@ use graphics::{CreateRenderer, GraphicsBackend, TextSystem};
 use layouting::LayoutEngine;
 use view::{LayoutState, TextCache, Ui, View};
 use windowing::{
-    CursorIcon, Decorations, Platform, ResizeEdge, WindowControl, WindowEvent, WindowId,
+    CursorIcon, Decorations, Platform, ResizeEdge, SurfaceGeometry, WindowControl, WindowEvent,
+    WindowId,
 };
 
 use crate::{
     config::AppConfig,
     frame::build_batch,
-    render_thread::{RenderMessage, RenderThread},
+    render_thread::{RenderMessage, RenderSettings, RenderThread},
     resize_band,
     runner::RunError,
 };
@@ -33,6 +34,7 @@ pub(crate) struct WindowRunner<G: GraphicsBackend, L: LayoutEngine> {
     text_input: Option<(geometry::Rect, bool)>,
     idle_inhibited: bool,
     layer_height: Option<windowing::LayerExtent>,
+    layer_exclusive_zone: Option<i32>,
     refresh: Duration,
     next_animation_frame: Instant,
     /// When the next display frame will be sampled, from the last frame the render thread
@@ -66,6 +68,7 @@ impl<G: GraphicsBackend, L: LayoutEngine> WindowRunner<G, L> {
             text_input: None,
             idle_inhibited: false,
             layer_height: None,
+            layer_exclusive_zone: None,
             refresh: DEFAULT_REFRESH,
             next_animation_frame: Instant::now(),
             frame_due: None,
@@ -81,7 +84,7 @@ impl<G: GraphicsBackend, L: LayoutEngine> WindowRunner<G, L> {
     }
 
     /// Creates the platform window and its render thread, then shows the first frame.
-    pub(crate) fn open<P>(&mut self, platform: &mut P, epoch: Instant) -> Result<(), RunError>
+    pub(crate) fn open<P>(&mut self, platform: &mut P, epoch: Instant) -> Result<WindowId, RunError>
     where
         P: Platform,
         G: CreateRenderer<P::Surface>,
@@ -94,11 +97,15 @@ impl<G: GraphicsBackend, L: LayoutEngine> WindowRunner<G, L> {
         let surface = platform
             .surface(window)
             .ok_or_else(|| RunError::Platform("CUI0406: the window has no surface".into()))?;
+        let settings = RenderSettings {
+            clear_color: self.config.clear_color,
+            corners: self.config.corner_shape,
+            pacing: self.config.frame_pacing,
+        };
         self.render = Some(RenderThread::spawn::<G, P::Surface>(
             surface,
             self.ui.streamed_frames(),
-            self.config.clear_color,
-            self.config.corner_shape,
+            settings,
             epoch,
             platform.waker(),
         )?);
@@ -119,7 +126,8 @@ impl<G: GraphicsBackend, L: LayoutEngine> WindowRunner<G, L> {
             }
         }
         self.resize(platform);
-        self.push_frame(platform, epoch)
+        self.push_frame(platform, epoch)?;
+        Ok(window)
     }
 
     /// Hands the platform's capabilities to the UI: at open, and again whenever the platform
@@ -260,6 +268,16 @@ impl<G: GraphicsBackend, L: LayoutEngine> WindowRunner<G, L> {
             window.set_layer_height(height);
             self.layer_height = layer_height;
         }
+        let exclusive_zone = self.ui.layer_exclusive_zone_request();
+        if exclusive_zone != self.layer_exclusive_zone
+            && let (Some(zone), Some(window)) = (
+                exclusive_zone,
+                self.window.and_then(|id| platform.window_mut(id)),
+            )
+        {
+            window.set_layer_exclusive_zone(zone);
+            self.layer_exclusive_zone = exclusive_zone;
+        }
         let wanted = self.ui.text_input_request();
         if wanted != self.text_input
             && let Some(window) = self.window.and_then(|id| platform.window_mut(id))
@@ -325,19 +343,24 @@ impl<G: GraphicsBackend, L: LayoutEngine> WindowRunner<G, L> {
         let Some(window) = self.window.and_then(|id| platform.window(id)) else {
             return;
         };
-        let logical = window.logical_size();
-        let physical = window.inner_size();
-        let scale = window.scale_factor().get() as f32;
-        self.ui
-            .set_viewport(Size::new(logical.width as f32, logical.height as f32));
+        let geometry = SurfaceGeometry {
+            size: window.logical_size(),
+            scale: window.scale_factor(),
+        };
+        let scale = geometry.scale.get() as f32;
+        self.ui.set_viewport(Size::new(
+            geometry.size.width as f32,
+            geometry.size.height as f32,
+        ));
         self.ui.set_scale_factor(scale);
+        self.ui.set_output_size(
+            window
+                .output_size()
+                .map(|size| Size::new(size.width as f32, size.height as f32)),
+        );
         self.bridges.set_scale(f64::from(scale));
         if let Some(render) = self.render.as_ref().filter(|_| window.is_configured()) {
-            render.send(RenderMessage::Viewport {
-                width: physical.width,
-                height: physical.height,
-                scale,
-            });
+            render.send(RenderMessage::Viewport(geometry));
         }
     }
 

@@ -119,7 +119,7 @@ fn focusing_the_bar_unfolds_its_suggestions() {
     assert_eq!(app.count(rows()), 3);
     assert!(
         app.frame_snapshot()
-            .contains("fill 0,0 252x106 r21 #1d1d1dff")
+            .contains("fill 0,0 252x106 r21 #1e1e20a6")
     );
 }
 
@@ -224,6 +224,36 @@ fn enter_with_nothing_highlighted_submits_the_query() {
     assert_eq!(picked(&mut app), "picked=submit bl");
     app.settle();
     assert_eq!(app.count(rows()), 0);
+}
+
+#[test]
+fn a_required_pick_turns_enter_into_highlighting_the_first_row() {
+    let mut app = TestApp::new(component(|cx| {
+        provide_theme(cx, Theme::dark());
+        let query = cx.signal(String::new());
+        let picked = cx.signal(String::from("none"));
+        let rows = filtered_rows(cx, query);
+        let required = cx.signal(true);
+        vstack((
+            search(query)
+                .suggestions(rows)
+                .requires_pick(required)
+                .on_select(move |cx, index| picked.set(cx, format!("#{index}")))
+                .on_submit(move |cx, event| picked.set(cx, format!("submit {}", event.value))),
+            text(bind(move |runtime| {
+                format!("picked={}", picked.get(runtime))
+            })),
+        ))
+        .p(BAR_ORIGIN)
+    }));
+    app.focus(bar());
+    app.type_text("i");
+    app.press_key("Enter");
+    assert_eq!(picked(&mut app), "picked=none");
+    app.settle();
+    assert_eq!(app.count(rows()), 2, "the popup stays up");
+    app.press_key("Enter");
+    assert_eq!(picked(&mut app), "picked=#0");
 }
 
 #[test]
@@ -481,13 +511,13 @@ fn switching_themes_repaints_the_panel() {
     }));
     app.focus(bar());
     app.settle();
-    assert!(!app.frame_snapshot().contains("#1d1d1dff"));
+    assert!(!app.frame_snapshot().contains("#1e1e20a6"));
     app.press_key("Tab");
     app.click(role(Role::Button).name("Switch"));
     app.focus(bar());
     app.settle();
     assert!(
-        app.frame_snapshot().contains("#1d1d1dff"),
+        app.frame_snapshot().contains("#1e1e20a6"),
         "{}",
         app.frame_snapshot()
     );

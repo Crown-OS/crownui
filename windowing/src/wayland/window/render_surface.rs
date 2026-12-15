@@ -12,12 +12,16 @@ use sctk::reexports::client::{
     },
 };
 
-use super::SurfaceHandle;
+use super::{SurfaceHandle, scaling::BufferMapping};
 use crate::{
-    FrameTiming, Material, PlatformSurface, SurfaceError, SurfaceState,
+    FrameTiming, FrameWaitStopper, Material, PlatformSurface, SurfaceError, SurfaceState,
     wayland::{
         error::Error,
         protocols::background_effects::{BackgroundEffect, Shape},
+        util::{
+            dispatch_until::dispatch_until,
+            stop_signal::{StopRaiser, StopSignal, stop_signal},
+        },
     },
 };
 
@@ -62,20 +66,30 @@ impl Dispatch<WlRegion, ()> for FramePacer {
 /// surface state, without going through the event-loop thread.
 pub struct RenderSurface {
     handle: SurfaceHandle,
+    mapping: BufferMapping,
     queue: EventQueue<FramePacer>,
     pacer: FramePacer,
     material: Material,
+    /// The last effect sent here, with the revision of any direct window update.
+    sent_effect: Option<(u64, BackgroundEffect)>,
+    stop: StopSignal,
+    stop_raiser: Option<StopRaiser>,
 }
 
 impl RenderSurface {
-    pub(crate) fn new(handle: SurfaceHandle) -> Self {
+    pub(crate) fn new(handle: SurfaceHandle, mapping: BufferMapping) -> Result<Self, Error> {
         let queue = handle.connection().new_event_queue();
-        Self {
+        let (stop, stop_raiser) = stop_signal().map_err(Error::StopSignal)?;
+        Ok(Self {
             handle,
+            mapping,
             queue,
             pacer: FramePacer::default(),
             material: Material::default(),
-        }
+            sent_effect: None,
+            stop,
+            stop_raiser: Some(stop_raiser),
+        })
     }
 
     pub fn handle(&self) -> &SurfaceHandle {
@@ -87,13 +101,15 @@ impl RenderSurface {
     }
 
     /// Blocks until the pending frame callback fires; returns at once when none is pending.
-    /// Returns the callback's timestamp and whether it had to wait for it.
+    /// Returns the callback's timestamp and whether it had to wait for it, or
+    /// [`Error::Stopped`] once the [`take_frame_wait_stopper`](PlatformSurface::take_frame_wait_stopper)
+    /// ran.
     pub fn wait_for_frame(&mut self) -> Result<(Option<Duration>, bool), Error> {
         self.queue.dispatch_pending(&mut self.pacer)?;
         let waited = self.pacer.frame_pending;
-        while self.pacer.frame_pending {
-            self.queue.blocking_dispatch(&mut self.pacer)?;
-        }
+        dispatch_until(&mut self.queue, &mut self.pacer, &self.stop, |pacer| {
+            !pacer.frame_pending
+        })?;
         Ok((self.pacer.last_frame_time, waited))
     }
 
@@ -133,11 +149,29 @@ impl PlatformSurface for RenderSurface {
                 refresh: self.pacer.refresh,
                 waited,
             })
-            .map_err(|error| SurfaceError::Disconnected(error.to_string()))
+            .map_err(|error| match error {
+                Error::Stopped => SurfaceError::Stopped,
+                error => SurfaceError::Disconnected(error.to_string()),
+            })
+    }
+
+    fn poll_frame(&mut self) -> Result<FrameTiming, SurfaceError> {
+        self.queue
+            .dispatch_pending(&mut self.pacer)
+            .map_err(|error| SurfaceError::Disconnected(error.to_string()))?;
+        Ok(FrameTiming {
+            callback_time: self.pacer.last_frame_time,
+            presented_at: self.pacer.presented_at,
+            refresh: self.pacer.refresh,
+            waited: false,
+        })
     }
 
     fn apply(&mut self, state: &SurfaceState) {
         let surface = self.handle.wl_surface();
+        if let Some(geometry) = state.geometry {
+            self.mapping.apply(surface, geometry.size, geometry.scale);
+        }
         if state.damage.is_empty() {
             surface.damage(0, 0, i32::MAX, i32::MAX);
         }
@@ -161,7 +195,18 @@ impl PlatformSurface for RenderSurface {
                 .material_shapes
                 .as_deref()
                 .map(Shape::from_material_shapes);
-            effect.apply(&BackgroundEffect::from_material(&self.material, shape));
+            let wire = BackgroundEffect::from_material(&self.material, shape);
+            let direct_revision = effect.direct_revision();
+            if self
+                .sent_effect
+                .as_ref()
+                .is_none_or(|(revision, previous)| {
+                    *revision != direct_revision || *previous != wire
+                })
+            {
+                effect.apply(&wire);
+                self.sent_effect = Some((direct_revision, wire));
+            }
         }
         if let Some(rects) = &state.input_region {
             let region = self.region(rects);
@@ -175,6 +220,13 @@ impl PlatformSurface for RenderSurface {
             let region = self.region(rects);
             surface.set_opaque_region(Some(&region));
             region.destroy();
+        }
+    }
+
+    fn take_frame_wait_stopper(&mut self) -> FrameWaitStopper {
+        match self.stop_raiser.take() {
+            Some(raiser) => Box::new(move || raiser.raise()),
+            None => Box::new(|| {}),
         }
     }
 }

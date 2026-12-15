@@ -4,6 +4,8 @@ pub(crate) mod color;
 pub(crate) mod fit_parent;
 #[cfg(any(feature = "audio", feature = "video"))]
 pub(crate) mod follow_watch;
+pub(crate) mod glass;
+pub(crate) mod hsl;
 pub(crate) mod interaction;
 pub(crate) mod keybind;
 pub(crate) mod mask;
@@ -13,6 +15,7 @@ pub(crate) mod row_navigation;
 pub(crate) mod shared_prop;
 pub(crate) mod spring;
 pub(crate) mod spring_value;
+pub(crate) mod surface_paint;
 pub(crate) mod text_edit;
 pub(crate) mod theme_fade;
 pub(crate) mod themed;

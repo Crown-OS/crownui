@@ -209,6 +209,37 @@ fn the_panel_springs_open_instead_of_appearing() {
     assert!(!app.frame_snapshot().contains("opacity"));
 }
 
+fn opening_frames(app: &mut TestApp) -> Vec<String> {
+    let center = app.find(combo()).bounds.center();
+    app.pointer_down(center.x, center.y)
+        .pointer_up(center.x, center.y);
+    (0..4)
+        .map(|_| app.advance_ms(16).frame_snapshot())
+        .collect()
+}
+
+#[test]
+fn the_first_open_inside_a_sprung_container_springs_like_every_later_one() {
+    let mut app = TestApp::with_size(
+        component(|cx| {
+            provide_theme(cx, Theme::dark());
+            let options = cx.signal(framework_options());
+            let selected = cx.signal(Some(1));
+            vstack(select(options, selected).label(FRAMEWORK))
+                .transition(motion::Spring::smooth())
+                .p(24.0)
+        }),
+        480.0,
+        520.0,
+    );
+    app.settle();
+    let first = opening_frames(&mut app);
+    app.pointer_down(400.0, 400.0)
+        .pointer_up(400.0, 400.0)
+        .settle();
+    assert_eq!(first, opening_frames(&mut app));
+}
+
 #[test]
 fn picking_an_option_selects_it_fires_change_and_closes_the_panel() {
     let mut app = select_app(Theme::dark(), None);
@@ -265,7 +296,11 @@ fn the_panel_escapes_a_clipping_ancestor_and_its_rows_stay_pickable() {
     let frame = app.frame_snapshot();
     let panel_layer = frame.rfind("\nlayer").unwrap_or_default();
     assert!(frame[..panel_layer].contains("clip"), "{frame}");
-    assert!(!frame[panel_layer..].contains("clip"), "{frame}");
+    let escaped = frame[panel_layer..]
+        .lines()
+        .filter(|line| line.contains("clip"))
+        .all(|line| line.contains("backdrop-blur"));
+    assert!(escaped, "{frame}");
     assert!(frame[panel_layer..].contains("text \"Astro\""), "{frame}");
     let center = row.center();
     app.pointer_down(center.x, center.y);
@@ -299,7 +334,7 @@ fn the_hovered_row_gets_a_pill_that_travels_to_the_next_row_and_fades_out_on_lea
     let theme = Theme::dark();
     let mut app = select_app(theme, None);
     open(&mut app);
-    let hover_fill = format!("r16 #{}", hex(theme.popover.hover_bg));
+    let hover_fill = format!("r15 #{}", hex(theme.menu.selected_bg));
     let hover_fill = hover_fill.as_str();
     assert!(!app.frame_snapshot().contains(hover_fill));
 

@@ -3,7 +3,7 @@ use graphics::{FontWeight, TextAlign};
 use layouting::{Align, Dimension, Display, FlexDirection, GridTrack, Justify, Overflow, Position};
 use windowing::{CursorIcon, Material};
 
-use crate::style::{NodeStyle, Shadow};
+use crate::style::{NodeStyle, Shadow, TextOverrides, Visual};
 
 /// Which part of a node a style change invalidates.
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
@@ -81,6 +81,8 @@ pub enum StyleProp {
     Basis(Dimension),
     AlignItems(Align),
     AlignSelf(Align),
+    /// Keep content width in a column unless a parent or `align_self` says otherwise.
+    FitCross,
     Justify(Justify),
     GridColumns(Vec<GridTrack>),
     ColumnSpan(u16),
@@ -98,17 +100,22 @@ pub enum StyleProp {
     ScaleX(f32),
     ScaleY(f32),
     Rotate(f32),
+    RotateX(f32),
+    RotateY(f32),
+    Perspective(f32),
     Origin(Vector),
     BackdropBlur(f32),
     Hidden(bool),
     ZIndex(i16),
     TopLayer(bool),
+    WillChangeTransform(bool),
     ContentOffset(Vector),
     FontFamily(String),
     TextSize(f32),
     FontWeight(FontWeight),
     Italic(bool),
     TextColor(Color),
+    TextBlur(f32),
     LineHeight(f32),
     Tracking(f32),
     TextAlign(TextAlign),
@@ -200,6 +207,7 @@ impl StyleProp {
             | Self::Basis(_)
             | Self::AlignItems(_)
             | Self::AlignSelf(_)
+            | Self::FitCross
             | Self::Justify(_)
             | Self::GridColumns(_)
             | Self::ColumnSpan(_)
@@ -214,6 +222,7 @@ impl StyleProp {
             | Self::FontWeight(_)
             | Self::Italic(_)
             | Self::TextColor(_)
+            | Self::TextBlur(_)
             | Self::LineHeight(_)
             | Self::Tracking(_)
             | Self::TextAlign(_)
@@ -231,11 +240,15 @@ impl StyleProp {
             | Self::ScaleX(_)
             | Self::ScaleY(_)
             | Self::Rotate(_)
+            | Self::RotateX(_)
+            | Self::RotateY(_)
+            | Self::Perspective(_)
             | Self::Origin(_)
             | Self::BackdropBlur(_)
             | Self::Hidden(_)
             | Self::ZIndex(_)
             | Self::TopLayer(_)
+            | Self::WillChangeTransform(_)
             | Self::ContentOffset(_)
             | Self::Cursor(_)
             | Self::Material(_)
@@ -245,9 +258,10 @@ impl StyleProp {
 
     /// Writes this property into `style`.
     pub fn apply(&self, style: &mut NodeStyle) {
+        if self.apply_visual(&mut style.visual) || self.apply_text(&mut style.text) {
+            return;
+        }
         let layout = &mut style.layout;
-        let visual = &mut style.visual;
-        let text = &mut style.text;
         match self {
             Self::Padding(edges, value) => apply_edges(&mut layout.padding, *edges, *value),
             Self::Margin(edges, value) => apply_edges(&mut layout.margin, *edges, *value),
@@ -293,6 +307,7 @@ impl StyleProp {
             Self::Basis(basis) => layout.flex_basis = *basis,
             Self::AlignItems(align) => layout.align_items = Some(*align),
             Self::AlignSelf(align) => layout.align_self = Some(*align),
+            Self::FitCross => layout.fit_cross = true,
             Self::Justify(justify) => layout.justify_content = Some(*justify),
             Self::GridColumns(tracks) => {
                 layout.display = Display::Grid;
@@ -302,8 +317,50 @@ impl StyleProp {
             Self::RowSpan(span) => layout.row_span = *span,
             Self::Overflow(overflow) => {
                 layout.overflow = *overflow;
-                visual.clip = *overflow != Overflow::Visible;
+                style.visual.clip = *overflow != Overflow::Visible;
             }
+            Self::Cursor(cursor) => style.cursor = Some(*cursor),
+            Self::Material(material) => style.material = *material,
+            Self::PointerEvents(events) => style.pointer_events = Some(*events),
+            Self::Background(_)
+            | Self::BorderWidth(_)
+            | Self::BorderColor(_)
+            | Self::Ring(_)
+            | Self::Radius(..)
+            | Self::Shadow(_)
+            | Self::Opacity(_)
+            | Self::Translate(_)
+            | Self::Scale(_)
+            | Self::ScaleX(_)
+            | Self::ScaleY(_)
+            | Self::Rotate(_)
+            | Self::RotateX(_)
+            | Self::RotateY(_)
+            | Self::Perspective(_)
+            | Self::Origin(_)
+            | Self::BackdropBlur(_)
+            | Self::Hidden(_)
+            | Self::ZIndex(_)
+            | Self::TopLayer(_)
+            | Self::WillChangeTransform(_)
+            | Self::ContentOffset(_)
+            | Self::FontFamily(_)
+            | Self::TextSize(_)
+            | Self::FontWeight(_)
+            | Self::Italic(_)
+            | Self::TextColor(_)
+            | Self::TextBlur(_)
+            | Self::LineHeight(_)
+            | Self::Tracking(_)
+            | Self::TextAlign(_)
+            | Self::LineClamp(_)
+            | Self::Truncate(_) => {}
+        }
+    }
+
+    /// Writes a paint or composite property into `visual`; false for any other property.
+    pub fn apply_visual(&self, visual: &mut Visual) -> bool {
+        match self {
             Self::Background(color) => visual.background = *color,
             Self::BorderWidth(width) => visual.border_width = *width,
             Self::BorderColor(color) => visual.border_color = *color,
@@ -316,17 +373,30 @@ impl StyleProp {
             Self::ScaleX(scale) => visual.scale.x = *scale,
             Self::ScaleY(scale) => visual.scale.y = *scale,
             Self::Rotate(degrees) => visual.rotate = *degrees,
+            Self::RotateX(degrees) => visual.rotate_x = *degrees,
+            Self::RotateY(degrees) => visual.rotate_y = *degrees,
+            Self::Perspective(distance) => visual.perspective = distance.max(0.0),
             Self::Origin(origin) => visual.origin = *origin,
             Self::BackdropBlur(radius) => visual.backdrop_blur = radius.max(0.0),
             Self::Hidden(hidden) => visual.hidden = *hidden,
             Self::ZIndex(z) => visual.z_index = *z,
             Self::TopLayer(top_layer) => visual.top_layer = *top_layer,
+            Self::WillChangeTransform(will_change) => visual.will_change_transform = *will_change,
             Self::ContentOffset(offset) => visual.content_offset = *offset,
+            _ => return false,
+        }
+        true
+    }
+
+    /// Writes a text property into `text`; false for any other property.
+    pub fn apply_text(&self, text: &mut TextOverrides) -> bool {
+        match self {
             Self::FontFamily(family) => text.font_family = Some(family.clone()),
             Self::TextSize(size) => text.font_size = Some(*size),
             Self::FontWeight(weight) => text.font_weight = Some(*weight),
             Self::Italic(italic) => text.italic = Some(*italic),
             Self::TextColor(color) => text.color = Some(*color),
+            Self::TextBlur(radius) => text.blur = Some(*radius),
             Self::LineHeight(height) => text.line_height = Some(*height),
             Self::Tracking(spacing) => text.letter_spacing = Some(*spacing),
             Self::TextAlign(align) => text.align = Some(*align),
@@ -337,9 +407,25 @@ impl StyleProp {
                     text.max_lines = Some(1);
                 }
             }
-            Self::Cursor(cursor) => style.cursor = Some(*cursor),
-            Self::Material(material) => style.material = *material,
-            Self::PointerEvents(events) => style.pointer_events = Some(*events),
+            _ => return false,
         }
+        true
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn a_text_blur_reaches_the_resolved_style_and_its_cache_key() {
+        let mut text = TextOverrides::default();
+        assert!(StyleProp::TextBlur(2.0).apply_text(&mut text));
+        let blurred = text.resolve(false);
+        assert_eq!(blurred.blur, Some(2.0));
+        assert_ne!(
+            blurred.shaping_key(),
+            TextOverrides::default().resolve(false).shaping_key()
+        );
     }
 }

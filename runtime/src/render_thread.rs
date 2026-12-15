@@ -7,21 +7,19 @@ use crossbeam_channel::{Receiver, Sender};
 use geometry::{Color, CornerShape};
 use graphics::{CreateRenderer, GraphicsBackend, Renderer};
 use view::StreamedFrame;
-use windowing::{PlatformSurface, SurfaceState, Waker};
+use windowing::{
+    FrameWaitStopper, PlatformSurface, SurfaceError, SurfaceGeometry, SurfaceState, Waker,
+};
 
 use crate::{
-    batch::RenderBatch, frame_clock::FrameClock, render::RenderTree, render_inbox::RenderInbox,
-    stream_inbox::StreamInbox,
+    FramePacing, batch::RenderBatch, frame_clock::FrameClock, render::RenderTree,
+    render_inbox::RenderInbox, stream_inbox::StreamInbox,
 };
 
 /// Messages from the UI thread.
 pub(crate) enum RenderMessage<T> {
     Batch(Box<RenderBatch<T>>),
-    Viewport {
-        width: u32,
-        height: u32,
-        scale: f32,
-    },
+    Viewport(SurfaceGeometry),
     Paused(bool),
     /// Whether the UI thread has animation-frame callbacks waiting, and so wants to be woken
     /// after each frame to run them in step with the display.
@@ -41,23 +39,31 @@ pub(crate) struct RenderReport {
     pub(crate) refresh: Option<Duration>,
 }
 
+/// How a window's render thread draws: the color it clears to, the curve of its rounded corners
+/// and when it draws the next frame.
+#[derive(Debug, Clone, Copy)]
+pub(crate) struct RenderSettings {
+    pub(crate) clear_color: Color,
+    pub(crate) corners: CornerShape,
+    pub(crate) pacing: FramePacing,
+}
+
 /// The UI thread's handle to a running render thread.
 pub(crate) struct RenderThread<T> {
     sender: Sender<RenderMessage<T>>,
     reports: Receiver<RenderReport>,
+    stop_frame_wait: Option<FrameWaitStopper>,
     thread: Option<JoinHandle<()>>,
 }
 
 impl<T: Send + 'static> RenderThread<T> {
-    /// Moves `surface` to a new thread that creates a `G` renderer for it, drawing corners as
-    /// `corners`, and renders whatever the UI sends, pacing frames by the surface and running
-    /// animations on its own clock, and live-image `frames` as they arrive. After each frame it
-    /// wakes the UI thread through `waker` while the UI waits for animation frames.
+    /// Moves `surface` to a new thread that creates a `G` renderer for it and renders whatever the
+    /// UI sends as `settings` say, running animations on its own clock. After each frame it wakes the UI thread through `waker`
+    /// while the UI waits for animation frames.
     pub(crate) fn spawn<G, S>(
-        surface: S,
+        mut surface: S,
         frames: Receiver<StreamedFrame>,
-        clear_color: Color,
-        corners: CornerShape,
+        settings: RenderSettings,
         epoch: Instant,
         waker: Waker,
     ) -> std::io::Result<Self>
@@ -67,6 +73,7 @@ impl<T: Send + 'static> RenderThread<T> {
     {
         let (sender, receiver) = crossbeam_channel::unbounded();
         let (report_sender, reports) = crossbeam_channel::bounded(256);
+        let stop_frame_wait = surface.take_frame_wait_stopper();
         let thread = std::thread::Builder::new()
             .name("crownui-render".into())
             .spawn(move || {
@@ -77,8 +84,7 @@ impl<T: Send + 'static> RenderThread<T> {
                         frames,
                     },
                     report_sender,
-                    clear_color,
-                    corners,
+                    settings,
                     epoch,
                     waker,
                 )
@@ -86,6 +92,7 @@ impl<T: Send + 'static> RenderThread<T> {
         Ok(Self {
             sender,
             reports,
+            stop_frame_wait: Some(stop_frame_wait),
             thread: Some(thread),
         })
     }
@@ -102,8 +109,13 @@ impl<T: Send + 'static> RenderThread<T> {
 }
 
 impl<T> Drop for RenderThread<T> {
+    /// A surface whose output went away never gets the frame callback its render thread may be
+    /// waiting for, so the wait is stopped before the join.
     fn drop(&mut self) {
         let _ = self.sender.send(RenderMessage::Shutdown);
+        if let Some(stop_frame_wait) = self.stop_frame_wait.take() {
+            stop_frame_wait();
+        }
         if let Some(thread) = self.thread.take() {
             let _ = thread.join();
         }
@@ -120,8 +132,7 @@ fn render_loop<G, S>(
     mut surface: S,
     inputs: RenderInputs<G::TextLayout>,
     reports: Sender<RenderReport>,
-    clear_color: Color,
-    corners: CornerShape,
+    settings: RenderSettings,
     epoch: Instant,
     waker: Waker,
 ) where
@@ -135,8 +146,8 @@ fn render_loop<G, S>(
             return;
         }
     };
-    renderer.set_corner_shape(corners);
-    let mut tree = RenderTree::new(clear_color);
+    renderer.set_corner_shape(settings.corners);
+    let mut tree = RenderTree::new(settings.clear_color);
     let mut inbox = RenderInbox::default();
     let mut clock = FrameClock::default();
     let RenderInputs {
@@ -145,6 +156,19 @@ fn render_loop<G, S>(
     } = inputs;
     let mut streams = StreamInbox::default();
     loop {
+        let animating_ui = inbox.ui_waits_for_frames
+            && inbox.has_viewport
+            && !inbox.paused
+            && settings.pacing == FramePacing::Display;
+        // While the UI animates, its next batch lands right after each frame: sleeping until the
+        // display wants a frame takes one wakeup per frame instead of two.
+        let mut waited_for_display = None;
+        if animating_ui {
+            match surface.wait_for_frame() {
+                Ok(timing) => waited_for_display = Some(timing),
+                Err(error) => return report_wait_end(&error),
+            }
+        }
         if !inbox.wants_frame(&tree) {
             crossbeam_channel::select! {
                 recv(receiver) -> message => {
@@ -174,12 +198,14 @@ fn render_loop<G, S>(
         if !inbox.has_viewport || !inbox.wants_frame(&tree) {
             continue;
         }
-        let timing = match surface.wait_for_frame() {
+        let timing = match (waited_for_display, settings.pacing) {
+            (Some(timing), _) => Ok(timing),
+            (None, FramePacing::Display) => surface.wait_for_frame(),
+            (None, FramePacing::Unpaced) => surface.poll_frame(),
+        };
+        let timing = match timing {
             Ok(timing) => timing,
-            Err(error) => {
-                tracing::error!("CUI0403: surface lost: {error}");
-                return;
-            }
+            Err(error) => return report_wait_end(&error),
         };
         if inbox
             .drain(&receiver, &mut tree, &mut renderer, epoch.elapsed())
@@ -225,10 +251,20 @@ fn render_loop<G, S>(
     }
 }
 
+fn report_wait_end(error: &SurfaceError) {
+    match error {
+        SurfaceError::Stopped => tracing::debug!("render thread stopped while waiting for a frame"),
+        SurfaceError::Disconnected(_) => tracing::error!("CUI0403: surface lost: {error}"),
+    }
+}
+
 pub(crate) fn merge_surface_state(pending: &mut Option<SurfaceState>, next: SurfaceState) {
     match pending {
         None => *pending = Some(next),
         Some(current) => {
+            if next.geometry.is_some() {
+                current.geometry = next.geometry;
+            }
             current.damage.extend(next.damage);
             if next.material.is_some() {
                 current.material = next.material;
@@ -248,3 +284,6 @@ pub(crate) fn merge_surface_state(pending: &mut Option<SurfaceState>, next: Surf
         }
     }
 }
+
+#[cfg(test)]
+mod tests;

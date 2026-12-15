@@ -64,6 +64,7 @@ pub view::Listener::PointerEnter(view::Handler<input::pointer::PointerEvent>)
 pub view::Listener::PointerLeave(view::Handler<input::pointer::PointerEvent>)
 pub view::Listener::PointerMove(view::Handler<input::pointer::PointerEvent>)
 pub view::Listener::PointerUp(view::Handler<input::pointer::PointerEvent>)
+pub view::Listener::RelativeMotion(view::Handler<input::pointer::RelativeMotionEvent>)
 pub view::Listener::Scroll(view::Handler<view::ScrollEvent>)
 pub view::Listener::Submit(view::Handler<view::InputEvent>)
 pub view::Listener::TextInput(view::Handler<input::text_input::TextInputEvent>)
@@ -94,6 +95,7 @@ pub view::ListenerKind::PointerEnter
 pub view::ListenerKind::PointerLeave
 pub view::ListenerKind::PointerMove
 pub view::ListenerKind::PointerUp
+pub view::ListenerKind::RelativeMotion
 pub view::ListenerKind::Scroll
 pub view::ListenerKind::Submit
 pub view::ListenerKind::TextInput
@@ -188,11 +190,14 @@ pub view::StyleProp::Opacity(f32)
 pub view::StyleProp::Origin(geometry::point::Vector)
 pub view::StyleProp::Overflow(layouting::style::Overflow)
 pub view::StyleProp::Padding(view::Edges, f32)
+pub view::StyleProp::Perspective(f32)
 pub view::StyleProp::PointerEvents(view::PointerEvents)
 pub view::StyleProp::Position(layouting::style::Position)
 pub view::StyleProp::Radius(view::Corners, f32)
 pub view::StyleProp::Ring(core::option::Option<(f32, geometry::color::Color)>)
 pub view::StyleProp::Rotate(f32)
+pub view::StyleProp::RotateX(f32)
+pub view::StyleProp::RotateY(f32)
 pub view::StyleProp::RowSpan(u16)
 pub view::StyleProp::Scale(f32)
 pub view::StyleProp::ScaleX(f32)
@@ -201,15 +206,19 @@ pub view::StyleProp::Shadow(core::option::Option<view::Shadow>)
 pub view::StyleProp::Shrink(f32)
 pub view::StyleProp::Size(view::SizeProperty, layouting::style::Dimension)
 pub view::StyleProp::TextAlign(graphics::text::TextAlign)
+pub view::StyleProp::TextBlur(f32)
 pub view::StyleProp::TextColor(geometry::color::Color)
 pub view::StyleProp::TextSize(f32)
 pub view::StyleProp::TopLayer(bool)
 pub view::StyleProp::Tracking(f32)
 pub view::StyleProp::Translate(geometry::point::Vector)
 pub view::StyleProp::Truncate(bool)
+pub view::StyleProp::WillChangeTransform(bool)
 pub view::StyleProp::ZIndex(i16)
 impl view::StyleProp
 pub fn view::StyleProp::apply(&self, &mut view::NodeStyle)
+pub fn view::StyleProp::apply_text(&self, &mut view::TextOverrides) -> bool
+pub fn view::StyleProp::apply_visual(&self, &mut view::Visual) -> bool
 pub fn view::StyleProp::impact(&self) -> view::StyleImpact
 pub fn view::StyleProp::is_visual(&self) -> bool
 pub enum view::Variant
@@ -267,7 +276,9 @@ pub fn view::Cx::emit_change(&mut self, view::NodeId, impl core::convert::Into<a
 pub fn view::Cx::emit_input(&mut self, view::NodeId, impl core::convert::Into<alloc::string::String>)
 pub fn view::Cx::emit_submit(&mut self, view::NodeId, impl core::convert::Into<alloc::string::String>)
 pub fn view::Cx::observe_disabled(&mut self, view::NodeId) -> reactive::handles::Signal<bool>
+pub fn view::Cx::observe_rect(&mut self, view::NodeId) -> reactive::handles::Signal<geometry::rect::Rect>
 pub fn view::Cx::observe_size(&mut self, view::NodeId) -> reactive::handles::Signal<geometry::size::Size>
+pub fn view::Cx::output_size(&self) -> reactive::handles::Signal<core::option::Option<geometry::size::Size>>
 pub fn view::Cx::paste_from_clipboard(&mut self)
 pub fn view::Cx::platform_capabilities(&self) -> reactive::handles::Signal<windowing::platform::Capabilities>
 pub fn view::Cx::register_image(&mut self, u32, u32, alloc::vec::Vec<u8>) -> graphics::draw_list::ImageId
@@ -282,6 +293,7 @@ pub fn view::Cx::set_default_style(&mut self, view::NodeId, view::StyleProp)
 pub fn view::Cx::set_idle_inhibited(&mut self, bool)
 pub fn view::Cx::set_image(&mut self, view::NodeId, graphics::draw_list::ImageId, geometry::size::Size)
 pub fn view::Cx::set_keyboard_interactivity(&mut self, windowing::layer::KeyboardInteractivity)
+pub fn view::Cx::set_layer_exclusive_zone(&mut self, i32)
 pub fn view::Cx::set_layer_height(&mut self, windowing::layer::LayerExtent)
 pub fn view::Cx::set_role(&mut self, view::NodeId, semantics::node::Role)
 pub fn view::Cx::set_text(&mut self, view::NodeId, impl view::IntoProp<alloc::string::String>)
@@ -423,6 +435,7 @@ pub fn view::Element<K>::overflow_hidden(self) -> Self
 pub fn view::Element<K>::overflow_scroll(self) -> Self
 pub fn view::Element<K>::p(self, impl view::IntoProp<f32>) -> Self
 pub fn view::Element<K>::pb(self, impl view::IntoProp<f32>) -> Self
+pub fn view::Element<K>::perspective(self, impl view::IntoProp<f32>) -> Self
 pub fn view::Element<K>::pl(self, impl view::IntoProp<f32>) -> Self
 pub fn view::Element<K>::pointer_events_auto(self) -> Self
 pub fn view::Element<K>::pointer_events_none(self) -> Self
@@ -434,6 +447,8 @@ pub fn view::Element<K>::relative(self) -> Self
 pub fn view::Element<K>::right(self, impl view::IntoProp<f32>) -> Self
 pub fn view::Element<K>::ring(self, f32, impl view::IntoProp<geometry::color::Color>) -> Self
 pub fn view::Element<K>::rotate(self, impl view::IntoProp<f32>) -> Self
+pub fn view::Element<K>::rotate_x(self, impl view::IntoProp<f32>) -> Self
+pub fn view::Element<K>::rotate_y(self, impl view::IntoProp<f32>) -> Self
 pub fn view::Element<K>::rounded(self, impl view::IntoProp<f32>) -> Self
 pub fn view::Element<K>::rounded_b(self, impl view::IntoProp<f32>) -> Self
 pub fn view::Element<K>::rounded_bl(self, impl view::IntoProp<f32>) -> Self
@@ -455,6 +470,7 @@ pub fn view::Element<K>::shadow(self, view::Shadow) -> Self
 pub fn view::Element<K>::shadow_none(self) -> Self
 pub fn view::Element<K>::shrink(self, impl view::IntoProp<f32>) -> Self
 pub fn view::Element<K>::size(self, f32) -> Self
+pub fn view::Element<K>::text_blur(self, impl view::IntoProp<f32>) -> Self
 pub fn view::Element<K>::text_center(self) -> Self
 pub fn view::Element<K>::text_color(self, impl view::IntoProp<geometry::color::Color>) -> Self
 pub fn view::Element<K>::text_justify(self) -> Self
@@ -471,6 +487,7 @@ pub fn view::Element<K>::truncate(self) -> Self
 pub fn view::Element<K>::w(self, impl view::IntoProp<f32>) -> Self
 pub fn view::Element<K>::w_frac(self, f32) -> Self
 pub fn view::Element<K>::w_full(self) -> Self
+pub fn view::Element<K>::will_change_transform(self) -> Self
 pub fn view::Element<K>::z(self, i16) -> Self
 impl<K: view::Kind> view::View for view::Element<K>
 pub fn view::Element<K>::boxed(self) -> view::AnyView where Self: core::marker::Sized
@@ -621,8 +638,9 @@ pub view::StyleImpact::visual: bool
 pub struct view::TaskId(pub u64)
 pub struct view::TextCache<T: graphics::text::TextSystem>
 impl<T: graphics::text::TextSystem> view::TextCache<T>
-pub fn view::TextCache<T>::acquire(&mut self, &str, &graphics::text::TextStyle, f32) -> (graphics::text::TextLayoutId, view::TextMetrics)
+pub fn view::TextCache<T>::acquire(&mut self, &str, &graphics::text::TextStyle, core::option::Option<f32>) -> (graphics::text::TextLayoutId, view::TextMetrics)
 pub fn view::TextCache<T>::bytes(&self) -> usize
+pub fn view::TextCache<T>::finish_frame(&mut self)
 pub fn view::TextCache<T>::is_empty(&self) -> bool
 pub fn view::TextCache<T>::len(&self) -> usize
 pub fn view::TextCache<T>::measure(&mut self, &str, &graphics::text::TextStyle, core::option::Option<f32>) -> view::TextMetrics
@@ -639,6 +657,7 @@ pub view::TextMetrics::min_width: f32
 pub view::TextMetrics::size: geometry::size::Size
 pub struct view::TextOverrides
 pub view::TextOverrides::align: core::option::Option<graphics::text::TextAlign>
+pub view::TextOverrides::blur: core::option::Option<f32>
 pub view::TextOverrides::color: core::option::Option<geometry::color::Color>
 pub view::TextOverrides::ellipsis: core::option::Option<bool>
 pub view::TextOverrides::font_family: core::option::Option<alloc::string::String>
@@ -667,6 +686,7 @@ pub fn view::Ui::has_active_pointers(&self) -> bool
 pub fn view::Ui::idle_inhibit_request(&self) -> bool
 pub fn view::Ui::inspect_layout(&self) -> inspect::LayoutSnapshot
 pub fn view::Ui::inspect_signals(&self) -> inspect::SignalGraphSnapshot
+pub fn view::Ui::layer_exclusive_zone_request(&self) -> core::option::Option<i32>
 pub fn view::Ui::layer_height_request(&self) -> core::option::Option<windowing::layer::LayerExtent>
 pub fn view::Ui::layout<L: layouting::engine::LayoutEngine, T: graphics::text::TextSystem>(&mut self, &mut view::LayoutState<L>, &mut view::TextCache<T>)
 pub fn view::Ui::needs_frame(&self) -> bool
@@ -679,6 +699,7 @@ pub fn view::Ui::semantic_tree(&mut self) -> &semantics::tree::SemanticTree
 pub fn view::Ui::set_color_scheme(&mut self, view::ColorScheme)
 pub fn view::Ui::set_composited_materials(&mut self, bool)
 pub fn view::Ui::set_emulate_materials(&mut self, bool)
+pub fn view::Ui::set_output_size(&mut self, core::option::Option<geometry::size::Size>)
 pub fn view::Ui::set_platform_capabilities(&mut self, windowing::platform::Capabilities)
 pub fn view::Ui::set_right_to_left(&mut self, bool)
 pub fn view::Ui::set_scale_factor(&mut self, f32)
@@ -688,6 +709,7 @@ pub fn view::Ui::streamed_frames(&self) -> crossbeam_channel::channel::Receiver<
 pub fn view::Ui::take_app_icon_requests(&mut self) -> alloc::vec::Vec<view::AppIconRequest>
 pub fn view::Ui::take_clipboard_requests(&mut self) -> alloc::vec::Vec<view::ClipboardRequest>
 pub fn view::Ui::take_close_request(&mut self) -> bool
+pub fn view::Ui::take_counters(&mut self) -> view::UiCounters
 pub fn view::Ui::take_drag_request(&mut self) -> core::option::Option<windowing::drag::DragSource>
 pub fn view::Ui::take_frame(&mut self) -> view::UiFrame
 pub fn view::Ui::take_semantic_diff(&mut self) -> core::option::Option<semantics::tree::SemanticDiff>
@@ -700,6 +722,14 @@ pub fn view::Ui::viewport(&self) -> geometry::size::Size
 pub fn view::Ui::wants_animation_frame(&self) -> bool
 impl view::Ui
 pub fn view::Ui::take_drag_acceptance(&mut self) -> core::option::Option<core::option::Option<windowing::drag::DropAcceptance>>
+pub struct view::UiCounters
+pub view::UiCounters::hit_tests: u32
+pub view::UiCounters::hit_visits: u32
+pub view::UiCounters::layout_passes: u32
+pub view::UiCounters::layout_visits: u32
+pub view::UiCounters::op_visits: u32
+pub view::UiCounters::ops: u32
+pub view::UiCounters::semantics_rebuilds: u32
 pub struct view::UiFrame
 pub view::UiFrame::cursor: core::option::Option<windowing::window::CursorIcon>
 pub view::UiFrame::image_releases: alloc::vec::Vec<graphics::draw_list::ImageId>
@@ -779,6 +809,7 @@ pub fn view::VariantStyle::overflow_hidden(self) -> Self
 pub fn view::VariantStyle::overflow_scroll(self) -> Self
 pub fn view::VariantStyle::p(self, impl view::IntoProp<f32>) -> Self
 pub fn view::VariantStyle::pb(self, impl view::IntoProp<f32>) -> Self
+pub fn view::VariantStyle::perspective(self, impl view::IntoProp<f32>) -> Self
 pub fn view::VariantStyle::pl(self, impl view::IntoProp<f32>) -> Self
 pub fn view::VariantStyle::pointer_events_auto(self) -> Self
 pub fn view::VariantStyle::pointer_events_none(self) -> Self
@@ -790,6 +821,8 @@ pub fn view::VariantStyle::relative(self) -> Self
 pub fn view::VariantStyle::right(self, impl view::IntoProp<f32>) -> Self
 pub fn view::VariantStyle::ring(self, f32, impl view::IntoProp<geometry::color::Color>) -> Self
 pub fn view::VariantStyle::rotate(self, impl view::IntoProp<f32>) -> Self
+pub fn view::VariantStyle::rotate_x(self, impl view::IntoProp<f32>) -> Self
+pub fn view::VariantStyle::rotate_y(self, impl view::IntoProp<f32>) -> Self
 pub fn view::VariantStyle::rounded(self, impl view::IntoProp<f32>) -> Self
 pub fn view::VariantStyle::rounded_b(self, impl view::IntoProp<f32>) -> Self
 pub fn view::VariantStyle::rounded_bl(self, impl view::IntoProp<f32>) -> Self
@@ -811,6 +844,7 @@ pub fn view::VariantStyle::shadow(self, view::Shadow) -> Self
 pub fn view::VariantStyle::shadow_none(self) -> Self
 pub fn view::VariantStyle::shrink(self, impl view::IntoProp<f32>) -> Self
 pub fn view::VariantStyle::size(self, f32) -> Self
+pub fn view::VariantStyle::text_blur(self, impl view::IntoProp<f32>) -> Self
 pub fn view::VariantStyle::text_center(self) -> Self
 pub fn view::VariantStyle::text_color(self, impl view::IntoProp<geometry::color::Color>) -> Self
 pub fn view::VariantStyle::text_justify(self) -> Self
@@ -827,6 +861,7 @@ pub fn view::VariantStyle::truncate(self) -> Self
 pub fn view::VariantStyle::w(self, impl view::IntoProp<f32>) -> Self
 pub fn view::VariantStyle::w_frac(self, f32) -> Self
 pub fn view::VariantStyle::w_full(self) -> Self
+pub fn view::VariantStyle::will_change_transform(self) -> Self
 pub fn view::VariantStyle::z(self, i16) -> Self
 pub struct view::Viewport
 pub view::Viewport::offset: reactive::handles::Signal<f32>
@@ -842,13 +877,17 @@ pub view::Visual::content_offset: geometry::point::Vector
 pub view::Visual::hidden: bool
 pub view::Visual::opacity: f32
 pub view::Visual::origin: geometry::point::Vector
+pub view::Visual::perspective: f32
 pub view::Visual::radii: geometry::corner_radii::CornerRadii
 pub view::Visual::ring: core::option::Option<(f32, geometry::color::Color)>
 pub view::Visual::rotate: f32
+pub view::Visual::rotate_x: f32
+pub view::Visual::rotate_y: f32
 pub view::Visual::scale: geometry::point::Vector
 pub view::Visual::shadow: core::option::Option<view::Shadow>
 pub view::Visual::top_layer: bool
 pub view::Visual::translate: geometry::point::Vector
+pub view::Visual::will_change_transform: bool
 pub view::Visual::z_index: i16
 impl view::Visual
 pub fn view::Visual::paints_box(&self) -> bool
@@ -931,6 +970,7 @@ pub fn view::Listeners::on_pointer_enter(self, impl core::ops::function::FnMut(&
 pub fn view::Listeners::on_pointer_leave(self, impl core::ops::function::FnMut(&mut view::Cx, &mut view::Event<input::pointer::PointerEvent>) + 'static) -> Self
 pub fn view::Listeners::on_pointer_move(self, impl core::ops::function::FnMut(&mut view::Cx, &mut view::Event<input::pointer::PointerEvent>) + 'static) -> Self
 pub fn view::Listeners::on_pointer_up(self, impl core::ops::function::FnMut(&mut view::Cx, &mut view::Event<input::pointer::PointerEvent>) + 'static) -> Self
+pub fn view::Listeners::on_relative_motion(self, impl core::ops::function::FnMut(&mut view::Cx, &mut view::Event<input::pointer::RelativeMotionEvent>) + 'static) -> Self
 pub fn view::Listeners::on_scroll(self, impl core::ops::function::FnMut(&mut view::Cx, &mut view::Event<view::ScrollEvent>) + 'static) -> Self
 pub fn view::Listeners::on_submit(self, impl core::ops::function::FnMut(&mut view::Cx, &mut view::Event<view::InputEvent>) + 'static) -> Self
 pub fn view::Listeners::on_text_input(self, impl core::ops::function::FnMut(&mut view::Cx, &mut view::Event<input::text_input::TextInputEvent>) + 'static) -> Self
@@ -960,6 +1000,7 @@ pub fn T::on_pointer_enter(self, impl core::ops::function::FnMut(&mut view::Cx, 
 pub fn T::on_pointer_leave(self, impl core::ops::function::FnMut(&mut view::Cx, &mut view::Event<input::pointer::PointerEvent>) + 'static) -> Self
 pub fn T::on_pointer_move(self, impl core::ops::function::FnMut(&mut view::Cx, &mut view::Event<input::pointer::PointerEvent>) + 'static) -> Self
 pub fn T::on_pointer_up(self, impl core::ops::function::FnMut(&mut view::Cx, &mut view::Event<input::pointer::PointerEvent>) + 'static) -> Self
+pub fn T::on_relative_motion(self, impl core::ops::function::FnMut(&mut view::Cx, &mut view::Event<input::pointer::RelativeMotionEvent>) + 'static) -> Self
 pub fn T::on_scroll(self, impl core::ops::function::FnMut(&mut view::Cx, &mut view::Event<view::ScrollEvent>) + 'static) -> Self
 pub fn T::on_submit(self, impl core::ops::function::FnMut(&mut view::Cx, &mut view::Event<view::InputEvent>) + 'static) -> Self
 pub fn T::on_text_input(self, impl core::ops::function::FnMut(&mut view::Cx, &mut view::Event<input::text_input::TextInputEvent>) + 'static) -> Self
@@ -1051,6 +1092,7 @@ pub fn view::Styled::overflow_hidden(self) -> Self
 pub fn view::Styled::overflow_scroll(self) -> Self
 pub fn view::Styled::p(self, impl view::IntoProp<f32>) -> Self
 pub fn view::Styled::pb(self, impl view::IntoProp<f32>) -> Self
+pub fn view::Styled::perspective(self, impl view::IntoProp<f32>) -> Self
 pub fn view::Styled::pl(self, impl view::IntoProp<f32>) -> Self
 pub fn view::Styled::pointer_events_auto(self) -> Self
 pub fn view::Styled::pointer_events_none(self) -> Self
@@ -1062,6 +1104,8 @@ pub fn view::Styled::relative(self) -> Self
 pub fn view::Styled::right(self, impl view::IntoProp<f32>) -> Self
 pub fn view::Styled::ring(self, f32, impl view::IntoProp<geometry::color::Color>) -> Self
 pub fn view::Styled::rotate(self, impl view::IntoProp<f32>) -> Self
+pub fn view::Styled::rotate_x(self, impl view::IntoProp<f32>) -> Self
+pub fn view::Styled::rotate_y(self, impl view::IntoProp<f32>) -> Self
 pub fn view::Styled::rounded(self, impl view::IntoProp<f32>) -> Self
 pub fn view::Styled::rounded_b(self, impl view::IntoProp<f32>) -> Self
 pub fn view::Styled::rounded_bl(self, impl view::IntoProp<f32>) -> Self
@@ -1083,6 +1127,7 @@ pub fn view::Styled::shadow(self, view::Shadow) -> Self
 pub fn view::Styled::shadow_none(self) -> Self
 pub fn view::Styled::shrink(self, impl view::IntoProp<f32>) -> Self
 pub fn view::Styled::size(self, f32) -> Self
+pub fn view::Styled::text_blur(self, impl view::IntoProp<f32>) -> Self
 pub fn view::Styled::text_center(self) -> Self
 pub fn view::Styled::text_color(self, impl view::IntoProp<geometry::color::Color>) -> Self
 pub fn view::Styled::text_justify(self) -> Self
@@ -1099,6 +1144,7 @@ pub fn view::Styled::truncate(self) -> Self
 pub fn view::Styled::w(self, impl view::IntoProp<f32>) -> Self
 pub fn view::Styled::w_frac(self, f32) -> Self
 pub fn view::Styled::w_full(self) -> Self
+pub fn view::Styled::will_change_transform(self) -> Self
 pub fn view::Styled::z(self, i16) -> Self
 impl view::Styled for view::VariantStyle
 pub fn view::VariantStyle::absolute(self) -> Self
@@ -1170,6 +1216,7 @@ pub fn view::VariantStyle::overflow_hidden(self) -> Self
 pub fn view::VariantStyle::overflow_scroll(self) -> Self
 pub fn view::VariantStyle::p(self, impl view::IntoProp<f32>) -> Self
 pub fn view::VariantStyle::pb(self, impl view::IntoProp<f32>) -> Self
+pub fn view::VariantStyle::perspective(self, impl view::IntoProp<f32>) -> Self
 pub fn view::VariantStyle::pl(self, impl view::IntoProp<f32>) -> Self
 pub fn view::VariantStyle::pointer_events_auto(self) -> Self
 pub fn view::VariantStyle::pointer_events_none(self) -> Self
@@ -1181,6 +1228,8 @@ pub fn view::VariantStyle::relative(self) -> Self
 pub fn view::VariantStyle::right(self, impl view::IntoProp<f32>) -> Self
 pub fn view::VariantStyle::ring(self, f32, impl view::IntoProp<geometry::color::Color>) -> Self
 pub fn view::VariantStyle::rotate(self, impl view::IntoProp<f32>) -> Self
+pub fn view::VariantStyle::rotate_x(self, impl view::IntoProp<f32>) -> Self
+pub fn view::VariantStyle::rotate_y(self, impl view::IntoProp<f32>) -> Self
 pub fn view::VariantStyle::rounded(self, impl view::IntoProp<f32>) -> Self
 pub fn view::VariantStyle::rounded_b(self, impl view::IntoProp<f32>) -> Self
 pub fn view::VariantStyle::rounded_bl(self, impl view::IntoProp<f32>) -> Self
@@ -1202,6 +1251,7 @@ pub fn view::VariantStyle::shadow(self, view::Shadow) -> Self
 pub fn view::VariantStyle::shadow_none(self) -> Self
 pub fn view::VariantStyle::shrink(self, impl view::IntoProp<f32>) -> Self
 pub fn view::VariantStyle::size(self, f32) -> Self
+pub fn view::VariantStyle::text_blur(self, impl view::IntoProp<f32>) -> Self
 pub fn view::VariantStyle::text_center(self) -> Self
 pub fn view::VariantStyle::text_color(self, impl view::IntoProp<geometry::color::Color>) -> Self
 pub fn view::VariantStyle::text_justify(self) -> Self
@@ -1218,6 +1268,7 @@ pub fn view::VariantStyle::truncate(self) -> Self
 pub fn view::VariantStyle::w(self, impl view::IntoProp<f32>) -> Self
 pub fn view::VariantStyle::w_frac(self, f32) -> Self
 pub fn view::VariantStyle::w_full(self) -> Self
+pub fn view::VariantStyle::will_change_transform(self) -> Self
 pub fn view::VariantStyle::z(self, i16) -> Self
 impl<K: view::Kind> view::Styled for view::Element<K>
 pub fn view::Element<K>::absolute(self) -> Self
@@ -1289,6 +1340,7 @@ pub fn view::Element<K>::overflow_hidden(self) -> Self
 pub fn view::Element<K>::overflow_scroll(self) -> Self
 pub fn view::Element<K>::p(self, impl view::IntoProp<f32>) -> Self
 pub fn view::Element<K>::pb(self, impl view::IntoProp<f32>) -> Self
+pub fn view::Element<K>::perspective(self, impl view::IntoProp<f32>) -> Self
 pub fn view::Element<K>::pl(self, impl view::IntoProp<f32>) -> Self
 pub fn view::Element<K>::pointer_events_auto(self) -> Self
 pub fn view::Element<K>::pointer_events_none(self) -> Self
@@ -1300,6 +1352,8 @@ pub fn view::Element<K>::relative(self) -> Self
 pub fn view::Element<K>::right(self, impl view::IntoProp<f32>) -> Self
 pub fn view::Element<K>::ring(self, f32, impl view::IntoProp<geometry::color::Color>) -> Self
 pub fn view::Element<K>::rotate(self, impl view::IntoProp<f32>) -> Self
+pub fn view::Element<K>::rotate_x(self, impl view::IntoProp<f32>) -> Self
+pub fn view::Element<K>::rotate_y(self, impl view::IntoProp<f32>) -> Self
 pub fn view::Element<K>::rounded(self, impl view::IntoProp<f32>) -> Self
 pub fn view::Element<K>::rounded_b(self, impl view::IntoProp<f32>) -> Self
 pub fn view::Element<K>::rounded_bl(self, impl view::IntoProp<f32>) -> Self
@@ -1321,6 +1375,7 @@ pub fn view::Element<K>::shadow(self, view::Shadow) -> Self
 pub fn view::Element<K>::shadow_none(self) -> Self
 pub fn view::Element<K>::shrink(self, impl view::IntoProp<f32>) -> Self
 pub fn view::Element<K>::size(self, f32) -> Self
+pub fn view::Element<K>::text_blur(self, impl view::IntoProp<f32>) -> Self
 pub fn view::Element<K>::text_center(self) -> Self
 pub fn view::Element<K>::text_color(self, impl view::IntoProp<geometry::color::Color>) -> Self
 pub fn view::Element<K>::text_justify(self) -> Self
@@ -1337,6 +1392,7 @@ pub fn view::Element<K>::truncate(self) -> Self
 pub fn view::Element<K>::w(self, impl view::IntoProp<f32>) -> Self
 pub fn view::Element<K>::w_frac(self, f32) -> Self
 pub fn view::Element<K>::w_full(self) -> Self
+pub fn view::Element<K>::will_change_transform(self) -> Self
 pub fn view::Element<K>::z(self, i16) -> Self
 pub trait view::TaskExecutor
 pub fn view::TaskExecutor::cancel(&mut self, view::TaskId)

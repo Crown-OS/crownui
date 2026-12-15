@@ -12,6 +12,7 @@ use crate::{
     Cx, NodeId, View,
     app_icon_events::AppIconEvent,
     color_scheme::ColorScheme,
+    counters::UiCounters,
     dispatch::Dispatcher,
     drop_target::DropHover,
     layout::LayoutState,
@@ -54,12 +55,19 @@ pub enum ActionError {
 pub struct Ui {
     pub(crate) cx: Cx,
     pub(crate) dispatcher: Dispatcher,
+    pub(crate) momentum: crate::momentum::Momentum,
     pub(crate) drop_hover: DropHover,
     pub(crate) focus_manager: FocusManager<NodeId>,
     pub(crate) focused: Option<NodeId>,
     pub(crate) semantics_dirty: bool,
+    /// The semantic tree has been built at least once, so moved nodes can patch it in place.
+    semantics_built: bool,
+    /// The focus manager's Tab order is stale.
+    focusables_dirty: bool,
     pub(crate) layout_needed: bool,
     viewport: Size,
+    /// The viewport changed since the last frame, so the frames it moves land without animating.
+    viewport_resized: bool,
     semantics: SemanticTree,
     semantic_index: HashMap<SemanticId, NodeId>,
     pending_diff: Option<SemanticDiff>,
@@ -73,6 +81,7 @@ pub struct Ui {
     material_edge: BodyEdge,
     rtl: bool,
     now: Duration,
+    pub(crate) counters: UiCounters,
 }
 
 impl Ui {
@@ -86,13 +95,17 @@ impl Ui {
         cx.assign_semantic_ids();
         Self {
             cx,
+            momentum: crate::momentum::Momentum::default(),
             dispatcher: Dispatcher::default(),
             drop_hover: DropHover::default(),
             focus_manager: FocusManager::default(),
             focused: None,
             semantics_dirty: true,
+            semantics_built: false,
+            focusables_dirty: true,
             layout_needed: true,
             viewport: Size::ZERO,
+            viewport_resized: false,
             semantics: SemanticTree::new(),
             semantic_index: HashMap::new(),
             pending_diff: None,
@@ -106,12 +119,19 @@ impl Ui {
             material_edge: BodyEdge::Antialiased,
             rtl: false,
             now: Duration::ZERO,
+            counters: UiCounters::default(),
         }
     }
 
     /// The context, e.g. to change signals from outside the tree.
     pub fn cx(&mut self) -> &mut Cx {
         &mut self.cx
+    }
+
+    /// How much work happened since the last call (see [`UiCounters`]).
+    pub fn take_counters(&mut self) -> UiCounters {
+        self.counters.layout_visits += std::mem::take(&mut self.cx.tree.scroll_visits);
+        std::mem::take(&mut self.counters)
     }
 
     /// Installs the executor that runs `cx.spawn` futures.
@@ -123,6 +143,11 @@ impl Ui {
     pub fn complete_task(&mut self, id: TaskId, output: Box<dyn Any + Send>) {
         self.cx.complete_task(id, output);
         self.cx.apply_pending();
+    }
+
+    /// Every visible `.material(..)` node and its material, for inspection and captures.
+    pub fn materials(&self) -> Vec<(crate::NodeKey, windowing::Material)> {
+        self.cx.tree.node_materials()
     }
 
     /// Draws `.material(..)` nodes with in-app backdrop blur when the platform cannot.
@@ -144,10 +169,11 @@ impl Ui {
     }
 
     fn mark_materials_dirty(&mut self) {
-        for (_, element) in self.cx.tree.iter_all_mut() {
-            if element.style.material.is_some() {
+        for node in self.cx.tree.material_nodes.clone() {
+            if let Some(element) = self.cx.tree.get_mut(node) {
                 element.dirty.visual = true;
             }
+            self.cx.tree.mark_render(node);
         }
     }
 
@@ -171,10 +197,15 @@ impl Ui {
             return;
         }
         self.rtl = rtl;
-        for (_, element) in self.cx.tree.iter_all_mut() {
-            element.dirty.style = true;
-            element.dirty.measure = true;
-            element.dirty.frame = true;
+        let ids: Vec<NodeId> = self.cx.tree.iter().map(|(id, _)| id).collect();
+        for id in ids {
+            if let Some(element) = self.cx.tree.get_mut(id) {
+                element.dirty.style = true;
+                element.dirty.measure = true;
+                element.dirty.frame = true;
+            }
+            self.cx.tree.mark_layout(id);
+            self.cx.tree.mark_render(id);
         }
         self.layout_needed = true;
     }
@@ -195,8 +226,16 @@ impl Ui {
     pub fn set_viewport(&mut self, size: Size) {
         if size != self.viewport {
             self.viewport = size;
+            self.viewport_resized = true;
             self.layout_needed = true;
+            self.mark_semantics_dirty();
         }
+    }
+
+    /// The semantic tree and the Tab order must be rebuilt before anyone reads them.
+    pub(crate) fn mark_semantics_dirty(&mut self) {
+        self.semantics_dirty = true;
+        self.focusables_dirty = true;
     }
 
     /// Routes a window event into the tree.
@@ -207,6 +246,7 @@ impl Ui {
             WindowEvent::PointerMove(pointer) | WindowEvent::PointerEnter(pointer) => {
                 self.pointer_move(pointer)
             }
+            WindowEvent::RelativeMotion(motion) => self.relative_motion(motion),
             WindowEvent::PointerLeave(pointer) => self.pointer_leave(pointer),
             WindowEvent::PointerCancel(pointer) => self.pointer_cancel(pointer),
             WindowEvent::Wheel(wheel) => self.wheel(wheel, false),
@@ -248,7 +288,6 @@ impl Ui {
             | WindowEvent::RedrawRequested
             | WindowEvent::Focused(true) => {}
         }
-        self.semantics_dirty = true;
     }
 
     /// Advances time-based work (long presses, task cancellation) and applies pending updates.
@@ -270,12 +309,24 @@ impl Ui {
         }
     }
 
+    /// Sets the size of the window's output (see [`Cx::output_size`]).
+    pub fn set_output_size(&mut self, size: Option<Size>) {
+        let signal = self.cx.output_size;
+        if signal.with_untracked(&self.cx, |current| *current != size) {
+            signal.set(&mut self.cx, size);
+            self.cx.apply_pending();
+        }
+    }
+
     /// Sets the window's scale factor (see [`Cx::scale_factor`]).
     pub fn set_scale_factor(&mut self, scale: f32) {
         let signal = self.cx.scale_factor;
         if signal.with_untracked(&self.cx, |current| *current != scale) {
             signal.set(&mut self.cx, scale);
             self.cx.apply_pending();
+            for node in self.cx.tree.material_nodes.clone() {
+                self.cx.tree.mark_layout(node);
+            }
             self.layout_needed = true;
         }
     }
@@ -312,12 +363,13 @@ impl Ui {
 
     /// Whether a component asked for an animation frame (see [`Cx::request_animation_frame`]).
     pub fn wants_animation_frame(&self) -> bool {
-        !self.cx.animation_frames.is_empty()
+        !self.cx.animation_frames.is_empty() || self.momentum.is_flinging()
     }
 
     /// Runs the queued animation-frame callbacks for the frame at `now`.
     pub fn run_animation_frames(&mut self, now: Duration) {
         self.cx.run_animation_frames(now);
+        self.step_fling(now);
     }
 
     /// Whether the app asked to keep the system from idling (see [`Cx::set_idle_inhibited`]).
@@ -330,21 +382,18 @@ impl Ui {
         self.cx.layer_height
     }
 
+    /// The exclusive zone the app last asked for (see [`Cx::set_layer_exclusive_zone`]).
+    pub fn layer_exclusive_zone_request(&self) -> Option<i32> {
+        self.cx.layer_exclusive_zone
+    }
+
     /// Whether anything waits to be laid out or rendered.
     pub fn needs_frame(&self) -> bool {
         self.layout_needed
             || self.cx.has_pending()
             || self.cx.focus_request.is_some()
             || self.cx.keyboard_interactivity != self.sent_keyboard
-            || self.cx.tree.iter().any(|(_, element)| {
-                let dirty = element.dirty;
-                dirty.style
-                    || dirty.children
-                    || dirty.measure
-                    || dirty.visual
-                    || dirty.content
-                    || dirty.frame
-            })
+            || self.cx.tree.has_dirty()
     }
 
     /// Lays out the tree with `layout` and `text`. Content that reacts to its own laid-out size
@@ -355,10 +404,16 @@ impl Ui {
         text: &mut TextCache<T>,
     ) {
         for _ in 0..LAYOUT_PASSES {
-            self.layout_pass(layout, text);
-            if !self.layout_needed {
+            if !self.layout_needed && !self.cx.tree.has_layout_work() {
                 break;
             }
+            self.layout_pass(layout, text);
+        }
+        self.apply_focus_request();
+        let scrolled = std::mem::take(&mut self.cx.tree.moved_outside_layout);
+        if !scrolled.is_empty() {
+            self.focusables_dirty = true;
+            self.patch_semantic_bounds(&scrolled);
         }
     }
 
@@ -394,24 +449,62 @@ impl Ui {
             .cx
             .tree
             .layout(layout, text, self.viewport, &removed, self.rtl, scale);
+        self.counters.layout_passes += 1;
+        self.counters.layout_visits += outcome.visited;
         for (signal, size) in outcome.canvas_sizes {
             if signal.with_untracked(&self.cx, |current| *current != size) {
                 signal.set(&mut self.cx, size);
             }
         }
+        for &node in &outcome.moved {
+            let moved = self.cx.tree.get(node).and_then(|element| {
+                element
+                    .rect_signal
+                    .map(|signal| (signal, element.geometry.window_rect))
+            });
+            if let Some((signal, rect)) = moved {
+                signal.set(&mut self.cx, rect);
+            }
+        }
         self.cx.apply_pending();
         self.apply_focus_request();
-        if outcome.frames_changed || !removed.is_empty() {
-            self.semantics_dirty = true;
+        if !removed.is_empty() {
+            self.mark_semantics_dirty();
         }
-        self.layout_needed = false;
-        if self
-            .cx
-            .tree
-            .iter()
-            .any(|(_, element)| element.dirty.style || element.dirty.children)
-        {
-            self.layout_needed = true;
+        if outcome.frames_changed {
+            self.focusables_dirty = true;
+            self.patch_semantic_bounds(&outcome.moved);
+        }
+        self.layout_needed = self.cx.tree.has_layout_work();
+    }
+
+    /// Moves the semantic nodes of `moved` elements without rebuilding the tree.
+    fn patch_semantic_bounds(&mut self, moved: &[NodeId]) {
+        if !self.semantics_built || self.semantics_dirty {
+            return;
+        }
+        let viewport = Rect::new(geometry::Point::ZERO, self.viewport);
+        let mut changed = false;
+        for id in moved {
+            let Some(element) = self.cx.tree.get(*id) else {
+                continue;
+            };
+            let bounds = element.geometry.window_rect;
+            let offscreen = viewport.intersection(bounds).is_none();
+            if let Some(node) = self
+                .semantics
+                .update_bounds(element.semantic_id, bounds, offscreen)
+            {
+                self.pending_diff
+                    .get_or_insert_with(SemanticDiff::default)
+                    .updated
+                    .push(node.clone());
+                changed = true;
+            }
+        }
+        if changed && let Some(diff) = &mut self.pending_diff {
+            diff.root = self.semantics.root();
+            diff.revision = self.semantics.revision();
         }
     }
 
@@ -428,18 +521,42 @@ impl Ui {
             .map(|(key, exit)| RenderOp::Remove(key, exit))
             .collect();
         let explicit = self.cx.frame_transaction.take().or(self.cx.transaction);
-        self.cx.assign_semantic_ids();
+        if std::mem::take(&mut self.cx.semantics_changed) {
+            self.mark_semantics_dirty();
+        }
+        let reparented: Vec<NodeId> = self
+            .cx
+            .tree
+            .queues
+            .render
+            .iter()
+            .copied()
+            .filter(|id| {
+                self.cx
+                    .tree
+                    .get(*id)
+                    .is_some_and(|element| element.dirty.children)
+            })
+            .collect();
+        for node in reparented {
+            self.cx.assign_semantic_ids_below(node);
+        }
         let (material, shapes) = self.cx.tree.material_shapes();
         let material_edge = self.material_edge(material.as_ref(), &shapes);
         if self.material_edge != material_edge {
             self.material_edge = material_edge;
             self.mark_materials_dirty();
         }
-        self.cx
-            .tree
-            .collect_render_ops(explicit, self.emulate_materials, material_edge, &mut ops);
+        self.counters.op_visits += self.cx.tree.collect_render_ops(
+            explicit,
+            std::mem::take(&mut self.viewport_resized),
+            self.emulate_materials,
+            material_edge,
+            &mut ops,
+        );
+        self.counters.ops += ops.len() as u32;
         if !ops.is_empty() {
-            self.semantics_dirty = true;
+            self.mark_semantics_dirty();
         }
         let mut surface =
             (self.sent_material.as_ref() != Some(&(material, shapes.clone()))).then(|| {
@@ -483,9 +600,6 @@ impl Ui {
             self.sent_cursor = Some(cursor);
             cursor
         });
-        if self.semantics_dirty {
-            self.refresh_semantics();
-        }
         let images = std::mem::take(&mut self.cx.image_uploads);
         let image_releases = std::mem::take(&mut self.cx.image_releases);
         UiFrame {
@@ -499,6 +613,8 @@ impl Ui {
 
     fn refresh_semantics(&mut self) {
         self.semantics_dirty = false;
+        self.semantics_built = true;
+        self.counters.semantics_rebuilds += 1;
         let viewport = Rect::new(geometry::Point::ZERO, self.viewport);
         let diff =
             semantics_build::rebuild(&self.cx.tree, &mut self.semantics, self.focused, viewport);
@@ -508,6 +624,17 @@ impl Ui {
             .iter()
             .map(|(id, element)| (element.semantic_id, id))
             .collect();
+        if !diff.updated.is_empty() || !diff.removed.is_empty() {
+            self.pending_diff = Some(diff);
+        }
+    }
+
+    /// Rebuilds the focus manager's Tab order when nodes moved, appeared or went away.
+    pub(crate) fn ensure_focusables(&mut self) {
+        if !self.focusables_dirty {
+            return;
+        }
+        self.focusables_dirty = false;
         let focusables: Vec<(NodeId, Rect)> = self
             .cx
             .tree
@@ -522,9 +649,6 @@ impl Ui {
                 .then(a.min_x().total_cmp(&b.min_x()))
         });
         self.focus_manager.set_focusables(&ordered);
-        if !diff.updated.is_empty() || !diff.removed.is_empty() {
-            self.pending_diff = Some(diff);
-        }
     }
 
     /// The current semantic tree.
@@ -537,6 +661,9 @@ impl Ui {
 
     /// The semantic changes since the last call, for accessibility adapters.
     pub fn take_semantic_diff(&mut self) -> Option<SemanticDiff> {
+        if self.semantics_dirty {
+            self.refresh_semantics();
+        }
         self.pending_diff.take()
     }
 
@@ -618,7 +745,7 @@ impl Ui {
                 self.pointer_up(&up);
             }
         }
-        self.semantics_dirty = true;
+        self.mark_semantics_dirty();
         Ok(())
     }
 
@@ -681,6 +808,7 @@ impl Ui {
                     rect.size.height,
                 ],
                 style: crate::util::style_summary::summarize(&element.style),
+                key: crate::NodeKey::of(id).0,
             });
             stack.extend(element.children.iter().rev().copied());
         }
@@ -700,7 +828,7 @@ impl Ui {
     /// Calls an app tool with JSON arguments; returns JSON text.
     pub fn call_tool(&mut self, name: &str, arguments: &str) -> Result<String, String> {
         let result = self.cx.call_tool(name, arguments);
-        self.semantics_dirty = true;
+        self.mark_semantics_dirty();
         result
     }
 
