@@ -455,6 +455,20 @@ dependencies = [
 ]
 
 [[package]]
+name = "camera"
+version = "0.2.0"
+dependencies = [
+ "crossbeam-channel",
+ "media",
+ "pipewire",
+ "rustix",
+ "thiserror 2.0.21",
+ "tokio",
+ "tracing",
+ "turbojpeg",
+]
+
+[[package]]
 name = "capture"
 version = "0.2.0"
 dependencies = [
@@ -703,12 +717,14 @@ name = "crownui"
 version = "0.2.0"
 dependencies = [
  "audio",
+ "camera",
  "geometry",
  "gesture",
  "graphics",
  "impeller",
  "input",
  "layouting",
+ "media",
  "motion",
  "reactive",
  "runtime",
@@ -1068,6 +1084,12 @@ checksum = "c13a5f2acc785d8fb6bf6b7ab6bfb0ef5dad4f4d97e8e70bb8e470722312f76f"
 dependencies = [
  "libc",
 ]
+
+[[package]]
+name = "gcd"
+version = "2.3.0"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "1d758ba1b47b00caf47f24925c0074ecb20d6dfcffe7f6d53395c0465674841a"
 
 [[package]]
 name = "geometry"
@@ -1477,6 +1499,14 @@ dependencies = [
  "tempfile",
  "thiserror 2.0.21",
  "tokio",
+]
+
+[[package]]
+name = "media"
+version = "0.2.0"
+dependencies = [
+ "audio",
+ "thiserror 2.0.21",
 ]
 
 [[package]]
@@ -2852,6 +2882,29 @@ dependencies = [
 ]
 
 [[package]]
+name = "turbojpeg"
+version = "1.6.0"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "0f3ed60708712e6910138fd74daf889ce707d2087573647793e5e93983ae90a8"
+dependencies = [
+ "gcd",
+ "libc",
+ "thiserror 1.0.69",
+ "turbojpeg-sys",
+]
+
+[[package]]
+name = "turbojpeg-sys"
+version = "1.2.0"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "49b5a974bc59382d35927e3a07eef2ba9a24fe7227cefe52ec44b508e1b90f86"
+dependencies = [
+ "anyhow",
+ "libc",
+ "pkg-config",
+]
+
+[[package]]
 name = "typeid"
 version = "1.0.3"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -2945,6 +2998,7 @@ checksum = "0b928f33d975fc6ad9f86c8f283853ad26bdd5b10b7f1542aa2fa15e2289105a"
 name = "view"
 version = "0.2.0"
 dependencies = [
+ "crossbeam-channel",
  "geometry",
  "gesture",
  "graphics",
@@ -3189,6 +3243,7 @@ version = "0.2.0"
 dependencies = [
  "audio",
  "blinc_icons",
+ "camera",
  "crownconfig",
  "crowntest",
  "geometry",

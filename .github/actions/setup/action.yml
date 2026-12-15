@@ -33,7 +33,7 @@ runs:
           libfontconfig-dev libfreetype-dev \
           libdbus-1-dev libbluetooth-dev \
           libxcb1-dev libx11-dev \
-          libpipewire-0.3-dev libclang-dev clang \
+          libpipewire-0.3-dev libturbojpeg0-dev libclang-dev clang \
           libegl-mesa0 libgl1-mesa-dri
 
     - name: Install the toolchain pinned in rust-toolchain.toml

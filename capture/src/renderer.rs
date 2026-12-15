@@ -2,7 +2,8 @@ use std::{collections::HashMap, mem::ManuallyDrop};
 
 use geometry::CornerShape;
 use graphics::{
-    BoundaryId, Composition, DrawList, GraphicsError, ImageId, Renderer, TextLayout, TextLayoutId,
+    BoundaryId, Composition, DrawList, GraphicsError, ImageId, Renderer, StreamFrame, TextLayout,
+    TextLayoutId,
 };
 use impeller::{ImpellerRenderer, Pixels};
 
@@ -122,6 +123,17 @@ impl Renderer for CaptureRenderer {
             },
         );
         self.gpu.upload_image(id, width, height, rgba)
+    }
+
+    fn replace_image(&mut self, id: ImageId, frame: StreamFrame) -> Result<(), GraphicsError> {
+        let pixels = Pixels {
+            width: frame.width(),
+            height: frame.height(),
+            rgba: frame.rgba().to_vec(),
+        };
+        self.gpu.replace_image(id, frame)?;
+        self.images.insert(id, pixels);
+        Ok(())
     }
 
     fn release_image(&mut self, id: ImageId) {

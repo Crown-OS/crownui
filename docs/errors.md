@@ -95,6 +95,18 @@ Codes arrive in three ways.
 
 Note: `kit::use_microphone` never returns these errors. It shows them as `StreamState::Failed(message)` in its `state` signal instead.
 
+## Camera and video
+
+| Code | Where | Meaning | Fix |
+|---|---|---|---|
+| `CUI0801` | `media` | The RGBA buffer has the wrong length. | Supply four bytes per pixel for the specified width and height. |
+| `CUI0802` | `camera` | PipeWire could not open the camera stream. | Check that PipeWire and WirePlumber are running and that the app can access the camera. |
+| `CUI0803` | `camera` | The capture or decoder thread failed to start. | Check the I/O error and the thread limit. |
+| `CUI0804` | `camera` | The camera formats failed to serialize. | Report the error. |
+| `CUI0805` | `camera` | The capture thread stopped during setup. | Check the previous `CUI0802` message. |
+| `CUI0806` | `camera` | The decoder skipped an invalid JPEG frame. | Check the camera connection and the MJPEG stream. |
+| `CUI0807` | `camera` | The decoder skipped a short raw frame. | Try another camera format. |
+
 ## Why codes, and what they cost
 
 A code is a fixed string you can search for. Error text changes as the code base changes, so a search for a sentence breaks after a rewrite. A search for `CUI0102` keeps working, in this page, in the source and in an agent's memory of an earlier session. `AGENTS.md` makes stable codes a workspace invariant for the same reason. AI agents read logs as text, and a stable token lets them jump from a log line to the fix without guessing.

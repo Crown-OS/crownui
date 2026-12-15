@@ -6,13 +6,14 @@ use std::{
 use crossbeam_channel::{Receiver, Sender};
 use geometry::{Color, CornerShape};
 use graphics::{CreateRenderer, GraphicsBackend, Renderer};
+use view::StreamedFrame;
 use windowing::{
     FrameWaitStopper, PlatformSurface, SurfaceError, SurfaceGeometry, SurfaceState, Waker,
 };
 
 use crate::{
     FramePacing, batch::RenderBatch, frame_clock::FrameClock, render::RenderTree,
-    render_inbox::RenderInbox,
+    render_inbox::RenderInbox, stream_inbox::StreamInbox,
 };
 
 /// Messages from the UI thread.
@@ -61,6 +62,7 @@ impl<T: Send + 'static> RenderThread<T> {
     /// while the UI waits for animation frames.
     pub(crate) fn spawn<G, S>(
         mut surface: S,
+        frames: Receiver<StreamedFrame>,
         settings: RenderSettings,
         epoch: Instant,
         waker: Waker,
@@ -75,7 +77,17 @@ impl<T: Send + 'static> RenderThread<T> {
         let thread = std::thread::Builder::new()
             .name("crownui-render".into())
             .spawn(move || {
-                render_loop::<G, S>(surface, receiver, report_sender, settings, epoch, waker)
+                render_loop::<G, S>(
+                    surface,
+                    RenderInputs {
+                        messages: receiver,
+                        frames,
+                    },
+                    report_sender,
+                    settings,
+                    epoch,
+                    waker,
+                )
             })?;
         Ok(Self {
             sender,
@@ -110,9 +122,15 @@ impl<T> Drop for RenderThread<T> {
     }
 }
 
+/// What the render thread listens to: UI updates, and live-image frames from any thread.
+struct RenderInputs<T> {
+    messages: Receiver<RenderMessage<T>>,
+    frames: Receiver<StreamedFrame>,
+}
+
 fn render_loop<G, S>(
     mut surface: S,
-    receiver: Receiver<RenderMessage<G::TextLayout>>,
+    inputs: RenderInputs<G::TextLayout>,
     reports: Sender<RenderReport>,
     settings: RenderSettings,
     epoch: Instant,
@@ -132,6 +150,11 @@ fn render_loop<G, S>(
     let mut tree = RenderTree::new(settings.clear_color);
     let mut inbox = RenderInbox::default();
     let mut clock = FrameClock::default();
+    let RenderInputs {
+        messages: receiver,
+        mut frames,
+    } = inputs;
+    let mut streams = StreamInbox::default();
     loop {
         let animating_ui = inbox.ui_waits_for_frames
             && inbox.has_viewport
@@ -147,14 +170,22 @@ fn render_loop<G, S>(
             }
         }
         if !inbox.wants_frame(&tree) {
-            let Ok(message) = receiver.recv() else {
-                return;
-            };
-            if inbox
-                .receive(message, &mut tree, &mut renderer, epoch.elapsed())
-                .is_break()
-            {
-                return;
+            crossbeam_channel::select! {
+                recv(receiver) -> message => {
+                    let Ok(message) = message else {
+                        return;
+                    };
+                    if inbox
+                        .receive(message, &mut tree, &mut renderer, epoch.elapsed())
+                        .is_break()
+                    {
+                        return;
+                    }
+                }
+                recv(frames) -> streamed => match streamed {
+                    Ok(streamed) => streams.stash(streamed),
+                    Err(_) => frames = crossbeam_channel::never(),
+                },
             }
         }
         if inbox
@@ -163,6 +194,7 @@ fn render_loop<G, S>(
         {
             return;
         }
+        inbox.dirty |= streams.take(&frames);
         if !inbox.has_viewport || !inbox.wants_frame(&tree) {
             continue;
         }
@@ -181,6 +213,8 @@ fn render_loop<G, S>(
         {
             return;
         }
+        streams.take(&frames);
+        streams.apply(&mut tree, &mut renderer);
         let now = clock.next(epoch.elapsed() + Duration::from_millis(1), timing);
         let record_started = Instant::now();
         let (composition, stats) = tree.prepare(now, &mut renderer);

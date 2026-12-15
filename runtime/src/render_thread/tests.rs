@@ -81,6 +81,7 @@ fn drop_while_waiting_for_a_lost_frame(
         };
         let Ok(render) = RenderThread::spawn::<RecordingBackend, _>(
             surface,
+            crossbeam_channel::never(),
             settings,
             Instant::now(),
             Box::new(|| {}),

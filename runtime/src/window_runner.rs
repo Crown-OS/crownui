@@ -104,6 +104,7 @@ impl<G: GraphicsBackend, L: LayoutEngine> WindowRunner<G, L> {
         };
         self.render = Some(RenderThread::spawn::<G, P::Surface>(
             surface,
+            self.ui.streamed_frames(),
             settings,
             epoch,
             platform.waker(),

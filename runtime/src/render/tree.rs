@@ -175,6 +175,24 @@ impl RenderTree {
         }
     }
 
+    /// Re-records every node that draws `image`, whose pixels changed.
+    pub(crate) fn image_changed(&mut self, image: graphics::ImageId) {
+        for (&key, node) in &mut self.nodes {
+            let draws_image = match &node.content {
+                RenderContent::Image(drawn) => *drawn == image,
+                RenderContent::Canvas(list) => list.images().any(|drawn| drawn == image),
+                RenderContent::Text { .. } | RenderContent::None => false,
+            };
+            if draws_image {
+                node.needs_record = true;
+                if !node.active {
+                    node.active = true;
+                    self.active.push(key);
+                }
+            }
+        }
+    }
+
     /// The node at `key`, created if new, queued for the next frame to tick and re-record.
     fn touch(&mut self, key: NodeKey) -> &mut RenderNode {
         let node = self.nodes.entry(key).or_insert_with(RenderNode::new);
