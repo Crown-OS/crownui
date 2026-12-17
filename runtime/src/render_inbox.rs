@@ -16,6 +16,7 @@ pub(crate) struct RenderInbox {
     pub(crate) dirty: bool,
     pub(crate) has_viewport: bool,
     pub(crate) paused: bool,
+    pub(crate) has_presented: bool,
     pub(crate) ui_waits_for_frames: bool,
 }
 
@@ -23,7 +24,7 @@ impl RenderInbox {
     /// The compositor reports an unmapped window as hidden until it gets the first buffer.
     pub(crate) fn wants_frame(&self, tree: &RenderTree) -> bool {
         self.has_viewport
-            && (!self.paused || tree.frame_count() == 0)
+            && (!self.paused || !self.has_presented)
             && (self.dirty || tree.is_animating())
     }
 
@@ -119,6 +120,11 @@ mod tests {
             }
             assert!(inbox.wants_frame(&tree));
             tree.prepare(Duration::ZERO, &mut renderer);
+            assert!(
+                inbox.wants_frame(&tree),
+                "a frame that failed does not map the window"
+            );
+            inbox.has_presented = true;
             assert!(!inbox.wants_frame(&tree));
             let _ = inbox.receive(Paused(false), &mut tree, &mut renderer, Duration::ZERO);
             assert!(inbox.wants_frame(&tree));

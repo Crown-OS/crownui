@@ -141,6 +141,11 @@ impl PlatformSurface for RenderSurface {
         self.handle.wl_surface().frame(&self.queue.handle(), ());
     }
 
+    /// The compositor answers a frame callback only after a commit, and a failed frame has none.
+    fn present_failed(&mut self) {
+        self.pacer.frame_pending = false;
+    }
+
     fn wait_for_frame(&mut self) -> Result<FrameTiming, SurfaceError> {
         RenderSurface::wait_for_frame(self)
             .map(|(callback_time, waited)| FrameTiming {
