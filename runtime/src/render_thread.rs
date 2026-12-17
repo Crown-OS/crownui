@@ -195,7 +195,7 @@ fn render_loop<G, S>(
             return;
         }
         inbox.dirty |= streams.take(&frames);
-        if !inbox.has_viewport || !inbox.wants_frame(&tree) {
+        if !inbox.wants_frame(&tree) {
             continue;
         }
         let timing = match (waited_for_display, settings.pacing) {

@@ -20,9 +20,11 @@ pub(crate) struct RenderInbox {
 }
 
 impl RenderInbox {
-    /// Whether a frame should be drawn now that `tree` is or is not animating.
+    /// The compositor reports an unmapped window as hidden until it gets the first buffer.
     pub(crate) fn wants_frame(&self, tree: &RenderTree) -> bool {
-        !self.paused && (self.dirty || tree.is_animating())
+        self.has_viewport
+            && (!self.paused || tree.frame_count() == 0)
+            && (self.dirty || tree.is_animating())
     }
 
     /// Applies every message already sent; breaks when the UI thread is gone or shut it down.
@@ -96,6 +98,32 @@ mod tests {
     };
 
     use super::*;
+
+    #[test]
+    fn a_hidden_window_draws_once_to_map_then_waits_for_visibility() {
+        use RenderMessage::{Paused, Viewport};
+
+        let viewport = SurfaceGeometry {
+            size: LogicalSize::new(640, 480),
+            scale: ScaleFactor::IDENTITY,
+        };
+        for messages in [
+            [Viewport(viewport), Paused(true)],
+            [Paused(true), Viewport(viewport)],
+        ] {
+            let mut inbox = RenderInbox::default();
+            let mut tree = RenderTree::default();
+            let mut renderer = RecordingRenderer::default();
+            for message in messages {
+                let _ = inbox.receive(message, &mut tree, &mut renderer, Duration::ZERO);
+            }
+            assert!(inbox.wants_frame(&tree));
+            tree.prepare(Duration::ZERO, &mut renderer);
+            assert!(!inbox.wants_frame(&tree));
+            let _ = inbox.receive(Paused(false), &mut tree, &mut renderer, Duration::ZERO);
+            assert!(inbox.wants_frame(&tree));
+        }
+    }
 
     #[test]
     fn a_new_viewport_is_committed_with_the_frame_drawn_for_it() {
