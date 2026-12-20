@@ -49,6 +49,16 @@ jobs:
           version: v0.19.0
 
       - uses: ./crownui/.github/actions/setup
+      - name: Build TurboJPEG 3 from the locked camera dependency
+        run: |
+          manifest=$(cargo metadata --locked --format-version 1 |
+            jq -er '.packages[] | select(.name == "turbojpeg-sys") | .manifest_path')
+          build="$RUNNER_TEMP/turbojpeg"
+          cmake -S "$(dirname "$manifest")/libjpeg-turbo" -B "$build" -DENABLE_SHARED=OFF
+          cmake --build "$build" --target turbojpeg-static --parallel 4
+          echo "TURBOJPEG_SOURCE=explicit" >> "$GITHUB_ENV"
+          echo "TURBOJPEG_LIB_DIR=$build" >> "$GITHUB_ENV"
+
 
       - name: rustfmt
         run: cargo fmt --check
