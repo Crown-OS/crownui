@@ -19,10 +19,10 @@ stack > kit_search > kit_text_input > stack[2] > stack > text @60,32.6 58.8x16.8
 stack > kit_search > kit_text_input > stack[2] > stack[1] @60,32.6 16.8x16.8 flex-row
 stack > kit_search > kit_text_input > stack[2] > stack[1] > text @60,32.6 16.8x16.8 
 stack > kit_search > kit_text_input > stack[2] > stack[1] > stack[1] @76.8,32.6 0x16.8 w-0
-stack > kit_search > kit_text_input > stack[2] > stack[1] > stack[1] > stack @76.8,32.6 1.5x16.8 absolute w-1.5 bg-#6d48e8ff
-stack > kit_search > kit_text_input > stack[2] > stack[1] > text[2] @76.8,32.6 0x16.8 bg-#6d48e82e
+stack > kit_search > kit_text_input > stack[2] > stack[1] > stack[1] > stack @76.8,32.6 1.5x16.8 absolute w-1.5 bg-#7170ffff
+stack > kit_search > kit_text_input > stack[2] > stack[1] > text[2] @76.8,32.6 0x16.8 bg-#7170ff2e
 stack > kit_search > kit_text_input > stack[2] > stack[1] > stack[3] @76.8,32.6 0x16.8 w-0
-stack > kit_search > kit_text_input > stack[2] > stack[1] > stack[3] > stack @76.8,32.6 1.5x16.8 absolute w-1.5 bg-#6d48e8ff
+stack > kit_search > kit_text_input > stack[2] > stack[1] > stack[3] > stack @76.8,32.6 1.5x16.8 absolute w-1.5 bg-#7170ffff
 stack > kit_search > kit_text_input > stack[2] > stack[1] > text[4] @76.8,32.6 0x16.8 
 stack > kit_search > kit_text_input > svg[3] @34,32.5 17x17 absolute w-17 h-17
 stack > kit_search > kit_text_input > svg[4] @251,33.5 15x15 absolute w-15 h-15
@@ -36,8 +36,8 @@ layer
     layer
       layer clip 0,0 252x34
         layer
-          fill 0,0 252x34 r17 #1c1c1cff
-          stroke1 0.5,0.5 251x33 r16.5 #282828ff
+          fill 0,0 252x34 r17 #1c1c1fff
+          stroke1 0.5,0.5 251x33 r16.5 #23252aff
         layer at 36,0
           layer
             layer at 0,8.6
@@ -46,15 +46,15 @@ layer
         layer at 10,8.5
           save
           transform [0.7083333, 0.0, 0.0, 0.7083333, 0.0, 0.0]
-          stroke1.9 path[2] 16.66,16.66 4.34x4.34 #9f9f9fff
-          stroke1.9 path[6] 3,3 16x16 #9f9f9fff
+          stroke1.9 path[2] 16.66,16.66 4.34x4.34 #8a8f98ff
+          stroke1.9 path[6] 3,3 16x16 #8a8f98ff
           restore
         layer at 227,9.5
           save
           transform [0.625, 0.0, 0.0, 0.625, 0.0, 0.0]
-          stroke1.9 path[6] 2,2 20x20 #9f9f9fff
-          stroke1.9 path[2] 9,9 6x6 #9f9f9fff
-          stroke1.9 path[2] 9,9 6x6 #9f9f9fff
+          stroke1.9 path[6] 2,2 20x20 #8a8f98ff
+          stroke1.9 path[2] 9,9 6x6 #8a8f98ff
+          stroke1.9 path[2] 9,9 6x6 #8a8f98ff
           restore
 layer at 24,24
   layer at 0,40

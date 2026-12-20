@@ -125,10 +125,10 @@ fn the_pill_rests_on_the_selection_inside_a_track_drawn_like_a_text_field() {
     let mut app = mode_picker(1);
     let frame = settled_frame(&mut app);
     assert!(frame.contains("layer at 63,0"), "{frame}");
-    assert!(frame.contains("fill 0,0 63x28 r14 #3a3a3dff"), "{frame}");
-    assert!(frame.contains("fill 0,0 195x34 r17 #1c1c1cff"), "{frame}");
+    assert!(frame.contains("fill 0,0 63x28 r14 #34343aff"), "{frame}");
+    assert!(frame.contains("fill 0,0 195x34 r17 #1c1c1fff"), "{frame}");
     assert!(
-        frame.contains("stroke1 0.5,0.5 194x33 r16.5 #282828ff"),
+        frame.contains("stroke1 0.5,0.5 194x33 r16.5 #23252aff"),
         "{frame}"
     );
 }
@@ -158,9 +158,9 @@ fn a_hovered_unselected_segment_washes_at_once_and_the_selected_one_does_not() {
     app.hover(segment("Dark"));
     assert!(!app.is_animating());
     let frame = app.frame_snapshot();
-    assert!(frame.contains("fill 0,0 63x28 r14 #ffffff0a"), "{frame}");
+    assert!(frame.contains("fill 0,0 63x28 r14 #ffffff0c"), "{frame}");
     app.hover(segment("Light"));
-    assert!(!app.frame_snapshot().contains("#ffffff0a"));
+    assert!(!app.frame_snapshot().contains("#ffffff0c"));
 }
 
 #[test]
@@ -178,7 +178,7 @@ fn a_disabled_group_ignores_input_and_dims_its_labels() {
     }));
     let bounds = app.find(segment("Dark")).bounds;
     app.pointer_move(bounds.center().x, bounds.center().y);
-    assert!(!app.frame_snapshot().contains("#ffffff0a"));
+    assert!(!app.frame_snapshot().contains("#ffffff0c"));
     app.pointer_down(bounds.center().x, bounds.center().y);
     app.pointer_up(bounds.center().x, bounds.center().y);
     assert_eq!(chosen(&mut app), 0);
@@ -244,7 +244,7 @@ fn the_track_and_labels_follow_the_theme() {
     );
     app.click(role(Role::Button).name("Dark"));
     let dark = settled_frame(&mut app);
-    assert!(dark.contains("fill 0,0 195x34 r17 #1c1c1cff"), "{dark}");
+    assert!(dark.contains("fill 0,0 195x34 r17 #1c1c1fff"), "{dark}");
 }
 
 #[test]

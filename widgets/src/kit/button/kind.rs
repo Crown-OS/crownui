@@ -1,23 +1,20 @@
-use geometry::{CornerRadii, Insets, Point, Rect};
+use graphics::FontWeight;
 use layouting::{Align, Dimension, FlexDirection, Justify};
-use motion::Spring;
 use reactive::Signal;
 use semantics::Role;
-use view::{
-    Cx, Edges, Element, IntoProp, Kind, NodeId, Prop, SizeProperty, StyleProp, Styled, bind,
-};
+use view::{Cx, Edges, Kind, NodeId, Prop, SizeProperty, StyleProp, Styled, bind};
 use windowing::CursorIcon;
 
 use super::{
     shape::ButtonShape,
-    skin::{ButtonSize, ButtonVariant, HOVER_WASH, ICON_GAP, ICON_STROKE, PRESS_WASH, Skin},
+    skin::{ButtonSize, ButtonVariant, ICON_STROKE, Skin},
 };
 use crate::{
     canvas::canvas,
     kit::{INTER_FAMILY, Theme, icon::tinted_icon, use_theme},
     stack::{hstack, vstack},
     text::text,
-    util::{interaction::Interaction, spring, themed::themed},
+    util::{interaction::Interaction, themed::themed},
 };
 
 /// The kind behind [`button`](super::button).
@@ -45,21 +42,6 @@ fn skin_of(
         let is_disabled = disabled.get(runtime);
         theme.with(runtime, |theme| Skin::resolve(variant, theme, is_disabled))
     }
-}
-
-fn wash_layer(
-    theme: Signal<Theme>,
-    radius: impl IntoProp<f32>,
-    amount: impl FnMut(&mut reactive::Runtime) -> f32 + 'static,
-    spring: Spring,
-) -> Element<crate::stack::StackKind<()>> {
-    vstack(())
-        .absolute()
-        .inset(0.0)
-        .rounded(radius)
-        .bg(themed(theme, |theme| theme.surface.hover))
-        .opacity(bind(amount))
-        .transition(spring)
 }
 
 impl Kind for ButtonKind {
@@ -97,10 +79,11 @@ impl Kind for ButtonKind {
                     0.0
                 }),
             ),
-            StyleProp::Padding(Edges::Horizontal, size.horizontal_padding()),
+            StyleProp::Padding(Edges::Horizontal, size.horizontal_padding(variant)),
             StyleProp::Shrink(0.0),
             StyleProp::Cursor(CursorIcon::Pointer),
             StyleProp::TextSize(size.text_size()),
+            StyleProp::FontWeight(FontWeight(510)),
             StyleProp::FontFamily(INTER_FAMILY.to_owned()),
         ] {
             cx.set_default_style(node, prop);
@@ -108,56 +91,56 @@ impl Kind for ButtonKind {
         cx.bind_style(node, move |runtime| {
             StyleProp::Radius(view::Corners::All, radius(runtime))
         });
-        let skin = skin_of(theme, disabled, variant);
         cx.bind_style(node, {
             let skin = skin_of(theme, disabled, variant);
             move |runtime| StyleProp::TextColor(skin(runtime).content)
         });
 
-        let fill = canvas(move |runtime, bounds, list| {
-            let skin = skin(runtime);
-            let radius = shape.radius(size, bounds.height);
-            let rect = Rect::new(Point::ZERO, bounds);
-            list.fill(
-                rect,
-                CornerRadii::uniform(radius),
-                skin.fill.vertical(0.0, bounds.height),
-            );
-            if let Some(border) = skin.border {
-                list.stroke(
-                    rect.inset(Insets::uniform(0.5)),
-                    CornerRadii::uniform(radius - 0.5),
-                    1.0,
-                    border,
-                );
-            }
-        })
-        .absolute()
-        .inset(0.0);
+        let backdrop = (variant == ButtonVariant::Secondary).then(|| {
+            vstack(())
+                .absolute()
+                .inset(0.0)
+                .rounded(bind(radius))
+                .backdrop_blur(bind(move |runtime| {
+                    if !disabled.get(runtime) && theme.with(runtime, |theme| theme.mode.is_dark()) {
+                        4.0
+                    } else {
+                        0.0
+                    }
+                }))
+        });
+        let fill = (variant != ButtonVariant::Ghost).then(|| {
+            canvas(move |runtime, bounds, list| {
+                let disabled = disabled.get(runtime);
+                theme.with(runtime, |theme| {
+                    super::paint::background(
+                        list,
+                        bounds,
+                        shape.radius(size, bounds.height),
+                        variant,
+                        theme,
+                        disabled,
+                    );
+                });
+            })
+            .absolute()
+            .inset(0.0)
+        });
 
-        let hover = wash_layer(
-            theme,
-            bind(radius),
-            move |runtime| {
-                let washed = interaction.is_hovered(runtime)
-                    && !interaction.is_pressed(runtime)
-                    && !disabled.get(runtime);
-                if washed { HOVER_WASH } else { 0.0 }
-            },
-            spring::snappy(),
-        );
-        let press = wash_layer(
-            theme,
-            bind(radius),
-            move |runtime| {
-                if interaction.is_pressed(runtime) && !disabled.get(runtime) {
-                    PRESS_WASH
+        let wash = vstack(())
+            .absolute()
+            .inset(0.0)
+            .rounded(bind(radius))
+            .bg(themed(theme, move |theme| variant.wash(theme)))
+            .opacity(bind(move |runtime| {
+                if !disabled.get(runtime)
+                    && (interaction.is_pressed(runtime) || interaction.is_hovered(runtime))
+                {
+                    1.0
                 } else {
                     0.0
                 }
-            },
-            spring::crisp(),
-        );
+            }));
 
         let glyph = self.icon.map(|body| {
             let skin = skin_of(theme, disabled, variant);
@@ -173,16 +156,10 @@ impl Kind for ButtonKind {
         let label = if icon_only {
             label.absolute().opacity(0.0)
         } else {
-            label.ml(if has_glyph { ICON_GAP } else { 0.0 })
+            label.ml(if has_glyph { size.icon_gap() } else { 0.0 })
         };
         let content = hstack((glyph, label)).items_center();
 
-        let layers = vec![
-            cx.build(fill),
-            cx.build(hover),
-            cx.build(press),
-            cx.build(content),
-        ];
-        cx.adopt_children(node, layers);
+        cx.set_children(node, (backdrop, fill, wash, content));
     }
 }

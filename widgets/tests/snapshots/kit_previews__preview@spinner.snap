@@ -21,8 +21,8 @@ layer
   layer at 24,24
     layer at 0,0.9
       layer
-        stroke2.1 1.05,1.05 12.9x12.9 r6.45 #3a3a3d8c
+        stroke2.1 1.05,1.05 12.9x12.9 r6.45 #34343a8c
       layer transform [-0.99974823, -0.0224384, 0.0224384, -0.99974823, 14.8298235, 15.1664]
-        stroke2.1 path[2] 7.5,7.5 6.45x6.45 #6d48e8ff
+        stroke2.1 path[2] 7.5,7.5 6.45x6.45 #7170ffff
     layer at 23,0
       text "Looking for networks…" at 0,0

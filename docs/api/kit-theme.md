@@ -78,11 +78,15 @@ let border = bind(move |runtime| theme.with(runtime, |theme| theme.surface.borde
 
 ## Theme
 
+The dark palette uses the [Linear homepage](https://linear.app/) colors. For example, `surface.bg` is `#08090a`, `surface.raised` is `#0f1011`, and `text.primary` is `#f7f8f8`. Menus and sidebars keep their glass opacity.
+
+In dark mode, `theme.token("--color-bg-primary")` returns the original color. Use `theme.token("surface.bg")` to include user overrides. The default purple accent uses the dark palette in dark mode. Other named accents and explicit gradient stops keep their configured colors.
+
 `Theme` is the kit's complete palette, one `Copy` struct with every color a kit widget paints. Each field is a group of slots.
 
 - `mode` (`ThemeMode`): Which palette this is, `ThemeMode::Light` or `ThemeMode::Dark`. Widgets read it only for the direction of a shadow or tint.
 
-- `accent` (`GradientStops`): The accent gradient: toggle on state, slider fill, selected radio, focus rings and primary buttons.
+- `accent` (`GradientStops`): The accent gradient: toggle on state, slider fill, selected radio, focus rings and tinted buttons.
 
 - `surface` (`SurfaceColors`): The stack of backgrounds a window is built from, ordered by elevation, plus the lines between them. Slots:
   - `bg` (`Color`): The window's own background.
@@ -222,8 +226,8 @@ let theme = Theme::with_stops(ThemeMode::Dark, BLUE).with_overrides(&overrides);
 | `stops.fade(factor)` | Both stops with their alpha scaled by `factor`. |
 | `stops.vertical(top, bottom)` | A top to bottom `Paint` between two y positions, in the painting node's coordinates. |
 | `stops.horizontal(left, right)` | A left to right `Paint` between two x positions. |
-| `kit::accent_stops(accent)` | The stops a named `AccentColor` resolves to. |
-| `kit::DEFAULT_ACCENT` | The CrownOS purple, the accent before the user picks one. |
+| `kit::accent_stops(accent)` | The base stops for a named accent. Use `Theme::for_mode(mode, accent).accent` for the active mode. |
+| `kit::DEFAULT_ACCENT` | The default dark accent from `#828fff` to `#7170ff`. |
 
 Use `vertical` or `horizontal` to paint the accent in your own `canvas`:
 

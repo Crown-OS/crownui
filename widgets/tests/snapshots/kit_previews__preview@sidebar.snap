@@ -16,7 +16,7 @@ window @0,0 480x320
 
 ## layout
 stack @0,0 480x320 p-24 gap-12/12 w-100% h-100%
-stack > kit_sidebar_shell @24,24 432x272 flex-row p-6 w-432 h-272 bg-#2b2b30ff
+stack > kit_sidebar_shell @24,24 432x272 flex-row p-6 w-432 h-272 bg-#0f1011ff
 stack > kit_sidebar_shell > kit_sidebar_menu @30,30 260x260 p-12 gap-6/6 w-260
 stack > kit_sidebar_shell > kit_sidebar_menu > kit_sidebar_item @42,42 236x44 flex-row pt-0 pr-10 pb-0 pl-10 h-44
 stack > kit_sidebar_shell > kit_sidebar_menu > kit_sidebar_item > svg @52,53 22x22 w-22 h-22
@@ -27,10 +27,10 @@ stack > kit_sidebar_shell > kit_sidebar_menu > kit_sidebar_item > stack[2] > sho
 stack > kit_sidebar_shell > kit_sidebar_menu > kit_sidebar_section[1] @42,92 236x104 gap-2/2
 stack > kit_sidebar_shell > kit_sidebar_menu > kit_sidebar_section[1] > stack @42,92 236x26 pt-0 pr-10 pb-0 pl-10 h-26
 stack > kit_sidebar_shell > kit_sidebar_menu > kit_sidebar_section[1] > stack > text @52,92 216x14.4 
-stack > kit_sidebar_shell > kit_sidebar_menu > kit_sidebar_section[1] > stack > stack[1] @42,97.5 236x1 absolute w-100% h-1 bg-#262628ff opacity-0
+stack > kit_sidebar_shell > kit_sidebar_menu > kit_sidebar_section[1] > stack > stack[1] @42,97.5 236x1 absolute w-100% h-1 bg-#202122ff opacity-0
 stack > kit_sidebar_shell > kit_sidebar_menu > kit_sidebar_section[1] > stack[1] @42,120 236x76 gap-4/4
 stack > kit_sidebar_shell > kit_sidebar_menu > kit_sidebar_section[1] > stack[1] > kit_sidebar_item @42,120 236x36 flex-row pt-0 pr-10 pb-0 pl-10 h-36
-stack > kit_sidebar_shell > kit_sidebar_menu > kit_sidebar_section[1] > stack[1] > kit_sidebar_item > stack @42.5,120.5 235x35 absolute bg-#ffffff0e rounded-18 opacity-0
+stack > kit_sidebar_shell > kit_sidebar_menu > kit_sidebar_section[1] > stack[1] > kit_sidebar_item > stack @42.5,120.5 235x35 absolute bg-#ffffff0d rounded-18 opacity-0
 stack > kit_sidebar_shell > kit_sidebar_menu > kit_sidebar_section[1] > stack[1] > kit_sidebar_item > stack[1] @42,120 236x36 absolute opacity-0
 stack > kit_sidebar_shell > kit_sidebar_menu > kit_sidebar_section[1] > stack[1] > kit_sidebar_item > stack[1] > stack @42.5,120.5 235x35 absolute bg-#232326ff rounded-18
 stack > kit_sidebar_shell > kit_sidebar_menu > kit_sidebar_section[1] > stack[1] > kit_sidebar_item > stack[1] > canvas[1] @42,120 236x36 absolute
@@ -42,7 +42,7 @@ stack > kit_sidebar_shell > kit_sidebar_menu > kit_sidebar_section[1] > stack[1]
 stack > kit_sidebar_shell > kit_sidebar_menu > kit_sidebar_section[1] > stack[1] > kit_sidebar_item > stack[4] > show @284,126.8 0x0 
 stack > kit_sidebar_shell > kit_sidebar_menu > kit_sidebar_section[1] > stack[1] > kit_sidebar_item > stack[4] > show > stack @284,126.8 0x0 
 stack > kit_sidebar_shell > kit_sidebar_menu > kit_sidebar_section[1] > stack[1] > kit_sidebar_item[1] @42,160 236x36 flex-row pt-0 pr-10 pb-0 pl-10 h-36
-stack > kit_sidebar_shell > kit_sidebar_menu > kit_sidebar_section[1] > stack[1] > kit_sidebar_item[1] > stack @42.5,160.5 235x35 absolute bg-#ffffff0e rounded-18 opacity-0
+stack > kit_sidebar_shell > kit_sidebar_menu > kit_sidebar_section[1] > stack[1] > kit_sidebar_item[1] > stack @42.5,160.5 235x35 absolute bg-#ffffff0d rounded-18 opacity-0
 stack > kit_sidebar_shell > kit_sidebar_menu > kit_sidebar_section[1] > stack[1] > kit_sidebar_item[1] > stack[1] @42,160 236x36 absolute
 stack > kit_sidebar_shell > kit_sidebar_menu > kit_sidebar_section[1] > stack[1] > kit_sidebar_item[1] > stack[1] > stack @42.5,160.5 235x35 absolute bg-#232326ff rounded-18
 stack > kit_sidebar_shell > kit_sidebar_menu > kit_sidebar_section[1] > stack[1] > kit_sidebar_item[1] > stack[1] > canvas[1] @42,160 236x36 absolute
@@ -55,7 +55,7 @@ stack > kit_sidebar_shell > kit_sidebar_menu > kit_sidebar_section[1] > stack[1]
 stack > kit_sidebar_shell > kit_sidebar_menu > kit_sidebar_section[1] > stack[1] > kit_sidebar_item[1] > stack[4] > show > stack @284,166.8 0x0 
 stack > kit_sidebar_shell > kit_sidebar_menu > stack[2] @42,202 236x76 gap-4/4
 stack > kit_sidebar_shell > kit_sidebar_menu > stack[2] > kit_sidebar_item @42,202 236x36 flex-row pt-0 pr-10 pb-0 pl-10 h-36
-stack > kit_sidebar_shell > kit_sidebar_menu > stack[2] > kit_sidebar_item > stack @42.5,202.5 235x35 absolute bg-#ffffff0e rounded-18 opacity-0
+stack > kit_sidebar_shell > kit_sidebar_menu > stack[2] > kit_sidebar_item > stack @42.5,202.5 235x35 absolute bg-#ffffff0d rounded-18 opacity-0
 stack > kit_sidebar_shell > kit_sidebar_menu > stack[2] > kit_sidebar_item > stack[1] @42,202 236x36 absolute
 stack > kit_sidebar_shell > kit_sidebar_menu > stack[2] > kit_sidebar_item > stack[1] > stack @42.5,202.5 235x35 absolute bg-#232326ff rounded-18
 stack > kit_sidebar_shell > kit_sidebar_menu > stack[2] > kit_sidebar_item > stack[1] > canvas[1] @42,202 236x36 absolute
@@ -70,26 +70,26 @@ stack > kit_sidebar_shell > kit_sidebar_menu > stack[2] > kit_sidebar_item > sta
 stack > kit_sidebar_shell > kit_sidebar_menu > stack[2] > kit_sidebar_collapse[1] @42,242 236x36 overflow-clip
 stack > kit_sidebar_shell > kit_sidebar_menu > stack[2] > kit_sidebar_collapse[1] > stack @42,242 236x36 gap-4/4
 stack > kit_sidebar_shell > kit_sidebar_menu > stack[2] > kit_sidebar_collapse[1] > stack > kit_sidebar_item @42,242 236x36 flex-row pt-0 pr-10 pb-0 pl-30 h-36
-stack > kit_sidebar_shell > kit_sidebar_menu > stack[2] > kit_sidebar_collapse[1] > stack > kit_sidebar_item > stack @42.5,242.5 235x35 absolute bg-#ffffff0e rounded-18 opacity-0
+stack > kit_sidebar_shell > kit_sidebar_menu > stack[2] > kit_sidebar_collapse[1] > stack > kit_sidebar_item > stack @42.5,242.5 235x35 absolute bg-#ffffff0d rounded-18 opacity-0
 stack > kit_sidebar_shell > kit_sidebar_menu > stack[2] > kit_sidebar_collapse[1] > stack > kit_sidebar_item > stack[1] @42,242 236x36 absolute opacity-0
 stack > kit_sidebar_shell > kit_sidebar_menu > stack[2] > kit_sidebar_collapse[1] > stack > kit_sidebar_item > stack[1] > stack @42.5,242.5 235x35 absolute bg-#232326ff rounded-18
 stack > kit_sidebar_shell > kit_sidebar_menu > stack[2] > kit_sidebar_collapse[1] > stack > kit_sidebar_item > stack[1] > canvas[1] @42,242 236x36 absolute
 stack > kit_sidebar_shell > kit_sidebar_menu > stack[2] > kit_sidebar_collapse[1] > stack > kit_sidebar_item > text[2] @72,251.6 196x16.8 grow-1
-stack > kit_sidebar_shell > kit_sidebar_card[1] @290,30 160x260 grow-1 bg-#0f0f10cc rounded-16
+stack > kit_sidebar_shell > kit_sidebar_card[1] @290,30 160x260 grow-1 bg-#08090aff rounded-16
 stack > kit_sidebar_shell > kit_sidebar_card[1] > text @290,30 160x16.8 
 
 ## frame
 clear #00000000
 layer
   layer at 24,24
-    fill 0,0 432x272 #2b2b30ff
+    fill 0,0 432x272 #0f1011ff
     layer at 6,6
       layer at 12,12
         layer at 10,11
           save
           transform [0.9166667, 0.0, 0.0, 0.9166667, 0.0, 0.0]
-          stroke1.8 path[6] 9,12 6x9 #fafafaff
-          stroke1.8 path[11] 3,1.84 18x19.16 #fafafaff
+          stroke1.8 path[6] 9,12 6x9 #f7f8f8ff
+          stroke1.8 path[11] 3,1.84 18x19.16 #f7f8f8ff
           restore
         layer at 42,13
           text "Acme" at 0,0
@@ -103,8 +103,8 @@ layer
               layer
                 save
                 transform [0.75, 0.0, 0.0, 0.75, 0.0, 0.0]
-                stroke1.8 path[6] 2,12 20x3 #8a8a93ff
-                stroke1.8 path[12] 2,4 20x16 #8a8a93ff
+                stroke1.8 path[6] 2,12 20x3 #8a8f98ff
+                stroke1.8 path[12] 2,4 20x16 #8a8f98ff
                 restore
             layer at 38,9.6
               text "Inbox" at 0,0
@@ -113,13 +113,13 @@ layer
               layer at 0.5,0.5
                 fill 0,0 235x35 r18 #232326ff
               layer
-                stroke1 0.5,0.5 235x35 r18 #ffffff1c
+                stroke1 0.5,0.5 235x35 r18 #ffffff14
             layer at 10,9
               layer
                 save
                 transform [0.75, 0.0, 0.0, 0.75, 0.0, 0.0]
-                stroke1.8 path[6] 2,2 20x20 #fafafaff
-                stroke1.8 path[6] 11,11 2x2 #fafafaff
+                stroke1.8 path[6] 2,2 20x20 #f7f8f8ff
+                stroke1.8 path[6] 11,11 2x2 #f7f8f8ff
                 restore
             layer at 38,9.6
               text "Tasks" at 0,0
@@ -129,20 +129,20 @@ layer
             layer at 0.5,0.5
               fill 0,0 235x35 r18 #232326ff
             layer
-              stroke1 0.5,0.5 235x35 r18 #ffffff1c
+              stroke1 0.5,0.5 235x35 r18 #ffffff14
           layer at 10,9
             layer
               save
               transform [0.75, 0.0, 0.0, 0.75, 0.0, 0.0]
-              stroke1.8 path[6] 9,12 6x9 #fafafaff
-              stroke1.8 path[11] 3,1.84 18x19.16 #fafafaff
+              stroke1.8 path[6] 9,12 6x9 #f7f8f8ff
+              stroke1.8 path[11] 3,1.84 18x19.16 #f7f8f8ff
               restore
           layer at 38,9.6
             text "Finance" at 0,0
           layer at 210,10
             save
             transform [0.6666667, 0.0, 0.0, 0.6666667, 0.0, 0.0]
-            stroke1.6 path[3] 6,9 12x6 #8a8a93ff
+            stroke1.6 path[3] 6,9 12x6 #8a8f98ff
             restore
         layer at 0,40
           layer
@@ -151,8 +151,8 @@ layer
                 layer at 30,9.6
                   text "Local currency" at 0,0
     layer at 266,6
-      fill 0,0 160x260 r16 #0f0f10cc
-      stroke1 0.5,0.5 159x259 r15.5 #27272aff
+      fill 0,0 160x260 r16 #08090aff
+      stroke1 0.5,0.5 159x259 r15.5 #23252aff
       layer
         text "Tasks" at 0,0
 layer at 42,42

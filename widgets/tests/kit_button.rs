@@ -35,29 +35,41 @@ fn clicking_fires_on_click_unless_the_button_is_disabled() {
 }
 
 #[test]
-fn a_hovered_button_washes_at_seven_tenths_and_a_pressed_one_at_full_strength() {
+fn hovering_lights_the_button_and_pressing_scales_it_without_moving_the_layout() {
     let mut app = TestApp::new(component(|cx| {
         provide_theme(cx, Theme::dark());
-        vstack(button("Save")).p(24.0)
+        vstack(button("Save").on_click(|_, _| {})).p(24.0)
     }));
-    assert!(!app.frame_snapshot().contains("opacity"));
-
-    app.hover(role(Role::Button).name("Save"));
-    assert!(
-        contains_after_settling(&mut app, "layer opacity0.7"),
-        "{}",
-        app.frame_snapshot()
-    );
-
-    let bounds = app.find(role(Role::Button).name("Save")).bounds;
+    let save = || role(Role::Button).name("Save");
+    let bounds = app.find(save()).bounds;
+    assert!(!app.frame_snapshot().contains("#191a1bff"));
+    app.hover(save());
+    assert!(contains_after_settling(
+        &mut app,
+        "fill 0,0 68x40 r20 #191a1bff"
+    ));
     app.pointer_down(bounds.center().x, bounds.center().y);
     app.settle();
-    let pressed = app.frame_snapshot();
-    assert!(
-        pressed.contains("layer\n      fill 0,0 73.6x34 r17 #ffffff10"),
-        "{pressed}"
-    );
-    assert!(!pressed.contains("opacity"), "{pressed}");
+    let frame = app.frame_snapshot();
+    assert!(frame.contains("0.97"), "{frame}");
+    assert_eq!(app.find(save()).bounds, bounds);
+    app.pointer_up(bounds.center().x, bounds.center().y);
+    app.settle();
+    assert!(!app.frame_snapshot().contains("0.97"));
+}
+
+#[test]
+fn disabled_buttons_have_no_shadow_or_hover_feedback() {
+    let mut app = TestApp::new(component(|cx| {
+        provide_theme(cx, Theme::dark());
+        vstack(button("Save").disabled(true)).p(24.0)
+    }));
+    let frame = app.frame_snapshot();
+    assert!(!frame.contains("shadow"), "{frame}");
+    let center = app.find(role(Role::Button).name("Save")).bounds.center();
+    app.pointer_move(center.x, center.y);
+    app.settle();
+    assert_eq!(app.frame_snapshot(), frame);
 }
 
 #[test]
@@ -114,7 +126,7 @@ fn switching_themes_repaints_the_fill() {
         ))
         .p(24.0)
     }));
-    let dark_chip = "gradient(#1c1c1cff@0,#1c1c1cff@1)";
+    let dark_chip = "gradient(#ffffff0d@0,#ffffff0d@1)";
     assert!(!app.frame_snapshot().contains(dark_chip));
     app.click(role(Role::Button).name("Switch"));
     assert!(
@@ -133,7 +145,7 @@ fn an_icon_button_is_a_square_named_by_its_label() {
             .items_start()
     }));
     let bounds = app.find(role(Role::Button).name("Confirm")).bounds;
-    assert_eq!((bounds.size.width, bounds.size.height), (28.0, 28.0));
+    assert_eq!((bounds.size.width, bounds.size.height), (32.0, 32.0));
 }
 
 #[test]
@@ -151,7 +163,7 @@ fn a_pill_icon_button_resized_to_a_field_is_a_circle() {
     app.settle();
     let frame = app.frame_snapshot();
     assert!(frame.contains("fill 0,0 34x34 r17"), "{frame}");
-    assert!(!frame.contains("r8"), "{frame}");
+    assert!(!frame.contains("r10"), "{frame}");
 }
 
 #[test]
@@ -171,14 +183,14 @@ fn sizes_set_the_height_and_stretch_fills_the_column() {
             .bounds
             .size
             .height,
-        28.0
+        32.0
     );
     assert_eq!(
         app.find(role(Role::Button).name("Medium"))
             .bounds
             .size
             .height,
-        34.0
+        40.0
     );
     assert_eq!(
         app.find(role(Role::Button).name("Wide")).bounds.size.width,
@@ -195,8 +207,8 @@ fn a_small_button_in_a_centered_row_sits_in_the_middle_of_the_row() {
     }));
     app.settle();
     let bounds = app.find(role(Role::Button).name("Restore")).bounds;
-    assert_eq!(bounds.size.height, 28.0);
-    assert_eq!(bounds.origin.y, 6.0, "{bounds:?}");
+    assert_eq!(bounds.size.height, 32.0);
+    assert_eq!(bounds.origin.y, 4.0, "{bounds:?}");
 }
 
 #[test]

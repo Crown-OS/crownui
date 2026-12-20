@@ -5,7 +5,7 @@ use widgets::{
     vstack,
 };
 
-const ACCENT: &str = "#8f6dfbff";
+const ACCENT: &str = "#828fffff";
 
 fn stage(content: impl view::ViewSeq) -> TestApp {
     TestApp::new(component(move |cx| {
@@ -80,7 +80,7 @@ fn the_color_warms_near_full_scale_and_turns_to_danger_when_clipping() {
 #[test]
 fn rms_draws_solid_over_a_dimmed_peak() {
     let frame = stage(level_meter(0.1).rms(0.01)).frame_snapshot();
-    assert!(frame.contains("fill 0,0 160x8 r4 #8f6dfb66"), "{frame}");
+    assert!(frame.contains("fill 0,0 160x8 r4 #828fff66"), "{frame}");
     assert!(
         frame.contains(&format!("fill 0,0 80x8 r4 {ACCENT}")),
         "{frame}"

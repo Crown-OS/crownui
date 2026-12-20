@@ -1,4 +1,5 @@
 mod accent;
+pub(super) mod dark;
 mod definition;
 mod environment;
 mod follow;

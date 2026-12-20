@@ -17,7 +17,7 @@ window @0,0 480x320
 stack @0,0 480x320 p-24 gap-12/12 w-100% h-100%
 stack > kit_popup_menu @24,24 28x22 w-28 h-22
 stack > kit_popup_menu > kit_popup_menu_trigger @24,24 28x22 flex-row w-28 h-22
-stack > kit_popup_menu > kit_popup_menu_trigger > stack @24,24 28x22 absolute bg-#ffffff10 rounded-8
+stack > kit_popup_menu > kit_popup_menu_trigger > stack @24,24 28x22 absolute bg-#ffffff14 rounded-8
 stack > kit_popup_menu > kit_popup_menu_trigger > stack[1] @30,27 16x16 w-16 h-16
 stack > kit_popup_menu > kit_popup_menu_trigger > stack[1] > svg @30,27 16x16 w-16 h-16
 stack > kit_popup_menu > kit_popup_menu_trigger > stack[1] > svg[1] @30,27 16x16 absolute w-16 h-16
@@ -25,7 +25,7 @@ stack > kit_popup_menu > show[1] @24,51 28x129 absolute w-28
 stack > kit_popup_menu > show[1] > stack @24,51 28x129 flex-row
 stack > kit_popup_menu > show[1] > stack > spacer @24,51 0x129 grow-1
 stack > kit_popup_menu > show[1] > stack > kit_popup_menu_panel[1] @24,51 222x129 p-5 rounded-14
-stack > kit_popup_menu > show[1] > stack > kit_popup_menu_panel[1] > stack @24,51 222x129 absolute bg-#1e1e20a6 rounded-14
+stack > kit_popup_menu > show[1] > stack > kit_popup_menu_panel[1] > stack @24,51 222x129 absolute bg-#1c1c1fa6 rounded-14
 stack > kit_popup_menu > show[1] > stack > kit_popup_menu_panel[1] > kit_popup_menu_row[1] @29,56 212x28 flex-row pt-0 pr-12 pb-0 pl-12 h-28 rounded-14
 stack > kit_popup_menu > show[1] > stack > kit_popup_menu_panel[1] > kit_popup_menu_row[1] > stack @41,63 20x14 w-20
 stack > kit_popup_menu > show[1] > stack > kit_popup_menu_panel[1] > kit_popup_menu_row[1] > stack > svg @41,63 14x14 w-14 h-14
@@ -33,7 +33,7 @@ stack > kit_popup_menu > show[1] > stack > kit_popup_menu_panel[1] > kit_popup_m
 stack > kit_popup_menu > show[1] > stack > kit_popup_menu_panel[1] > kit_popup_menu_row[2] @29,84 212x28 flex-row pt-0 pr-12 pb-0 pl-12 h-28 rounded-14
 stack > kit_popup_menu > show[1] > stack > kit_popup_menu_panel[1] > kit_popup_menu_row[2] > stack @41,98 20x0 w-20
 stack > kit_popup_menu > show[1] > stack > kit_popup_menu_panel[1] > kit_popup_menu_row[2] > text[1] @61,89.6 142.8x16.8 
-stack > kit_popup_menu > show[1] > stack > kit_popup_menu_panel[1] > kit_popup_menu_separator[3] @41,115 188x1 h-1 bg-#ffffff1f
+stack > kit_popup_menu > show[1] > stack > kit_popup_menu_panel[1] > kit_popup_menu_separator[3] @41,115 188x1 h-1 bg-#37393aff
 stack > kit_popup_menu > show[1] > stack > kit_popup_menu_panel[1] > kit_popup_menu_row[4] @29,119 212x28 flex-row pt-0 pr-12 pb-0 pl-12 h-28 rounded-14
 stack > kit_popup_menu > show[1] > stack > kit_popup_menu_panel[1] > kit_popup_menu_row[4] > stack @41,133 20x0 w-20
 stack > kit_popup_menu > show[1] > stack > kit_popup_menu_panel[1] > kit_popup_menu_row[4] > text[1] @61,124.6 126x16.8 
@@ -47,21 +47,21 @@ layer
   layer at 24,24
     layer
       layer
-        fill 0,0 28x22 r8 #ffffff10
+        fill 0,0 28x22 r8 #ffffff14
       layer at 6,3
         layer
           save
           transform [0.6666667, 0.0, 0.0, 0.6666667, 0.0, 0.0]
-          stroke1.8 path[6] 11,11 2x2 #8a8a93ff
-          stroke1.8 path[6] 18,11 2x2 #8a8a93ff
-          stroke1.8 path[6] 4,11 2x2 #8a8a93ff
+          stroke1.8 path[6] 11,11 2x2 #8a8f98ff
+          stroke1.8 path[6] 18,11 2x2 #8a8f98ff
+          stroke1.8 path[6] 4,11 2x2 #8a8f98ff
           restore
         layer
           save
           transform [0.6666667, 0.0, 0.0, 0.6666667, 0.0, 0.0]
-          stroke1.8 path[6] 11,11 2x2 #d4d4d8ff
-          stroke1.8 path[6] 18,11 2x2 #d4d4d8ff
-          stroke1.8 path[6] 4,11 2x2 #d4d4d8ff
+          stroke1.8 path[6] 11,11 2x2 #d0d6e0ff
+          stroke1.8 path[6] 18,11 2x2 #d0d6e0ff
+          stroke1.8 path[6] 4,11 2x2 #d0d6e0ff
           restore
 layer at 24,24
   layer at 0,27
@@ -70,14 +70,14 @@ layer at 24,24
       layer
         shadow 0,0 222x129 r14 #00000059 blur24 offset0,8
         layer clip 0,0 222x129 backdrop-blur30
-          fill 0,0 222x129 r14 #1e1e20a6
-          stroke1 0.5,0.5 221x128 r13.5 #ffffff26
+          fill 0,0 222x129 r14 #1c1c1fa6
+          stroke1 0.5,0.5 221x128 r13.5 #ffffff14
         layer at 5,5
           layer at 12,7
             layer
               save
               transform [0.5833333, 0.0, 0.0, 0.5833333, 0.0, 0.0]
-              stroke1.8 path[3] 4,6 16x11 #ffffffd9
+              stroke1.8 path[3] 4,6 16x11 #f7f8f8ff
               restore
           layer at 32,5.6
             text "Auto-Join" at 0,0
@@ -86,7 +86,7 @@ layer at 24,24
           layer at 32,5.6
             text "Network Settings…" at 0,0
         layer at 17,64
-          fill 0,0 188x1 #ffffff1f
+          fill 0,0 188x1 #37393aff
         layer at 5,68
           layer at 12,14
           layer at 32,5.6

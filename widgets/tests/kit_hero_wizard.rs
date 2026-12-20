@@ -243,8 +243,8 @@ fn a_row_of_buttons_as_the_action_is_stretched_across_the_column() {
 fn the_page_is_the_background_and_the_card_the_raised_surface_at_radius_22() {
     let app = disk_app();
     let frame = app.frame_snapshot();
-    assert!(frame.contains("#0f0f10cc"), "{frame}");
-    assert!(frame.contains("r22 #171718ff"), "{frame}");
+    assert!(frame.contains("#08090aff"), "{frame}");
+    assert!(frame.contains("r22 #0f1011ff"), "{frame}");
 }
 
 #[test]
@@ -266,7 +266,7 @@ fn the_hero_panel_paints_the_accent_gradient_square_at_the_seam() {
     let app = disk_app();
     let frame = app.frame_snapshot();
     assert!(
-        frame.contains("gradient(#8f6dfbff@0,#6d48e8ff@1)"),
+        frame.contains("gradient(#828fffff@0,#7170ffff@1)"),
         "{frame}"
     );
 }

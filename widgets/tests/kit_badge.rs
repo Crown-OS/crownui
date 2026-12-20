@@ -85,7 +85,7 @@ fn a_color_bound_to_the_theme_follows_it() {
     app.settle();
     let frame = app.frame_snapshot();
     assert!(
-        frame.contains("#fbbf2424") && !frame.contains("#aa4f0924"),
+        frame.contains("#f0bf0024") && !frame.contains("#aa4f0924"),
         "{frame}"
     );
 }

@@ -6,7 +6,7 @@ use widgets::{
 };
 
 const OPTIONS: [&str; 3] = ["Default", "Comfortable", "Compact"];
-const ACCENT_RING: &str = "gradient(#8f6dfbff@0,#6d48e8ff@1)";
+const ACCENT_RING: &str = "gradient(#828fffff@0,#7170ffff@1)";
 
 fn density_picker(initial: Option<usize>) -> TestApp {
     TestApp::new(component(move |cx| {
@@ -82,14 +82,14 @@ fn a_selected_circle_is_an_accent_ring_around_a_five_pixel_hole_and_the_rest_are
         frame.contains("transform [0.5555556, 0.0, 0.0, 0.5555556, 5.0, 5.0]"),
         "{frame}"
     );
-    assert!(frame.contains("fill 0,0 18x18 r9 #1d1d1dff"), "{frame}");
+    assert!(frame.contains("fill 0,0 18x18 r9 #141516ff"), "{frame}");
     assert_eq!(
-        frame.matches("fill 0,0 18x18 r9 #1c1c1cff").count(),
+        frame.matches("fill 0,0 18x18 r9 #1c1c1fff").count(),
         2,
         "{frame}"
     );
     assert_eq!(
-        frame.matches("gradient(#3e3e3eff@0,#3e3e3eff@1)").count(),
+        frame.matches("gradient(#3e3e44ff@0,#3e3e44ff@1)").count(),
         3,
         "{frame}"
     );
@@ -101,7 +101,7 @@ fn nothing_selected_draws_three_rims() {
     let frame = settled_frame(&mut app);
     assert!(!frame.contains(ACCENT_RING), "{frame}");
     assert_eq!(
-        frame.matches("fill 0,0 18x18 r9 #1c1c1cff").count(),
+        frame.matches("fill 0,0 18x18 r9 #1c1c1fff").count(),
         3,
         "{frame}"
     );
@@ -181,11 +181,11 @@ fn a_disabled_group_ignores_input_and_mutes_every_color() {
     assert!(!app.find(role(Role::Group)).states.focusable);
     let frame = settled_frame(&mut app);
     assert!(
-        frame.contains("gradient(#3e3e3e66@0,#3e3e3e66@1)"),
+        frame.contains("gradient(#3e3e4466@0,#3e3e4466@1)"),
         "{frame}"
     );
     assert!(
-        frame.contains("gradient(#8f6dfb66@0,#6d48e866@1)"),
+        frame.contains("gradient(#828fff66@0,#7170ff66@1)"),
         "{frame}"
     );
 }
@@ -218,7 +218,7 @@ fn the_palette_and_theme_switches_color_the_circles_and_labels() {
     assert!(light.contains("fill 0,0 18x18 r9 #ffffffff"), "{light}");
     app.click(role(Role::Button).name("Dark"));
     let dark = settled_frame(&mut app);
-    assert!(dark.contains("gradient(#3e3e3eff@0,#3e3e3eff@1)"), "{dark}");
+    assert!(dark.contains("gradient(#3e3e44ff@0,#3e3e44ff@1)"), "{dark}");
     assert!(!dark.contains("#d9d6e8ff"), "{dark}");
 }
 

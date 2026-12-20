@@ -195,7 +195,10 @@ mod tests {
         assert_eq!(
             row_selected(&rows(ThemeMode::Dark, WHITE)),
             SurfacePaint {
-                fill: GradientStops::new(at(PURPLE, 0.32), at(PURPLE, 0.22)),
+                fill: GradientStops::new(
+                    at(Theme::dark().accent.end, 0.32),
+                    at(Theme::dark().accent.end, 0.22)
+                ),
                 drop: drop(BLACK, 0.15, 1.0, 3.0),
                 inner: highlight(0.08),
                 ring: None,

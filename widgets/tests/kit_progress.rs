@@ -29,10 +29,10 @@ fn the_width_is_overridable() {
 fn the_track_is_the_palettes_and_the_fill_stops_where_the_fraction_says() {
     let mut app = stage(progress(0.5));
     let layout = app.layout_snapshot();
-    assert!(layout.contains("bg-#3a3a3dff rounded-4"), "{layout}");
+    assert!(layout.contains("bg-#34343aff rounded-4"), "{layout}");
     let frame = app.frame_snapshot();
     assert!(
-        frame.contains("fill 0,0 120x8 r4 gradient(#8f6dfbff@0,#6d48e8ff@1)"),
+        frame.contains("fill 0,0 120x8 r4 gradient(#828fffff@0,#7170ffff@1)"),
         "{frame}"
     );
 }
@@ -100,7 +100,7 @@ fn switching_the_theme_fades_the_track_and_repaints_the_accent() {
     app.advance_ms(16);
     assert!(app.is_animating());
     app.settle();
-    assert!(app.layout_snapshot().contains("bg-#3a3a3dff"));
+    assert!(app.layout_snapshot().contains("bg-#34343aff"));
 }
 
 #[test]

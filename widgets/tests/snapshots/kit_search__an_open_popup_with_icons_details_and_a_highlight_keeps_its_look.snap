@@ -30,17 +30,17 @@ stack > kit_search > kit_text_input > stack[2] > stack > text @60,32.6 58.8x16.8
 stack > kit_search > kit_text_input > stack[2] > stack[1] @60,32.6 0x16.8 flex-row
 stack > kit_search > kit_text_input > stack[2] > stack[1] > text @60,32.6 0x16.8 
 stack > kit_search > kit_text_input > stack[2] > stack[1] > stack[1] @60,32.6 0x16.8 w-0
-stack > kit_search > kit_text_input > stack[2] > stack[1] > stack[1] > stack @60,32.6 1.5x16.8 absolute w-1.5 bg-#6d48e8ff
-stack > kit_search > kit_text_input > stack[2] > stack[1] > text[2] @60,32.6 0x16.8 bg-#6d48e859
+stack > kit_search > kit_text_input > stack[2] > stack[1] > stack[1] > stack @60,32.6 1.5x16.8 absolute w-1.5 bg-#7170ffff
+stack > kit_search > kit_text_input > stack[2] > stack[1] > text[2] @60,32.6 0x16.8 bg-#7170ff59
 stack > kit_search > kit_text_input > stack[2] > stack[1] > stack[3] @60,32.6 0x16.8 w-0
-stack > kit_search > kit_text_input > stack[2] > stack[1] > stack[3] > stack @60,32.6 1.5x16.8 absolute w-1.5 bg-#6d48e8ff
+stack > kit_search > kit_text_input > stack[2] > stack[1] > stack[3] > stack @60,32.6 1.5x16.8 absolute w-1.5 bg-#7170ffff
 stack > kit_search > kit_text_input > stack[2] > stack[1] > text[4] @60,32.6 0x16.8 
 stack > kit_search > kit_text_input > svg[3] @34,32.5 17x17 absolute w-17 h-17
 stack > kit_search > kit_text_input > svg[4] @251,33.5 15x15 absolute w-15 h-15
 stack > kit_search > show[1] @24,64 252x106 absolute
 stack > kit_search > show[1] > stack @24,64 252x106 p-5 rounded-21
-stack > kit_search > show[1] > stack > stack @24,64 252x106 absolute bg-#1e1e20a6 rounded-21
-stack > kit_search > show[1] > stack > stack[1] @29,69 242x32 absolute h-32 bg-#6d48e8ff rounded-16
+stack > kit_search > show[1] > stack > stack @24,64 252x106 absolute bg-#1c1c1fa6 rounded-21
+stack > kit_search > show[1] > stack > stack[1] @29,69 242x32 absolute h-32 bg-#7170ffff rounded-16
 stack > kit_search > show[1] > stack > for_each[2] @29,69 242x96 
 stack > kit_search > show[1] > stack > for_each[2] > kit_search_row[#12866213355712159896] @29,69 242x32 flex-row pt-0 pr-12 pb-0 pl-12 h-32
 stack > kit_search > show[1] > stack > for_each[2] > kit_search_row[#12866213355712159896] > svg @41,77 16x16 w-16 h-16
@@ -65,10 +65,10 @@ layer
     layer
       layer clip 0,0 252x34
         layer
-          fill 0,0 252x34 r17 #1c1c1cff
-          stroke1 0.5,0.5 251x33 r16.5 #282828ff
+          fill 0,0 252x34 r17 #1c1c1fff
+          stroke1 0.5,0.5 251x33 r16.5 #23252aff
         layer
-          stroke1 0.5,0.5 251x33 r16.5 gradient(#8f6dfbff@0,#6d48e8ff@1)
+          stroke1 0.5,0.5 251x33 r16.5 gradient(#828fffff@0,#7170ffff@1)
         layer at 36,0
           layer
             layer
@@ -77,32 +77,32 @@ layer
             layer at 0,8.6
               layer
                 layer
-                  fill 0,0 1.5x16.8 #6d48e8ff
+                  fill 0,0 1.5x16.8 #7170ffff
         layer at 10,8.5
           save
           transform [0.7083333, 0.0, 0.0, 0.7083333, 0.0, 0.0]
-          stroke1.9 path[2] 16.66,16.66 4.34x4.34 #9f9f9fff
-          stroke1.9 path[6] 3,3 16x16 #9f9f9fff
+          stroke1.9 path[2] 16.66,16.66 4.34x4.34 #8a8f98ff
+          stroke1.9 path[6] 3,3 16x16 #8a8f98ff
           restore
 layer at 24,24
   layer at 0,40
     layer
       shadow 0,0 252x106 r21 #00000059 blur24 offset0,8
       layer clip 0,0 252x106 backdrop-blur30
-        fill 0,0 252x106 r21 #1e1e20a6
-        stroke1 0.5,0.5 251x105 r20.5 #ffffff26
+        fill 0,0 252x106 r21 #1c1c1fa6
+        stroke1 0.5,0.5 251x105 r20.5 #ffffff14
       layer at 5,37
-        fill 0,0 242x32 r16 #6d48e8ff
-        stroke1 0.5,0.5 241x31 r15.5 #8f6dfbff
+        fill 0,0 242x32 r16 #7170ffff
+        stroke1 0.5,0.5 241x31 r15.5 #828fffff
       layer at 5,5
         layer
           layer at 12,8
             save
             transform [0.6666667, 0.0, 0.0, 0.6666667, 0.0, 0.0]
-            stroke1.8 path[2] 12,20 0.01x0 #ffffff8c
-            stroke1.8 path[2] 2,3.73 20x5.09 #ffffff8c
-            stroke1.8 path[2] 5,9.05 14x3.81 #ffffff8c
-            stroke1.8 path[2] 8.5,14.52 7x1.91 #ffffff8c
+            stroke1.8 path[2] 12,20 0.01x0 #8a8f98ff
+            stroke1.8 path[2] 2,3.73 20x5.09 #8a8f98ff
+            stroke1.8 path[2] 5,9.05 14x3.81 #8a8f98ff
+            stroke1.8 path[2] 8.5,14.52 7x1.91 #8a8f98ff
             restore
           layer at 37,7.6
             layer

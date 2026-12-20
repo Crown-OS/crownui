@@ -4,14 +4,14 @@ expression: app.frame_snapshot()
 ---
 clear #00000000
 layer
-  fill 0,0 800x600 #2b2b30ff
+  fill 0,0 800x600 #0f1011ff
   layer at 6,6
     layer at 12,12
       layer at 10,11
         save
         transform [0.9166667, 0.0, 0.0, 0.9166667, 0.0, 0.0]
-        stroke1.8 path[6] 9,12 6x9 #fafafaff
-        stroke1.8 path[11] 3,1.84 18x19.16 #fafafaff
+        stroke1.8 path[6] 9,12 6x9 #f7f8f8ff
+        stroke1.8 path[11] 3,1.84 18x19.16 #f7f8f8ff
         restore
       layer at 42,13
         text "Acme" at 0,0
@@ -25,25 +25,25 @@ layer
             layer at 0.5,0.5
               fill 0,0 235x35 r18 #232326ff
             layer
-              stroke1 0.5,0.5 235x35 r18 #ffffff1c
+              stroke1 0.5,0.5 235x35 r18 #ffffff14
           layer at 10,9
             layer
               save
               transform [0.75, 0.0, 0.0, 0.75, 0.0, 0.0]
-              stroke1.8 path[6] 2,12 20x3 #fafafaff
-              stroke1.8 path[12] 2,4 20x16 #fafafaff
+              stroke1.8 path[6] 2,12 20x3 #f7f8f8ff
+              stroke1.8 path[12] 2,4 20x16 #f7f8f8ff
               restore
           layer at 38,9.6
             text "Inbox" at 0,0
         layer at 0,40
           layer at 0.5,0.5
-            fill 0,0 235x35 r18 #ffffff0e
+            fill 0,0 235x35 r18 #ffffff0d
           layer at 10,9
             layer
               save
               transform [0.75, 0.0, 0.0, 0.75, 0.0, 0.0]
-              stroke1.8 path[6] 2,2 20x20 #8a8a93ff
-              stroke1.8 path[6] 11,11 2x2 #8a8a93ff
+              stroke1.8 path[6] 2,2 20x20 #8a8f98ff
+              stroke1.8 path[6] 11,11 2x2 #8a8f98ff
               restore
           layer at 38,9.6
             text "Tasks" at 0,0
@@ -52,34 +52,34 @@ layer
             layer
               save
               transform [0.75, 0.0, 0.0, 0.75, 0.0, 0.0]
-              stroke1.8 path[6] 2,12 20x3 #8a8a93ff
-              stroke1.8 path[12] 2,4 20x16 #8a8a93ff
+              stroke1.8 path[6] 2,12 20x3 #8a8f98ff
+              stroke1.8 path[12] 2,4 20x16 #8a8f98ff
               restore
           layer at 38,9.6
             text "Archive" at 0,0
     layer at 12,212
       layer at 0,5.5
-        fill 0,0 236x1 #262628ff
+        fill 0,0 236x1 #202122ff
     layer at 12,230
       layer
         layer
           layer at 0.5,0.5
             fill 0,0 235x35 r18 #232326ff
           layer
-            stroke1 0.5,0.5 235x35 r18 #ffffff1c
+            stroke1 0.5,0.5 235x35 r18 #ffffff14
         layer at 10,9
           layer
             save
             transform [0.75, 0.0, 0.0, 0.75, 0.0, 0.0]
-            stroke1.8 path[6] 9,12 6x9 #fafafaff
-            stroke1.8 path[11] 3,1.84 18x19.16 #fafafaff
+            stroke1.8 path[6] 9,12 6x9 #f7f8f8ff
+            stroke1.8 path[11] 3,1.84 18x19.16 #f7f8f8ff
             restore
         layer at 38,9.6
           text "Finance" at 0,0
         layer at 210,10
           save
           transform [0.6666667, 0.0, 0.0, 0.6666667, 0.0, 0.0]
-          stroke1.6 path[3] 6,9 12x6 #8a8a93ff
+          stroke1.6 path[3] 6,9 12x6 #8a8f98ff
           restore
       layer at 0,40
         layer
@@ -95,14 +95,14 @@ layer
         layer
           save
           transform [0.75, 0.0, 0.0, 0.75, 0.0, 0.0]
-          stroke1.8 path[25] 2.76,2.02 18.49x19.96 #8a8a93ff
-          stroke1.8 path[6] 9,9 6x6 #8a8a93ff
+          stroke1.8 path[25] 2.76,2.02 18.49x19.96 #8a8f98ff
+          stroke1.8 path[6] 9,9 6x6 #8a8f98ff
           restore
       layer at 38,9.6
         text "Settings" at 0,0
   layer at 266,6
-    fill 0,0 528x588 r16 #0f0f10cc
-    stroke1 0.5,0.5 527x587 r15.5 #27272aff
+    fill 0,0 528x588 r16 #08090aff
+    stroke1 0.5,0.5 527x587 r15.5 #23252aff
     layer
       text "content" at 0,0
 layer at 18,18

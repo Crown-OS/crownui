@@ -120,7 +120,7 @@ fn nonsense_weights_contribute_nothing() {
 fn a_zero_total_paints_the_empty_track_pill() {
     for segments in [vec![], vec![Segment::new(0.0, RED)]] {
         let mut app = stage(segmented_bar(segments));
-        assert_eq!(runs(&mut app), ["fill 0,0 300x14 r7 #3a3a3dff"]);
+        assert_eq!(runs(&mut app), ["fill 0,0 300x14 r7 #34343aff"]);
     }
 }
 
@@ -159,7 +159,7 @@ fn an_empty_bar_follows_the_theme_track() {
     }));
     assert!(app.frame_snapshot().contains("#e7e5f1ff"));
     app.click(role(Role::Button).name("Dark"));
-    assert!(app.frame_snapshot().contains("#3a3a3dff"));
+    assert!(app.frame_snapshot().contains("#34343aff"));
 }
 
 #[test]

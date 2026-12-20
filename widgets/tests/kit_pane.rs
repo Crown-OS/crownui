@@ -52,7 +52,7 @@ fn the_accent_gradient_follows_the_theme() {
     let app = stage(Theme::dark(), pane(text("Brand")).accent_gradient());
     assert!(
         app.frame_snapshot()
-            .contains("gradient(#8f6dfbff@0,#6d48e8ff@1)")
+            .contains("gradient(#828fffff@0,#7170ffff@1)")
     );
 }
 
@@ -83,7 +83,7 @@ fn a_themed_border_follows_the_theme() {
     assert!(app.frame_snapshot().contains("#1b1b2a12"));
     app.click(role(Role::Button).name("Dark"));
     app.settle();
-    assert!(app.frame_snapshot().contains("#27272aff"));
+    assert!(app.frame_snapshot().contains("#23252aff"));
 }
 
 #[test]

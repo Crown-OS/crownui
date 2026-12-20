@@ -13,4 +13,4 @@ stack > kit_segmented_bar @24,24 360x14 w-360 h-14
 clear #00000000
 layer
   layer at 24,24
-    fill 0,0 360x14 r7 #3a3a3dff
+    fill 0,0 360x14 r7 #34343aff

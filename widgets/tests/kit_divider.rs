@@ -18,7 +18,7 @@ fn a_divider_is_a_one_pixel_separator_spanning_the_column() {
     let mut app = stage(Theme::dark(), (text("above"), divider(), text("below")));
     let separator = app.find(role(Role::Separator)).bounds;
     assert_eq!((separator.size.width, separator.size.height), (276.0, 1.0));
-    assert!(app.frame_snapshot().contains("fill 0,0 276x1 #27272aff"));
+    assert!(app.frame_snapshot().contains("fill 0,0 276x1 #23252aff"));
 }
 
 #[test]
@@ -28,7 +28,7 @@ fn the_line_stays_one_pixel_thick_centered_in_a_taller_footprint() {
     assert_eq!(separator.size.height, 12.0);
     let frame = app.frame_snapshot();
     assert!(frame.contains("layer at 0,5.5"), "{frame}");
-    assert!(frame.contains("fill 0,0 276x1 #27272aff"), "{frame}");
+    assert!(frame.contains("fill 0,0 276x1 #23252aff"), "{frame}");
 }
 
 #[test]
@@ -46,7 +46,7 @@ fn a_color_option_replaces_it() {
     let app = stage(Theme::dark(), divider().color(rgb(0xff0000)));
     let frame = app.frame_snapshot();
     assert!(
-        frame.contains("#ff0000ff") && !frame.contains("#27272aff"),
+        frame.contains("#ff0000ff") && !frame.contains("#23252aff"),
         "{frame}"
     );
 }

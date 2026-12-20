@@ -21,8 +21,8 @@ layer
   layer at 24,24
     layer clip 0,0 252x34
       layer
-        fill 0,0 252x34 r17 #1c1c1cff
-        stroke1 0.5,0.5 251x33 r16.5 #282828ff
+        fill 0,0 252x34 r17 #1c1c1fff
+        stroke1 0.5,0.5 251x33 r16.5 #23252aff
       layer at 6,0
         layer
           layer at 103.2,8.6

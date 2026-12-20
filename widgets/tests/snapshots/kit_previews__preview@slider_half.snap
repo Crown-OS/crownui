@@ -11,8 +11,8 @@ stack @0,0 480x320 p-24 gap-12/12 w-100% h-100%
 stack > kit_slider @24,24 432x30 w-100% h-30
 stack > kit_slider > stack @37,35 406x8 absolute h-8 overflow-clip rounded-4
 stack > kit_slider > stack > canvas @37,35 406x8 absolute
-stack > kit_slider > stack > stack[1] @37,35 406x8 absolute bg-#3a3a3dff
-stack > kit_slider > stack[1] @24,29 26x20 absolute w-26 h-20 bg-#fafafad9 rounded-10
+stack > kit_slider > stack > stack[1] @37,35 406x8 absolute bg-#34343aff
+stack > kit_slider > stack[1] @24,29 26x20 absolute w-26 h-20 bg-#f7f8f8d9 rounded-10
 stack > kit_slider > stack[1] > canvas @24,29 26x20 absolute
 
 ## frame
@@ -22,11 +22,11 @@ layer
     layer at 13,11
       layer clip 0,0 406x8
         layer
-          fill 0,0 406x8 r4 gradient(#8f6dfbff@0,#6d48e8ff@1)
+          fill 0,0 406x8 r4 gradient(#828fffff@0,#7170ffff@1)
         layer at 203,0
-          fill 0,0 406x8 #3a3a3dff
+          fill 0,0 406x8 #34343aff
     layer at 203,5 clip 0,0 26x20 backdrop-blur2.9
-      fill 0,0 26x20 r10 #fafafad9
+      fill 0,0 26x20 r10 #f7f8f8d9
       layer
         save
         clip 0,0 26x20 r10

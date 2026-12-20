@@ -15,9 +15,9 @@ window @0,0 480x320
 
 ## layout
 stack @0,0 480x320 p-24 gap-12/12 w-100% h-100%
-stack > kit_toggle_group @24,24 241.8x34 grid-cols-3 p-3 h-34 bg-#1c1c1cff rounded-17
+stack > kit_toggle_group @24,24 241.8x34 grid-cols-3 p-3 h-34 bg-#1c1c1fff rounded-17
 stack > kit_toggle_group > stack @27,27 235.8x28 absolute
-stack > kit_toggle_group > stack > stack @27,27 78.6x28 w-33.333336% h-28 bg-#3a3a3dff rounded-14
+stack > kit_toggle_group > stack > stack @27,27 78.6x28 w-33.333336% h-28 bg-#34343aff rounded-14
 stack > kit_toggle_group > stack[1] @27,27 78.6x28 flex-row pt-0 pr-12 pb-0 pl-12 h-28 bg-#00000000 rounded-14
 stack > kit_toggle_group > stack[1] > text @39,33.2 54.6x15.6 
 stack > kit_toggle_group > stack[1] > stack[1] @27,27 78.6x28 flex-row absolute opacity-0
@@ -35,11 +35,11 @@ stack > kit_toggle_group > stack[3] > stack[1] > text @207.9,33.2 31.2x15.6
 clear #00000000
 layer
   layer at 24,24
-    fill 0,0 241.8x34 r17 #1c1c1cff
-    stroke1 0.5,0.5 240.8x33 r16.5 #282828ff
+    fill 0,0 241.8x34 r17 #1c1c1fff
+    stroke1 0.5,0.5 240.8x33 r16.5 #23252aff
     layer at 3,3
       layer at 78.6,0
-        fill 0,0 78.6x28 r14 #3a3a3dff
+        fill 0,0 78.6x28 r14 #34343aff
     layer at 3,3
       layer at 12,6.2
         text "Default" at 0,0

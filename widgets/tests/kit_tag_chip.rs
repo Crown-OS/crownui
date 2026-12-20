@@ -35,8 +35,8 @@ fn the_dot_is_six_pixels_in_the_tag_color_on_the_field_background() {
     let app = chips(Theme::dark());
     let frame = app.frame_snapshot();
     assert!(frame.contains("r3 #e5484d"), "{frame}");
-    assert!(frame.contains("r11 #1c1c1c"), "{frame}");
-    assert!(frame.contains("#282828"), "{frame}");
+    assert!(frame.contains("r11 #1c1c1f"), "{frame}");
+    assert!(frame.contains("#23252a"), "{frame}");
 }
 
 #[test]
