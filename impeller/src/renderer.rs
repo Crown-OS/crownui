@@ -275,9 +275,10 @@ impl Renderer for ImpellerRenderer {
         )
         .ok_or_else(|| frame_error("Impeller failed to build the frame display list"))?;
         self.target.activate().map_err(frame_error)?;
-        if self.target.present(&frame)? {
-            self.frames_presented += 1;
+        if !self.target.present(&frame)? {
+            return Err(frame_error("no surface image to draw the frame on"));
         }
+        self.frames_presented += 1;
         Ok(())
     }
 }

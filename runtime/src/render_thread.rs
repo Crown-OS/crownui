@@ -16,6 +16,9 @@ use crate::{
     render_inbox::RenderInbox, stream_inbox::StreamInbox,
 };
 
+/// Keeps a renderer that fails every frame from using a whole CPU core.
+const FAILED_FRAME_RETRY_DELAY: Duration = Duration::from_millis(250);
+
 /// Messages from the UI thread.
 pub(crate) enum RenderMessage<T> {
     Batch(Box<RenderBatch<T>>),
@@ -234,9 +237,7 @@ fn render_loop<G, S>(
         }
         surface.pre_present_notify();
         let render_started = Instant::now();
-        if let Err(error) = renderer.render(&composition) {
-            tracing::error!("CUI0404: frame failed: {error}");
-        }
+        let rendered = renderer.render(&composition);
         let _ = reports.try_send(RenderReport {
             frame,
             record_us,
@@ -247,7 +248,18 @@ fn render_loop<G, S>(
         if inbox.ui_waits_for_frames {
             waker();
         }
-        inbox.dirty = false;
+        match rendered {
+            Ok(()) => {
+                inbox.has_presented = true;
+                inbox.dirty = false;
+            }
+            Err(error) => {
+                tracing::error!("CUI0404: frame failed: {error}");
+                surface.present_failed();
+                inbox.dirty = true;
+                std::thread::sleep(FAILED_FRAME_RETRY_DELAY);
+            }
+        }
     }
 }
 

@@ -5,13 +5,16 @@ use std::{
 };
 
 use geometry::{CornerShape, TRANSPARENT};
-use graphics::{GraphicsBackend, RecordingBackend};
+use graphics::{
+    CreateRenderer, GraphicsBackend, GraphicsError, RecordingBackend, RecordingRenderer,
+    RecordingTextLayout, RecordingTextSystem,
+};
 use windowing::{
     FrameTiming, FrameWaitStopper, PlatformSurface, SurfaceError, SurfaceGeometry, SurfaceState,
     dpi::{LogicalSize, ScaleFactor},
 };
 
-use super::{RenderMessage, RenderSettings, RenderThread};
+use super::{FAILED_FRAME_RETRY_DELAY, RenderMessage, RenderSettings, RenderThread};
 use crate::FramePacing;
 
 const PROMPTLY: Duration = Duration::from_secs(2);
@@ -120,4 +123,83 @@ fn dropping_a_render_thread_pacing_ui_animation_joins_promptly() {
         vec![viewport(), RenderMessage::AnimationFrames(true)]
     });
     assert!(took.is_some_and(|took| took < PROMPTLY), "{took:?}");
+}
+
+/// A recording backend whose first frame fails.
+struct FirstFrameFails;
+
+impl GraphicsBackend for FirstFrameFails {
+    type TextLayout = RecordingTextLayout;
+    type TextSystem = RecordingTextSystem;
+    type Renderer = RecordingRenderer;
+
+    fn create_text_system() -> Result<RecordingTextSystem, GraphicsError> {
+        Ok(RecordingTextSystem)
+    }
+}
+
+impl<S> CreateRenderer<S> for FirstFrameFails {
+    fn create_renderer(_: &S) -> Result<RecordingRenderer, GraphicsError> {
+        let mut renderer = RecordingRenderer::default();
+        renderer.fail_next_frames(1);
+        Ok(renderer)
+    }
+}
+
+/// Like a Wayland surface, it gets a frame callback only for a frame that was presented.
+#[derive(Default)]
+struct UnmappedSurface {
+    frame_pending: bool,
+}
+
+impl PlatformSurface for UnmappedSurface {
+    fn pre_present_notify(&mut self) {
+        self.frame_pending = true;
+    }
+
+    fn present_failed(&mut self) {
+        self.frame_pending = false;
+    }
+
+    fn wait_for_frame(&mut self) -> Result<FrameTiming, SurfaceError> {
+        if self.frame_pending {
+            return Err(SurfaceError::Stopped);
+        }
+        Ok(FrameTiming::default())
+    }
+
+    fn apply(&mut self, _: &SurfaceState) {}
+}
+
+#[test]
+fn a_hidden_window_whose_first_frame_fails_draws_again_until_it_maps() -> std::io::Result<()> {
+    let render = RenderThread::spawn::<FirstFrameFails, _>(
+        UnmappedSurface::default(),
+        crossbeam_channel::never(),
+        RenderSettings {
+            clear_color: TRANSPARENT,
+            corners: CornerShape::default(),
+            pacing: FramePacing::Display,
+        },
+        Instant::now(),
+        Box::new(|| {}),
+    )?;
+    render.send(RenderMessage::Paused(true));
+    render.send(viewport());
+
+    let next_frame = || {
+        render
+            .reports
+            .recv_timeout(PROMPTLY)
+            .map(|report| report.frame)
+    };
+    assert_eq!(next_frame(), Ok(1));
+    assert_eq!(next_frame(), Ok(2));
+    render.send(RenderMessage::AnimationFrames(false));
+    assert!(
+        render.reports.recv_timeout(2 * FAILED_FRAME_RETRY_DELAY)
+            == Err(crossbeam_channel::RecvTimeoutError::Timeout),
+        "a mapped window that is hidden does not draw"
+    );
+    Ok(())
 }

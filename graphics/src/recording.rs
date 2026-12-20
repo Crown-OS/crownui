@@ -35,6 +35,7 @@ pub struct RecordingRenderer {
     viewport: (u32, u32, f32),
     last_frame: Option<RecordedFrame>,
     frames_rendered: u64,
+    frames_to_fail: u32,
 }
 
 /// A rendered frame flattened to text.
@@ -157,6 +158,11 @@ impl RecordingRenderer {
     /// The last rendered frame.
     pub fn last_frame(&self) -> Option<&RecordedFrame> {
         self.last_frame.as_ref()
+    }
+
+    /// Makes the next `count` frames fail, as they do when a GPU surface is lost.
+    pub fn fail_next_frames(&mut self, count: u32) {
+        self.frames_to_fail = count;
     }
 
     /// Frames rendered so far.
@@ -289,6 +295,10 @@ impl Renderer for RecordingRenderer {
     }
 
     fn render(&mut self, composition: &Composition) -> Result<(), GraphicsError> {
+        if let Some(remaining) = self.frames_to_fail.checked_sub(1) {
+            self.frames_to_fail = remaining;
+            return Err(GraphicsError::Frame("the test asked for a failure".into()));
+        }
         self.last_frame = Some(RecordedFrame {
             text: self.flatten(composition),
         });

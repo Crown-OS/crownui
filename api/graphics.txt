@@ -139,6 +139,7 @@ impl<S> graphics::CreateRenderer<S> for graphics::RecordingBackend
 pub fn graphics::RecordingBackend::create_renderer(&S) -> core::result::Result<graphics::RecordingRenderer, graphics::GraphicsError>
 pub struct graphics::RecordingRenderer
 impl graphics::RecordingRenderer
+pub fn graphics::RecordingRenderer::fail_next_frames(&mut self, u32)
 pub fn graphics::RecordingRenderer::frames_rendered(&self) -> u64
 pub fn graphics::RecordingRenderer::image_count(&self) -> usize
 pub fn graphics::RecordingRenderer::image_size(&self, graphics::ImageId) -> core::option::Option<(u32, u32)>

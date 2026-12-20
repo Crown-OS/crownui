@@ -84,6 +84,7 @@ The surface is the one platform object that crosses to the render thread, so it 
 ```rust
 pub trait PlatformSurface: Send + 'static {
     fn pre_present_notify(&mut self);
+    fn present_failed(&mut self) {}
     fn wait_for_frame(&mut self) -> Result<FrameTiming, SurfaceError>;
     fn poll_frame(&mut self) -> Result<FrameTiming, SurfaceError> {
         Ok(FrameTiming::default())
@@ -93,6 +94,7 @@ pub trait PlatformSurface: Send + 'static {
 ```
 
 - `pre_present_notify` runs right before presenting, so the next `wait_for_frame` returns when the platform wants the next frame.
+- `present_failed` runs when that frame was not presented. A platform that waits for frame callbacks must forget the pending one here, because it never comes.
 - `wait_for_frame` blocks until the frame callback fires and returns at once when none is pending. It reports a `FrameTiming`.
 - `poll_frame` handles platform messages without blocking, for `FramePacing::Unpaced`.
 - `apply` queues a `SurfaceState` to be committed with the next presented frame.

@@ -87,7 +87,7 @@ Each window gets its own `crownui-render` thread. It receives five kinds of mess
 |---|---|
 | `Batch` | Uploads text and images, applies the ops to the `RenderTree`, queues the `SurfaceState`. |
 | `Viewport` | Sets the drawable size and scale, and queues the new geometry for the next frame. |
-| `Paused` | Stops or resumes drawing. The UI thread sends it when the platform reports the window obscured. |
+| `Paused` | Stops or resumes drawing. The UI thread sends it when the platform reports the window obscured. A window that has not presented a frame yet still draws one, because the platform maps it only then. |
 | `AnimationFrames` | Tells the render thread to wake the UI thread after each frame. |
 | `Shutdown` | Ends the thread. |
 
@@ -103,7 +103,9 @@ surface.pre_present_notify();
 renderer.render(&composition)
 ```
 
-After presenting, it sends a report with the frame number, the recording and rendering time, the time the frame was sampled at and the display's refresh interval. Devtools read those reports through the MCP bridge.
+If the frame fails, the loop tells the surface with `present_failed` and tries again after 250 ms.
+
+After each frame, it sends a report with the frame number, the recording and rendering time, the time the frame was sampled at and the display's refresh interval. Devtools read those reports through the MCP bridge.
 
 ## Repaint boundaries
 

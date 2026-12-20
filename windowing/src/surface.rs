@@ -83,6 +83,10 @@ pub trait PlatformSurface: Send + 'static {
     /// platform wants the next frame.
     fn pre_present_notify(&mut self);
 
+    /// Call when the frame announced by [`pre_present_notify`](Self::pre_present_notify) was not
+    /// presented, so the next [`wait_for_frame`](Self::wait_for_frame) does not wait for it.
+    fn present_failed(&mut self) {}
+
     /// Blocks until the requested frame callback fires; returns at once when none is pending.
     fn wait_for_frame(&mut self) -> Result<FrameTiming, SurfaceError>;
 
