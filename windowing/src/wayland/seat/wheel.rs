@@ -46,20 +46,17 @@ pub(super) fn wheel_event(
     modifiers: Modifiers,
     timestamp: Duration,
 ) -> Option<WheelEvent> {
-    let stop = horizontal.stop || vertical.stop;
     let delta = wheel_delta(horizontal, vertical);
     let empty = match delta {
         WheelDelta::Pixels(vector) | WheelDelta::Lines(vector) => vector == Vector::ZERO,
     };
+    // One axis can stop while the other still carries motion in the same frame.
+    let stop = empty && (horizontal.stop || vertical.stop);
     if empty && !stop {
         return None;
     }
     Some(WheelEvent {
-        delta: if stop {
-            WheelDelta::Pixels(Vector::ZERO)
-        } else {
-            delta
-        },
+        delta,
         position,
         modifiers,
         source,
@@ -141,6 +138,22 @@ mod tests {
         .unwrap();
         assert_eq!(wheel.delta, WheelDelta::Pixels(Vector::new(12.5, -3.0)));
         assert_eq!(wheel.source, AxisSource::Finger);
+    }
+
+    #[test]
+    fn a_stop_on_one_axis_preserves_motion_on_the_other() {
+        let stopped = scroll(0.0, 0, true);
+        let moving = scroll(-0.25, 0, false);
+        for (horizontal, vertical, expected) in [
+            (stopped, moving, Vector::new(0.0, -0.25)),
+            (moving, stopped, Vector::new(-0.25, 0.0)),
+        ] {
+            let Some(wheel) = event(horizontal, vertical, AxisSource::Finger) else {
+                panic!("lost the moving axis");
+            };
+            assert_eq!(wheel.delta, WheelDelta::Pixels(expected));
+            assert!(!wheel.stop);
+        }
     }
 
     #[test]
