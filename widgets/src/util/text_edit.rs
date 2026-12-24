@@ -1,6 +1,30 @@
 use std::ops::Range;
 
-use unicode_segmentation::UnicodeSegmentation;
+use unicode_segmentation::{GraphemeCursor, UnicodeSegmentation};
+
+/// The last cluster boundary of `text` at or before `index`.
+fn boundary_at_or_before(text: &str, index: usize) -> usize {
+    let index = text.floor_char_boundary(index);
+    let mut cursor = GraphemeCursor::new(index, text.len(), true);
+    match cursor.is_boundary(text, 0) {
+        Ok(false) => cursor.prev_boundary(text, 0).ok().flatten().unwrap_or(0),
+        _ => index,
+    }
+}
+
+/// The first cluster boundary of `text` at or after `index`.
+fn boundary_at_or_after(text: &str, index: usize) -> usize {
+    let index = text.ceil_char_boundary(index);
+    let mut cursor = GraphemeCursor::new(index, text.len(), true);
+    match cursor.is_boundary(text, 0) {
+        Ok(false) => cursor
+            .next_boundary(text, 0)
+            .ok()
+            .flatten()
+            .unwrap_or(text.len()),
+        _ => index,
+    }
+}
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub(crate) struct Selection {
@@ -29,17 +53,16 @@ impl Motion {
                 .graphemes(true)
                 .next()
                 .map_or(from, |grapheme| from + grapheme.len()),
-            Self::PreviousWord => text
+            Self::PreviousWord => text[..from]
                 .unicode_word_indices()
-                .map(|(start, _)| start)
-                .take_while(|start| *start < from)
-                .last()
-                .unwrap_or(0),
-            Self::NextWord => text
+                .next_back()
+                .map_or(0, |(start, _)| boundary_at_or_before(text, start)),
+            Self::NextWord => text[from..]
                 .unicode_word_indices()
-                .map(|(start, word)| start + word.len())
-                .find(|end| *end > from)
-                .unwrap_or(text.len()),
+                .next()
+                .map_or(text.len(), |(start, word)| {
+                    boundary_at_or_after(text, from + start + word.len())
+                }),
             Self::Start => 0,
             Self::End => text.len(),
         }
@@ -81,15 +104,9 @@ impl Selection {
     }
 
     pub(crate) fn clamped(self, text: &str) -> Self {
-        let snap = |index: usize| {
-            (0..=index.min(text.len()))
-                .rev()
-                .find(|candidate| text.is_char_boundary(*candidate))
-                .unwrap_or(0)
-        };
         Self {
-            anchor: snap(self.anchor),
-            caret: snap(self.caret),
+            anchor: boundary_at_or_before(text, self.anchor),
+            caret: boundary_at_or_before(text, self.caret),
         }
     }
 
@@ -130,7 +147,7 @@ impl Selection {
         }
         let caret = range.start + inserted.len();
         text.replace_range(range, inserted);
-        Some(Self::at(caret))
+        Some(Self::at(boundary_at_or_after(text, caret)))
     }
 
     pub(crate) fn delete(self, text: &mut String, motion: Motion) -> Option<Self> {
@@ -155,9 +172,9 @@ pub(crate) fn boundary_at_fraction(text: &str, fraction: f32) -> usize {
 }
 
 pub(crate) fn word_range_at(text: &str, index: usize) -> Range<usize> {
-    let mut segments = text
-        .split_word_bound_indices()
-        .map(|(start, word)| start..start + word.len());
+    let mut segments = text.split_word_bound_indices().map(|(start, word)| {
+        boundary_at_or_before(text, start)..boundary_at_or_after(text, start + word.len())
+    });
     segments
         .clone()
         .find(|segment| index < segment.end)
@@ -317,5 +334,99 @@ mod tests {
     #[test]
     fn pasted_line_breaks_are_dropped() {
         assert_eq!(single_line("a\nb\tc"), "abc");
+    }
+
+    #[test]
+    fn word_keys_never_split_a_thai_cluster() {
+        let text = "\u{E19}\u{E49}\u{E33}";
+        assert_eq!(Motion::NextWord.target(text, 0), text.len());
+        assert_eq!(Motion::PreviousWord.target(text, text.len()), 0);
+        assert_eq!(word_range_at(text, 0), 0..text.len());
+    }
+
+    #[test]
+    fn an_inserted_combining_mark_leaves_the_caret_after_its_cluster() {
+        let mut text = String::from("ex");
+        let next = Selection::at(1).replace(&mut text, "\u{301}");
+        assert_eq!(next, Some(Selection::at(text.len() - 1)));
+        let mut flag = String::from("\u{1F1F3}");
+        let next = Selection::at(0).replace(&mut flag, "\u{1F1EE}");
+        assert_eq!(next, Some(Selection::at(flag.len())));
+    }
+
+    const PIECES: [&str; 14] = [
+        "a",
+        " ",
+        ".",
+        "e\u{301}",
+        "\u{301}",
+        "\u{200D}",
+        "\u{1F468}\u{200D}\u{1F469}",
+        "\u{1F1EE}",
+        "\u{1F3FD}",
+        "\u{915}\u{94D}\u{937}\u{93F}",
+        "\u{1161}",
+        "\u{E01}\u{E33}",
+        "\u{5E9}\u{5DC}",
+        "\u{4F60}\u{597D}",
+    ];
+    const MOTIONS: [Motion; 6] = [
+        Motion::PreviousGrapheme,
+        Motion::NextGrapheme,
+        Motion::PreviousWord,
+        Motion::NextWord,
+        Motion::Start,
+        Motion::End,
+    ];
+    const EDITS: usize = 20_000;
+    const LONGEST: usize = 120;
+
+    struct Random(u64);
+
+    impl Random {
+        fn below(&mut self, bound: usize) -> usize {
+            self.0 ^= self.0 << 13;
+            self.0 ^= self.0 >> 7;
+            self.0 ^= self.0 << 17;
+            (self.0 % bound as u64) as usize
+        }
+
+        fn pick<T: Copy>(&mut self, choices: &[T]) -> T {
+            choices[self.below(choices.len())]
+        }
+    }
+
+    fn between_clusters(text: &str, index: usize) -> bool {
+        index == text.len() || text.grapheme_indices(true).any(|(start, _)| start == index)
+    }
+
+    #[test]
+    fn random_edits_keep_the_caret_between_clusters() {
+        let mut random = Random(0x9E37_79B9_7F4A_7C15);
+        let (mut text, mut selection) = (String::new(), Selection::at(0));
+        for _ in 0..EDITS {
+            let before = (text.clone(), selection);
+            let edited = match random.below(5) {
+                0 if text.len() < LONGEST => selection.replace(&mut text, random.pick(&PIECES)),
+                1 => selection.delete(&mut text, random.pick(&MOTIONS)),
+                2 => Some(selection.after(&text, random.pick(&MOTIONS), random.below(2) == 0)),
+                3 => selection
+                    .surrounding(&text, random.below(9), random.below(9))
+                    .replace(&mut text, ""),
+                _ => {
+                    let word = word_range_at(&text, selection.caret);
+                    Some(Selection {
+                        anchor: word.start,
+                        caret: word.end,
+                    })
+                }
+            };
+            selection = edited.unwrap_or(selection);
+            assert!(
+                between_clusters(&text, selection.anchor)
+                    && between_clusters(&text, selection.caret),
+                "{before:?} became {text:?} {selection:?}"
+            );
+        }
     }
 }
