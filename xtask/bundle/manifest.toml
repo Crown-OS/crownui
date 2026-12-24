@@ -43,7 +43,7 @@ taffy = { version = "0.14", default-features = false, features = ["std", "flexbo
 thiserror = "2"
 tokio = { version = "1", features = ["rt", "sync", "time", "macros"] }
 tracing = "0.1"
-turbojpeg = { version = "1.5", default-features = false, features = ["pkg-config"], optional = true }
+turbojpeg = { version = "1.6", default-features = false, features = ["pkg-config"], optional = true }
 unicode-segmentation = "1"
 usvg = { version = "0.48", default-features = false }
 wayland-backend = { version = "0.3", optional = true }

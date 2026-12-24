@@ -13,7 +13,7 @@ pub(crate) struct Decoder {
 impl Decoder {
     pub(crate) fn new() -> Result<Self, DecodeError> {
         Ok(Self {
-            jpeg: Decompressor::new()?,
+            jpeg: jpeg::decompressor()?,
         })
     }
 
