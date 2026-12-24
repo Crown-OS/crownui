@@ -469,11 +469,9 @@ impl<G: GraphicsBackend, L: LayoutEngine> WindowRunner<G, L> {
         self.poll();
         self.receive_reports();
         self.run_animation_frames(epoch);
+        let awaits_long_press = self.ui.poll_long_press(epoch.elapsed());
         self.push_frame(platform, epoch)?;
-        let long_press = self
-            .ui
-            .has_active_pointers()
-            .then(|| Instant::now() + LONG_PRESS_POLL);
+        let long_press = awaits_long_press.then(|| Instant::now() + LONG_PRESS_POLL);
         let animation = self
             .ui
             .wants_animation_frame()

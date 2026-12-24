@@ -848,11 +848,6 @@ impl Ui {
         .then_some((element.geometry.window_rect, element.semantics.secure))
     }
 
-    /// Whether a pointer is down (long presses need polling).
-    pub fn has_active_pointers(&self) -> bool {
-        !self.dispatcher.pointers.is_empty()
-    }
-
     /// Number of mounted elements.
     pub fn node_count(&self) -> usize {
         self.cx.tree.len()

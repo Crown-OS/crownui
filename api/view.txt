@@ -682,7 +682,6 @@ pub fn view::Ui::complete_task(&mut self, view::TaskId, alloc::boxed::Box<(dyn c
 pub fn view::Ui::cx(&mut self) -> &mut view::Cx
 pub fn view::Ui::focused_semantic_id(&self) -> core::option::Option<semantics::node::SemanticId>
 pub fn view::Ui::handle_event(&mut self, &windowing::event::WindowEvent)
-pub fn view::Ui::has_active_pointers(&self) -> bool
 pub fn view::Ui::idle_inhibit_request(&self) -> bool
 pub fn view::Ui::inspect_layout(&self) -> inspect::LayoutSnapshot
 pub fn view::Ui::inspect_signals(&self) -> inspect::SignalGraphSnapshot
@@ -694,6 +693,7 @@ pub fn view::Ui::new(impl view::View) -> Self
 pub fn view::Ui::node_count(&self) -> usize
 pub fn view::Ui::pending_tasks(&self) -> usize
 pub fn view::Ui::perform(&mut self, semantics::node::SemanticId, &semantics::action::UiAction) -> core::result::Result<(), view::ActionError>
+pub fn view::Ui::poll_long_press(&mut self, core::time::Duration) -> bool
 pub fn view::Ui::run_animation_frames(&mut self, core::time::Duration)
 pub fn view::Ui::semantic_tree(&mut self) -> &semantics::tree::SemanticTree
 pub fn view::Ui::set_color_scheme(&mut self, view::ColorScheme)

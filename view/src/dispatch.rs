@@ -79,12 +79,28 @@ pub(crate) struct PointerTrack {
     members: SmallVec<[GestureMember; 4]>,
 }
 
+/// Turns the UI's time into the time base of pointer events, which count from a different moment:
+/// the latest press happened when the UI first polled after it.
+#[derive(Default)]
+pub(crate) struct PressClock {
+    pressed: Duration,
+    first_polled: Option<Duration>,
+}
+
+impl PressClock {
+    fn event_time(&mut self, now: Duration) -> Duration {
+        let first_polled = *self.first_polled.get_or_insert(now);
+        self.pressed + now.saturating_sub(first_polled)
+    }
+}
+
 /// Input routing state owned by [`Ui`].
 #[derive(Default)]
 pub(crate) struct Dispatcher {
     pub(crate) recognizers: HashMap<NodeId, NodeRecognizers>,
     pub(crate) arena: GestureArena<GestureMember>,
     pub(crate) pointers: HashMap<PointerId, PointerTrack>,
+    press_clock: PressClock,
     pub(crate) hovered: Vec<NodeId>,
     pub(crate) pressed: Option<NodeId>,
     pub(crate) last_pointer: Point,
@@ -375,6 +391,10 @@ impl Ui {
 
     pub(crate) fn pointer_down(&mut self, event: &PointerEvent) {
         self.momentum.cancel();
+        self.dispatcher.press_clock = PressClock {
+            pressed: event.timestamp,
+            first_polled: None,
+        };
         self.dispatcher.last_pointer = event.position;
         self.dispatcher.modifiers = event.modifiers;
         let path = self.hit_test(event.position);
@@ -533,7 +553,26 @@ impl Ui {
         self.dispatch_along(&path, &mut dom_event);
     }
 
+    /// Fires the long presses that are due at `now`; whether a held pointer may still become one,
+    /// so the caller polls again soon.
+    pub fn poll_long_press(&mut self, now: Duration) -> bool {
+        let waiting = self
+            .dispatcher
+            .pointers
+            .values()
+            .flat_map(|track| &track.members)
+            .any(|(_, slot)| *slot == RecognizerSlot::LongPress);
+        if waiting {
+            self.poll_recognizers(now);
+        }
+        waiting
+    }
+
     pub(crate) fn poll_recognizers(&mut self, now: Duration) {
+        if self.dispatcher.pointers.is_empty() {
+            return;
+        }
+        let now = self.dispatcher.press_clock.event_time(now);
         let active: Vec<(PointerId, GestureMember)> = self
             .dispatcher
             .pointers
@@ -546,6 +585,7 @@ impl Ui {
             if let Some(vote) = self.with_recognizer(member, |recognizer| recognizer.poll(now)) {
                 self.vote(pointer, member, vote);
             }
+            self.drain_winners(pointer);
         }
     }
 
