@@ -183,7 +183,7 @@ AppConfig::new("Bench").frame_pacing(FramePacing::Unpaced)
 
 The wait goes through `PlatformSurface::wait_for_frame`, which returns a `FrameTiming`. It carries the presentation time and refresh interval when the platform reports them, and `waited`, which is true only when the call blocked until the callback fired.
 
-Animations are sampled by `FrameClock`. While callbacks come back to back, each frame is sampled exactly one refresh after the previous one, as long as that is within half a refresh of the actual wake time. Motion then advances by the same step every frame, even when the thread wakes a little early or late. A frame that did not wait, such as the first after a pause, uses its own wake time and does not set the pace. Sampled times never go backwards.
+Animations are sampled by `FrameClock`. While callbacks keep coming, each frame is sampled a whole number of refreshes after the previous one: one, as long as that is within half a refresh of the actual wake time, or up to four within a quarter of a refresh, for frames that took longer. Motion then advances by the time each frame is on screen, even when the thread wakes a little early or late. A frame that did not wait, such as the first after a pause, uses its own wake time and does not set the pace. Sampled times never go backwards.
 
 On Vulkan, the swapchain presents in mailbox mode where the surface supports it. The frame callback does the pacing, so a FIFO queue would only add a second barrier that can hold back an idle window's next commit.
 
