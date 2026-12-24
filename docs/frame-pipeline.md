@@ -88,7 +88,7 @@ Each window gets its own `crownui-render` thread. It receives five kinds of mess
 | `Batch` | Uploads text and images, applies the ops to the `RenderTree`, queues the `SurfaceState`. |
 | `Viewport` | Sets the drawable size and scale, and queues the new geometry for the next frame. |
 | `Paused` | Stops or resumes drawing. The UI thread sends it when the platform reports the window obscured. A window that has not presented a frame yet still draws one, because the platform maps it only then. |
-| `AnimationFrames` | Tells the render thread to wake the UI thread after each frame. |
+| `AnimationFrames` | Tells the render thread to wake the UI thread now, for a report it may have missed, and after each frame. |
 | `Shutdown` | Ends the thread. |
 
 The loop sleeps on the channel while there is nothing to draw. When a batch arrives or an animation runs, it waits for the display, drains any messages that came in meanwhile, samples the time, prepares the frame and presents it:
@@ -213,7 +213,9 @@ fn spinner() -> impl View {
 
 The callback runs once, just before the next frame is laid out. Asking again from inside it animates every frame. The callback is dropped if its component unmounts first.
 
-The timing is tied to the render thread. While callbacks are waiting, the UI thread sends `AnimationFrames(true)`, and the render thread wakes it after each frame it presents. The UI thread then runs the callbacks with the time the next frame will be sampled at: the reported sample time plus one refresh. The callback's changes land in the frame sampled at exactly the time it was given, in step with render-thread animations. From idle, no frames are being presented, so a timer at the refresh interval starts the first callback. The frame it produces brings the render thread's pacing back.
+The timing is tied to the render thread. While callbacks are waiting, the UI thread sends `AnimationFrames(true)`, and the render thread wakes it after each frame it presents. The UI thread then runs the callbacks with the time the next frame will be sampled at: the reported sample time plus one refresh. The callback's changes land in the frame sampled at exactly the time it was given, in step with render-thread animations. From idle, no frames are being presented, so the first callback runs at once. The frame it produces brings the render thread's pacing back. Callbacks that change nothing run on a timer at the refresh interval.
+
+The UI thread does not run ahead of the display. While a batch waits to be presented, or while the window is hidden, callbacks run once a second. A slow GPU therefore gets one batch per frame, and a hidden window's spinner costs one wakeup per second.
 
 ## Headless frames
 

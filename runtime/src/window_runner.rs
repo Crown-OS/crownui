@@ -19,6 +19,9 @@ use crate::{
 
 const LONG_PRESS_POLL: Duration = Duration::from_millis(16);
 const DEFAULT_REFRESH: Duration = Duration::from_micros(16_667);
+/// How often animation-frame callbacks run while nothing presents what they change, so timeouts
+/// built on them still end.
+const STALLED_FRAME_INTERVAL: Duration = Duration::from_secs(1);
 
 /// One window of a running app: its UI, layout and text state, and the render thread presenting it.
 pub(crate) struct WindowRunner<G: GraphicsBackend, L: LayoutEngine> {
@@ -36,7 +39,10 @@ pub(crate) struct WindowRunner<G: GraphicsBackend, L: LayoutEngine> {
     layer_height: Option<windowing::LayerExtent>,
     layer_exclusive_zone: Option<i32>,
     refresh: Duration,
-    next_animation_frame: Instant,
+    animation_ran: Option<Instant>,
+    /// A batch was sent and no frame was presented since.
+    frame_in_flight: bool,
+    obscured: bool,
     /// When the next display frame will be sampled, from the last frame the render thread
     /// presented; animation-frame callbacks run for that time.
     frame_due: Option<Duration>,
@@ -70,7 +76,9 @@ impl<G: GraphicsBackend, L: LayoutEngine> WindowRunner<G, L> {
             layer_height: None,
             layer_exclusive_zone: None,
             refresh: DEFAULT_REFRESH,
-            next_animation_frame: Instant::now(),
+            animation_ran: None,
+            frame_in_flight: false,
+            obscured: false,
             frame_due: None,
             last_animation_frame: Duration::ZERO,
             render_wakes_ui: false,
@@ -180,6 +188,7 @@ impl<G: GraphicsBackend, L: LayoutEngine> WindowRunner<G, L> {
             .as_ref()
             .is_some_and(|render| render.send(RenderMessage::Batch(Box::new(batch))));
         if delivered {
+            self.frame_in_flight = true;
             Ok(())
         } else {
             Err(RunError::Platform(
@@ -209,6 +218,7 @@ impl<G: GraphicsBackend, L: LayoutEngine> WindowRunner<G, L> {
             received = true;
         }
         if received {
+            self.frame_in_flight = false;
             self.bridges.set_frames(&self.frames);
         }
     }
@@ -300,8 +310,8 @@ impl<G: GraphicsBackend, L: LayoutEngine> WindowRunner<G, L> {
     /// Steps `request_animation_frame` callbacks once per display frame. While the render thread
     /// presents frames, each one it presents wakes this thread to run them for the time the next
     /// frame is sampled at, so their changes land one per frame on the render thread's clock.
-    /// Otherwise a timer at the refresh interval starts them, and the frame they produce brings
-    /// the render thread's pacing back.
+    /// Otherwise a timer starts them, and the frame they produce brings the render thread's
+    /// pacing back.
     fn run_animation_frames(&mut self, epoch: Instant) {
         let wanted = self.ui.wants_animation_frame();
         self.wake_ui_after_frames(wanted);
@@ -314,18 +324,25 @@ impl<G: GraphicsBackend, L: LayoutEngine> WindowRunner<G, L> {
         let time = match frame_due {
             _ if !wanted => return,
             Some(due) => due,
-            None if now >= self.next_animation_frame => elapsed,
+            None if now >= self.animation_deadline(now) => elapsed,
             None => return,
         };
         let time = time.max(self.last_animation_frame);
         self.last_animation_frame = time;
         self.ui.run_animation_frames(time);
-        let fallback = if frame_due.is_some() {
-            self.refresh + self.refresh / 2
+        self.animation_ran = Some(now);
+    }
+
+    /// When animation-frame callbacks run again if no presented frame starts them first: one
+    /// refresh after the last ones, or much later while their changes still wait to be presented
+    /// or nobody sees the window.
+    fn animation_deadline(&self, now: Instant) -> Instant {
+        let interval = if self.frame_in_flight || self.obscured {
+            STALLED_FRAME_INTERVAL
         } else {
             self.refresh
         };
-        self.next_animation_frame = now + fallback;
+        self.animation_ran.map_or(now, |ran| ran + interval)
     }
 
     fn wake_ui_after_frames(&mut self, wanted: bool) {
@@ -370,8 +387,9 @@ impl<G: GraphicsBackend, L: LayoutEngine> WindowRunner<G, L> {
             WindowEvent::Resized(_) | WindowEvent::ScaleFactorChanged(_) => self.resize(platform),
             WindowEvent::Focused(focused) => self.bridges.set_window_focused(*focused),
             WindowEvent::Visibility { visibility, .. } => {
+                self.obscured = visibility.is_obscured();
                 if let Some(render) = &self.render {
-                    render.send(RenderMessage::Paused(visibility.is_obscured()));
+                    render.send(RenderMessage::Paused(self.obscured));
                 }
             }
             _ => {}
@@ -459,7 +477,7 @@ impl<G: GraphicsBackend, L: LayoutEngine> WindowRunner<G, L> {
         let animation = self
             .ui
             .wants_animation_frame()
-            .then_some(self.next_animation_frame);
+            .then(|| self.animation_deadline(Instant::now()));
         Ok(long_press.into_iter().chain(animation).min())
     }
 }

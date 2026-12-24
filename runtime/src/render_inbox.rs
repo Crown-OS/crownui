@@ -18,6 +18,8 @@ pub(crate) struct RenderInbox {
     pub(crate) paused: bool,
     pub(crate) has_presented: bool,
     pub(crate) ui_waits_for_frames: bool,
+    /// The UI thread started to wait for frames and may have missed the report of the last one.
+    pub(crate) owes_wake: bool,
 }
 
 impl RenderInbox {
@@ -59,7 +61,10 @@ impl RenderInbox {
                 self.paused = paused;
                 self.dirty = true;
             }
-            RenderMessage::AnimationFrames(waiting) => self.ui_waits_for_frames = waiting,
+            RenderMessage::AnimationFrames(waiting) => {
+                self.ui_waits_for_frames = waiting;
+                self.owes_wake = waiting;
+            }
             RenderMessage::Viewport(geometry) => {
                 let physical = geometry.physical_size();
                 let scale = geometry.scale.get() as f32;

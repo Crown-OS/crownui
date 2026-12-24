@@ -159,6 +159,9 @@ fn render_loop<G, S>(
     } = inputs;
     let mut streams = StreamInbox::default();
     loop {
+        if std::mem::take(&mut inbox.owes_wake) {
+            waker();
+        }
         let animating_ui = inbox.ui_waits_for_frames
             && inbox.has_viewport
             && !inbox.paused
@@ -246,6 +249,7 @@ fn render_loop<G, S>(
             refresh: timing.refresh,
         });
         if inbox.ui_waits_for_frames {
+            inbox.owes_wake = false;
             waker();
         }
         match rendered {
