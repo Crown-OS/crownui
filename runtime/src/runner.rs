@@ -125,15 +125,20 @@ impl<G: GraphicsBackend, L: LayoutEngine> Runner<G, L> {
     /// Closes the windows whose UI agreed to close, exiting once the last one is gone unless the
     /// runner keeps the app alive.
     fn close_approved_windows<P: Platform>(&mut self, platform: &mut P) {
-        let open = self.windows.len();
-        self.windows.retain_mut(|window| {
-            let closing = window.take_close_request();
-            if let Some(id) = window.window().filter(|_| closing) {
+        let closing: Vec<_> = self
+            .windows
+            .extract_if(.., WindowRunner::take_close_request)
+            .collect();
+        let closed_any = !closing.is_empty();
+        for window in closing {
+            let id = window.window();
+            // Its render thread must not present on a surface the platform took apart.
+            drop(window);
+            if let Some(id) = id {
                 platform.close_window(id);
             }
-            !closing
-        });
-        if !self.keep_alive && self.windows.len() < open && self.windows.is_empty() {
+        }
+        if !self.keep_alive && closed_any && self.windows.is_empty() {
             platform.exit();
         }
     }
