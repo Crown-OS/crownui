@@ -754,7 +754,21 @@ impl Cx {
             return;
         };
         let previous_offset = element.style.visual.content_offset;
-        prop.apply(&mut element.style);
+        let changed = if impact.text {
+            let previous = element.style.text.clone();
+            prop.apply(&mut element.style);
+            previous != element.style.text
+        } else if impact.layout {
+            let previous = element.style.layout.clone();
+            prop.apply(&mut element.style);
+            previous != element.style.layout
+        } else {
+            prop.apply(&mut element.style);
+            true
+        };
+        if !changed {
+            return;
+        }
         let has_material = element.style.material.is_some();
         let offset = element.style.visual.content_offset;
         if impact.layout {
