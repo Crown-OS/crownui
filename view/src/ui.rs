@@ -1,8 +1,4 @@
-use std::{
-    any::Any,
-    collections::{BTreeSet, HashMap},
-    time::Duration,
-};
+use std::{any::Any, collections::BTreeSet, time::Duration};
 
 use geometry::{Rect, Size};
 use gesture::FocusManager;
@@ -77,7 +73,6 @@ pub struct Ui {
     /// The viewport changed since the last frame, so the frames it moves land without animating.
     viewport_resized: bool,
     semantics: SemanticTree,
-    semantic_index: HashMap<SemanticId, NodeId>,
     /// Semantic nodes that changed, appeared or went away since the diff was last taken.
     changed_semantics: BTreeSet<SemanticId>,
     removed_for_render: Vec<(NodeKey, Option<(crate::style::Visual, motion::Transaction)>)>,
@@ -118,7 +113,6 @@ impl Ui {
             viewport: Size::ZERO,
             viewport_resized: false,
             semantics: SemanticTree::new(),
-            semantic_index: HashMap::new(),
             changed_semantics: BTreeSet::new(),
             removed_for_render: Vec::new(),
             sent_cursor: None,
@@ -663,12 +657,6 @@ impl Ui {
         let viewport = Rect::new(geometry::Point::ZERO, self.viewport);
         let diff =
             semantics_build::rebuild(&self.cx.tree, &mut self.semantics, self.focused, viewport);
-        self.semantic_index = self
-            .cx
-            .tree
-            .iter()
-            .map(|(id, element)| (element.semantic_id, id))
-            .collect();
         let updated = diff.updated.iter().map(|node| node.id);
         self.changed_semantics.extend(updated.chain(diff.removed));
     }
@@ -740,9 +728,12 @@ impl Ui {
         if self.semantics_dirty {
             self.refresh_semantics();
         }
-        let node = *self
-            .semantic_index
-            .get(&id)
+        let node = self
+            .cx
+            .tree
+            .iter()
+            .find(|(_, element)| element.semantic_id == id)
+            .map(|(node, _)| node)
             .ok_or(ActionError::UnknownNode(id.0))?;
         let path = self.cx.tree.path(node);
         let element = self

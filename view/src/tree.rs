@@ -1,3 +1,5 @@
+use std::fmt::Write;
+
 use geometry::{Point, Vector};
 use graphics::TextLayoutId;
 use input::{Key, Keybind, KeyboardEvent};
@@ -53,6 +55,20 @@ fn shortcut_key(keybind: Keybind) -> Keybind {
         },
         _ => keybind,
     }
+}
+
+/// Adds `element`, the child at `index` of the last node in `path`, to a component path.
+pub(crate) fn push_segment(path: &mut String, element: &ElementNode, index: usize) {
+    if !path.is_empty() {
+        path.push_str(" > ");
+    }
+    path.push_str(element.name);
+    // Writing to a `String` cannot fail.
+    let _ = match element.key {
+        Some(key) => write!(path, "[#{key}]"),
+        None if index > 0 => write!(path, "[{index}]"),
+        None => Ok(()),
+    };
 }
 
 impl ElementTree {
@@ -314,23 +330,19 @@ impl ElementTree {
 
     /// The component path of `id`, e.g. `vstack > hstack[1] > button`.
     pub fn path(&self, id: NodeId) -> String {
-        let mut segments: Vec<String> = self
-            .ancestors(id)
-            .filter_map(|node| {
-                let element = self.nodes.get(node)?;
-                let index = element
-                    .parent
-                    .and_then(|parent| self.nodes.get(parent))
-                    .and_then(|parent| parent.children.iter().position(|child| *child == node));
-                Some(match (element.key, index) {
-                    (Some(key), _) => format!("{}[#{key}]", element.name),
-                    (None, Some(index)) if index > 0 => format!("{}[{index}]", element.name),
-                    _ => element.name.to_owned(),
-                })
-            })
-            .collect();
-        segments.reverse();
-        segments.join(" > ")
+        let mut branch: Vec<NodeId> = self.ancestors(id).collect();
+        branch.reverse();
+        let mut path = String::new();
+        let mut siblings: &[NodeId] = &[];
+        for node in branch {
+            let Some(element) = self.nodes.get(node) else {
+                continue;
+            };
+            let index = siblings.iter().position(|child| *child == node);
+            push_segment(&mut path, element, index.unwrap_or(0));
+            siblings = &element.children;
+        }
+        path
     }
 
     /// Window-space boxes of the visible nodes that opt back into pointer events under a root with
