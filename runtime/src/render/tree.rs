@@ -2,10 +2,10 @@ use std::time::Duration;
 
 use geometry::{Color, Rect};
 use graphics::{BoundaryId, Composition, DrawList, Renderer};
-use rustc_hash::{FxHashMap, FxHashSet};
+use rustc_hash::FxHashMap;
 use view::{NodeKey, RenderContent, RenderOp, Visual};
 
-use super::{Animated, Nearby, Painted, VisualValues, compose, record};
+use super::{Animated, ContentUses, Nearby, Painted, VisualValues, compose, record};
 
 pub(crate) struct RenderNode {
     pub(crate) children: Vec<NodeKey>,
@@ -80,6 +80,7 @@ pub struct RenderTree {
     /// Orders composing against forgetting, so a walk up from a change stops only at a node
     /// already forgotten since it was last composed.
     pub(crate) tick: u64,
+    uses: ContentUses,
     pending_text_releases: Vec<graphics::TextLayoutId>,
     pending_image_releases: Vec<graphics::ImageId>,
     clear_color: Color,
@@ -102,6 +103,7 @@ impl RenderTree {
             root: None,
             active: Vec::new(),
             tick: 0,
+            uses: ContentUses::default(),
             pending_text_releases: Vec::new(),
             pending_image_releases: Vec::new(),
             clear_color,
@@ -180,9 +182,11 @@ impl RenderTree {
                     }
                 }
                 RenderOp::Content(key, content) => {
+                    self.uses.add(&content);
                     let node = self.touch(key);
-                    node.content = content;
                     node.needs_record = true;
+                    let replaced = std::mem::replace(&mut node.content, content);
+                    self.uses.remove(&replaced);
                 }
             }
         }
@@ -268,32 +272,15 @@ impl RenderTree {
     }
 
     fn flush_releases<R: Renderer>(&mut self, renderer: &mut R) {
-        if self.pending_text_releases.is_empty() && self.pending_image_releases.is_empty() {
-            return;
-        }
-        let mut text_in_use = FxHashSet::default();
-        let mut images_in_use = FxHashSet::default();
-        for node in self.nodes.values() {
-            match &node.content {
-                RenderContent::Text { layout, .. } => {
-                    text_in_use.insert(*layout);
-                }
-                RenderContent::Image(image) => {
-                    images_in_use.insert(*image);
-                }
-                RenderContent::Canvas(list) => images_in_use.extend(list.images()),
-                RenderContent::None => {}
-            }
-        }
         self.pending_text_releases.retain(|id| {
-            let keep = text_in_use.contains(id);
+            let keep = self.uses.draws_text(*id);
             if !keep {
                 renderer.release_text(*id);
             }
             keep
         });
         self.pending_image_releases.retain(|id| {
-            let keep = images_in_use.contains(id);
+            let keep = self.uses.draws_image(*id);
             if !keep {
                 renderer.release_image(*id);
             }
@@ -323,6 +310,7 @@ impl RenderTree {
             let Some(node) = self.nodes.remove(&current) else {
                 continue;
             };
+            self.uses.remove(&node.content);
             if node.has_list {
                 renderer.release_boundary(BoundaryId(current.0));
             }

@@ -43,7 +43,6 @@ These still cost something per node, per frame or per surface:
 - Damage is the whole surface. The runtime leaves `SurfaceState::damage` empty and sets no opaque region, so the compositor recomposites the whole window for a hover.
 - A semantic tree rebuild visits every element. With the accessibility bridge running, any frame that sent render ops triggers one, because the bridge asks for the diff after every frame.
 - The Tab order is rebuilt from every element after nodes move, appear or go away.
-- Freeing text and images scans every render node while releases are pending.
 - Blurred shadows use Impeller's mask blur, which costs an offscreen texture and two blur passes per shadow. An analytic shadow shader is planned.
 - Each icon parses its SVG when it mounts. A shared parse cache is planned.
 - Index-based lazy lists (`lazy_index` and the lists built on it) give every item the same height. Variable-height virtualization with measured rows is planned.
