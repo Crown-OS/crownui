@@ -59,6 +59,8 @@ pub struct Ui {
     pub(crate) drop_hover: DropHover,
     pub(crate) focus_manager: FocusManager<NodeId>,
     pub(crate) focused: Option<NodeId>,
+    /// What to focus when the window regains focus, and whether it shows a focus ring.
+    focus_on_return: Option<(NodeId, bool)>,
     pub(crate) semantics_dirty: bool,
     /// The semantic tree has been built at least once, so moved nodes can patch it in place.
     semantics_built: bool,
@@ -100,6 +102,7 @@ impl Ui {
             drop_hover: DropHover::default(),
             focus_manager: FocusManager::default(),
             focused: None,
+            focus_on_return: None,
             semantics_dirty: true,
             semantics_built: false,
             focusables_dirty: true,
@@ -280,13 +283,42 @@ impl Ui {
             WindowEvent::AppIconLifted { app_id, lifted } => self
                 .cx
                 .notify_app_icons(AppIconEvent::Lifted(app_id, *lifted)),
-            WindowEvent::Focused(false) => self.set_focus(None, false),
+            WindowEvent::Focused(false) => self.window_focus_lost(),
+            WindowEvent::Focused(true) => self.window_focus_gained(),
             WindowEvent::CloseRequested => self.cx.ask_to_close(),
             WindowEvent::Visibility { .. }
             | WindowEvent::Resized(_)
             | WindowEvent::ScaleFactorChanged(_)
-            | WindowEvent::RedrawRequested
-            | WindowEvent::Focused(true) => {}
+            | WindowEvent::RedrawRequested => {}
+        }
+    }
+
+    fn window_focus_lost(&mut self) {
+        let Some(node) = self.focused else {
+            return;
+        };
+        let by_keyboard = self
+            .cx
+            .tree
+            .get(node)
+            .is_some_and(|element| element.interaction.focus_visible);
+        self.focus_on_return = Some((node, by_keyboard));
+        self.set_focus(None, false);
+    }
+
+    /// Focuses what had focus when the window lost it, as `document.activeElement` survives
+    /// switching windows, unless something else took focus since.
+    fn window_focus_gained(&mut self) {
+        let Some((node, by_keyboard)) = self.focus_on_return.take() else {
+            return;
+        };
+        let focusable = self
+            .cx
+            .tree
+            .get(node)
+            .is_some_and(crate::node::ElementNode::is_focusable);
+        if self.focused.is_none() && focusable {
+            self.set_focus(Some(node), by_keyboard);
         }
     }
 

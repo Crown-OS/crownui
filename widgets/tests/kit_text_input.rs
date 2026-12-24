@@ -666,3 +666,14 @@ fn tab_leaves_the_value_alone_when_the_caret_is_not_at_the_end() {
     app.press_key("Tab");
     assert_eq!(echoed(&mut app), "value=[/ho]");
 }
+
+#[test]
+fn focus_comes_back_with_the_window() {
+    let mut app = app("ab", |field| field);
+    app.focus(field());
+    app.deliver(WindowEvent::Focused(false));
+    assert!(app.ui().focused_semantic_id().is_none());
+    app.deliver(WindowEvent::Focused(true));
+    app.deliver(WindowEvent::TextInput(TextInputEvent::Commit("c".into())));
+    assert_eq!(echoed(&mut app), "value=[abc]");
+}
