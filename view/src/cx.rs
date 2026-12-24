@@ -354,9 +354,15 @@ impl Cx {
         self.tree.set_children(node, built);
     }
 
-    /// Makes already-built nodes `node`'s children.
+    /// Makes already-built nodes `node`'s children. Adopting the children it has costs no layout.
     pub fn adopt_children(&mut self, node: NodeId, children: Vec<NodeId>) {
-        self.tree.set_children(node, children);
+        let has_them = self
+            .tree
+            .get(node)
+            .is_some_and(|element| element.children == children);
+        if !has_them {
+            self.tree.set_children(node, children);
+        }
     }
 
     /// Binds a style property of `node` to signals, as a kind's default.

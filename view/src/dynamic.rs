@@ -324,7 +324,7 @@ where
                 cx.unmount_branch(stale.scope, stale.root);
             }
             rows = next_rows;
-            cx.tree.set_children(node, order);
+            cx.adopt_children(node, order);
         });
         cx.set_role(node, Role::List);
         cx.install_dynamic(node, rebuild);
