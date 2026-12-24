@@ -374,33 +374,52 @@ impl ElementTree {
         self.hit_test_counted(point, &mut 0)
     }
 
-    /// [`ElementTree::hit_test`], adding the nodes it looked at to `visits`. Top layers are
-    /// tried first, the most recently raised one first, then the tree from the root.
+    /// [`ElementTree::hit_test`], adding the nodes it looked at to `visits`. Top layers
+    /// win over the rest of the tree, the one painted last first.
     pub(crate) fn hit_test_counted(&self, point: Point, visits: &mut u32) -> Vec<NodeId> {
         let Some(root) = self.root else {
             return Vec::new();
         };
-        let mut path = Vec::new();
-        let hit_layer = self.top_layer_nodes.iter().rev().copied().find(|&layer| {
-            !self.hidden_by_ancestor(layer)
-                && self.hit_test_node(
-                    layer,
-                    point,
-                    self.inherited_pointer_events(layer),
-                    &mut path,
-                    visits,
-                )
-        });
-        if hit_layer.is_none() {
-            self.hit_test_node(root, point, PointerEvents::Auto, &mut path, visits);
+        let hit_layer = self
+            .top_layer_nodes
+            .iter()
+            .filter(|layer| !self.hidden_by_ancestor(**layer))
+            .filter_map(|&layer| {
+                let mut path = Vec::new();
+                let events = self.inherited_pointer_events(layer);
+                self.hit_test_node(layer, point, events, &mut path, visits)
+                    .then_some((layer, path))
+            })
+            .max_by_key(|(layer, _)| self.top_layer_order(*layer));
+        if let Some((layer, mut path)) = hit_layer {
+            path.reverse();
+            path.extend(self.ancestors(layer).skip(1));
+            return path;
         }
+        let mut path = Vec::new();
+        self.hit_test_node(root, point, PointerEvents::Auto, &mut path, visits);
         path.reverse();
-        path.extend(
-            hit_layer
-                .into_iter()
-                .flat_map(|layer| self.ancestors(layer).skip(1)),
-        );
         path
+    }
+
+    /// Sorts top layers as they paint: a layer after the one that holds it, layers of the same
+    /// depth in tree order, siblings by z-index first.
+    fn top_layer_order(&self, layer: NodeId) -> (usize, Vec<(i16, usize)>) {
+        let mut holders = 0;
+        let mut branch = Vec::new();
+        for id in self.ancestors(layer) {
+            let Some(node) = self.nodes.get(id) else {
+                continue;
+            };
+            holders += usize::from(node.visual.top_layer);
+            let siblings = node.parent.and_then(|parent| self.nodes.get(parent));
+            let index = siblings
+                .and_then(|parent| parent.children.iter().position(|child| *child == id))
+                .unwrap_or(0);
+            branch.push((node.visual.z_index, index));
+        }
+        branch.reverse();
+        (holders, branch)
     }
 
     fn hidden_by_ancestor(&self, id: NodeId) -> bool {
