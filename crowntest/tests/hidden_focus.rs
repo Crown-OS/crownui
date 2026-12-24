@@ -1,7 +1,11 @@
 use crowntest::{Role, TestApp, role, text as text_query};
 use input::{Key, KeyboardEvent, Modifiers, NamedKey, PhysicalKey, TextInputEvent};
 use view::{Listeners, Styled, bind, component};
-use widgets::{button, text, text_field, vstack};
+use widgets::{
+    button,
+    kit::{Theme, button as kit_button, dialog as kit_dialog, provide_theme},
+    text, text_field, vstack,
+};
 use windowing::WindowEvent;
 
 fn press(app: &mut TestApp, key: NamedKey) {
@@ -70,4 +74,39 @@ fn a_field_that_was_hidden_since_takes_no_text() {
         app.deliver(WindowEvent::TextInput(TextInputEvent::Commit(typed.into())));
     }
     assert_eq!(app.text_of(text_query("name")), "name a");
+}
+
+#[test]
+fn keys_leave_a_dialog_that_was_hidden_with_the_content_around_it() {
+    let mut app = TestApp::new(component(|cx| {
+        provide_theme(cx, Theme::dark());
+        let open = cx.signal(true);
+        let hidden = cx.signal(false);
+        let deleted = cx.signal(0);
+        vstack((
+            vstack(kit_dialog(open, move || {
+                kit_button("Delete").on_click(move |cx, _| {
+                    deleted.update(cx, |count| *count += 1);
+                    hidden.set(cx, true);
+                })
+            }))
+            .hidden(hidden),
+            text(bind(move |runtime| {
+                format!("deleted {}", deleted.get(runtime))
+            })),
+        ))
+        .on_key_down(move |cx, event| {
+            if event.detail().key == Key::Named(NamedKey::Escape) {
+                hidden.set(cx, false);
+            }
+        })
+    }));
+    app.settle();
+    press(&mut app, NamedKey::Enter);
+    press(&mut app, NamedKey::Enter);
+    assert_eq!(app.text_of(text_query("deleted")), "deleted 1");
+
+    press(&mut app, NamedKey::Escape);
+    press(&mut app, NamedKey::Enter);
+    assert_eq!(app.text_of(text_query("deleted")), "deleted 2");
 }
