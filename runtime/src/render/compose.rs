@@ -190,7 +190,7 @@ impl Composer<'_> {
             backdrop_blur: backdrop,
             node: Some(BoundaryId(key.0)),
         }));
-        let mut painted = Painted::Nothing;
+        let mut painted = backdrop.map_or(Painted::Nothing, |_| Painted::rect(own_shape.0));
         if node.has_list {
             if hands_down {
                 self.ops.push(CompositeOp::PushLayer(LayerProps {
@@ -202,7 +202,7 @@ impl Composer<'_> {
             if hands_down {
                 self.ops.push(CompositeOp::PopLayer);
             }
-            painted = node.painted;
+            painted = painted.union(node.painted);
         }
         if !node.children.is_empty() {
             let clip = node.visual.clip.then_some(own_shape);
@@ -364,6 +364,7 @@ mod culling_tests {
 
     use super::*;
 
+    const CARD: Rect = Rect::from_xywh(0.0, 0.0, 300.0, 200.0);
     const VIEWPORT: NodeKey = NodeKey(1);
     const SHOWN: NodeKey = NodeKey(2);
     const SCROLLED_AWAY: NodeKey = NodeKey(3);
@@ -530,6 +531,56 @@ mod culling_tests {
         let composition = panel(0.5, false);
         assert_eq!(layer_of(&composition, PANEL).opacity, 0.5);
         assert_eq!(layer_of(&composition, PLATE).opacity, 1.0);
+    }
+
+    /// Two frames of a clipping panel holding only a blurred backdrop at `plate`.
+    fn bare_glass(plate: Rect) -> [Composition; 2] {
+        let mut tree = RenderTree::default();
+        let mut renderer = RecordingRenderer::default();
+        tree.apply(
+            [
+                RenderOp::SetRoot(PANEL),
+                RenderOp::SetChildren(PANEL, vec![PLATE]),
+                RenderOp::Frame(PANEL, CARD, None),
+                RenderOp::Visual(
+                    PANEL,
+                    Visual {
+                        clip: true,
+                        ..Visual::default()
+                    },
+                    None,
+                ),
+                RenderOp::Frame(PLATE, plate, None),
+                RenderOp::Visual(
+                    PLATE,
+                    Visual {
+                        backdrop_blur: 8.0,
+                        ..Visual::default()
+                    },
+                    None,
+                ),
+            ],
+            Duration::ZERO,
+            &mut renderer,
+        );
+        [(); 2].map(|()| tree.prepare(Duration::ZERO, &mut renderer).0)
+    }
+
+    #[test]
+    fn a_blurred_backdrop_without_a_fill_stays_in_later_frames() {
+        let [first, second] = bare_glass(Rect::from_xywh(10.0, 10.0, 50.0, 50.0));
+        assert_eq!(layer_of(&first, PLATE).backdrop_blur, Some(8.0));
+        assert_eq!(first, second);
+    }
+
+    #[test]
+    fn a_blurred_backdrop_without_a_fill_is_cut_by_its_parents_clip() {
+        let [first, _] = bare_glass(Rect::from_xywh(250.0, 10.0, 100.0, 50.0));
+        let cut = CompositeOp::PushLayer(LayerProps {
+            clip: Some((CARD, CornerRadii::ZERO)),
+            ..LayerProps::default()
+        });
+        assert!(first.ops.contains(&cut), "{first}");
     }
 
     #[test]
