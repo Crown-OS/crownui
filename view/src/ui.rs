@@ -444,6 +444,11 @@ impl Ui {
         layout: &mut LayoutState<L>,
         text: &mut TextCache<T>,
     ) {
+        let scrolled = std::mem::take(&mut self.cx.tree.observed_outside_layout);
+        if !scrolled.is_empty() {
+            self.update_observed_rects(&scrolled);
+            self.cx.apply_pending();
+        }
         for _ in 0..LAYOUT_PASSES {
             if !self.layout_needed && !self.cx.tree.has_layout_work() {
                 break;
@@ -500,16 +505,7 @@ impl Ui {
                 signal.set(&mut self.cx, size);
             }
         }
-        for &node in &outcome.moved {
-            let moved = self.cx.tree.get(node).and_then(|element| {
-                element
-                    .rect_signal
-                    .map(|signal| (signal, element.geometry.window_rect))
-            });
-            if let Some((signal, rect)) = moved {
-                signal.set(&mut self.cx, rect);
-            }
-        }
+        self.update_observed_rects(&outcome.moved);
         self.cx.apply_pending();
         self.apply_focus_request();
         if !removed.is_empty() {
@@ -520,6 +516,19 @@ impl Ui {
             self.patch_semantic_bounds(&outcome.moved);
         }
         self.layout_needed = self.cx.tree.has_layout_work();
+    }
+
+    fn update_observed_rects(&mut self, moved: &[NodeId]) {
+        for &node in moved {
+            let observed = self.cx.tree.get(node).and_then(|element| {
+                element
+                    .rect_signal
+                    .map(|signal| (signal, element.geometry.window_rect))
+            });
+            if let Some((signal, rect)) = observed {
+                signal.set(&mut self.cx, rect);
+            }
+        }
     }
 
     /// Moves the semantic nodes of `moved` elements without rebuilding the tree.

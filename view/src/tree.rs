@@ -38,6 +38,8 @@ pub struct ElementTree {
     top_layer_nodes: Vec<NodeId>,
     /// Nodes whose window rect moved outside a layout pass (scrolling), for semantics to follow.
     pub(crate) moved_outside_layout: Vec<NodeId>,
+    /// The ones among them whose rect an app observes.
+    pub(crate) observed_outside_layout: Vec<NodeId>,
     /// Nodes visited while translating scrolled subtrees since the counters were last taken.
     pub(crate) scroll_visits: u32,
 }
@@ -109,6 +111,9 @@ impl ElementTree {
             element.geometry.window_rect = element.geometry.window_rect.translate(delta);
             element.subtree_rect = element.subtree_rect.translate(delta);
             stack.extend(element.children.iter().copied());
+            if element.rect_signal.is_some() {
+                self.observed_outside_layout.push(id);
+            }
             self.moved_outside_layout.push(id);
         }
         if !clips {
