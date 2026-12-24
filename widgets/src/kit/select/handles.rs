@@ -1,6 +1,7 @@
 use reactive::{Runtime, Signal};
 use view::{Cx, NodeId};
 
+use super::metrics::{ROW_HEIGHT, panel_height};
 use crate::util::anchored_popup::AnchoredPopup;
 
 /// The state every part of one select shares.
@@ -39,8 +40,24 @@ impl SelectHandles {
         if count == 0 {
             return;
         }
-        self.popup.reveal(cx, super::metrics::panel_height(count));
+        self.popup.reveal(cx, panel_height(count));
         self.highlighted.set(cx, highlight);
+        if let Some(row) = highlight.or_else(|| self.selected.get(cx)) {
+            self.show_row(cx, row);
+        }
+    }
+
+    /// Moves the keyboard's highlight to `row` and scrolls it into view.
+    pub(super) fn highlight(self, cx: &mut Cx, row: Option<usize>) {
+        self.highlighted.set(cx, row);
+        if let Some(row) = row {
+            self.show_row(cx, row);
+        }
+    }
+
+    fn show_row(self, cx: &mut Cx, row: usize) {
+        let top = row as f32 * ROW_HEIGHT;
+        self.popup.show_row(cx, top, top + ROW_HEIGHT);
     }
 
     pub(super) fn toggle(self, cx: &mut Cx, opened_by: OpenedBy) {

@@ -1,7 +1,12 @@
 use input::{Key, KeyboardEvent, NamedKey};
 use view::{Cx, Event};
 
-use super::{entry::RowSpec, handles::MenuHandles, panel::panel_height};
+use super::{
+    entry::RowSpec,
+    handles::MenuHandles,
+    metrics::ROW_HEIGHT,
+    panel::{panel_height, rows_height},
+};
 use crate::util::row_navigation::{Step, step};
 
 fn step_for(key: Key) -> Option<Step> {
@@ -20,9 +25,12 @@ fn move_highlight(cx: &mut Cx, handles: MenuHandles, rows: &[RowSpec], direction
         .map(|row| !row.separator && !row.disabled.resolve(cx))
         .collect();
     let current = handles.highlighted.get(cx);
-    handles
-        .highlighted
-        .set(cx, step(&pickable, current, direction));
+    let target = step(&pickable, current, direction);
+    handles.highlighted.set(cx, target);
+    if let Some(row) = target {
+        let top = rows_height(&rows[..row]);
+        handles.popup.show_row(cx, top, top + ROW_HEIGHT);
+    }
 }
 
 fn open_highlighting(cx: &mut Cx, handles: MenuHandles, rows: &[RowSpec], direction: Step) {

@@ -51,6 +51,30 @@ fn near_the_window_corner_the_menu_flips_left_and_up() {
 }
 
 #[test]
+fn a_menu_longer_than_the_window_fills_it_and_scrolls() {
+    let mut app = TestApp::with_size(
+        component(|cx| {
+            provide_theme(cx, Theme::dark());
+            let position = cx.signal(Some(Point::new(40.0, 40.0)));
+            vstack(context_menu_at(position, || {
+                (0..40)
+                    .map(|index| menu_item(format!("App {index}")))
+                    .collect::<Vec<_>>()
+            }))
+        }),
+        400.0,
+        300.0,
+    );
+    app.settle();
+    let menu = app.find(role(Role::Menu)).bounds;
+    assert_eq!((menu.min_y(), menu.max_y()), (0.0, 300.0));
+    app.scroll(role(Role::MenuItem).name("App 2"), 5000.0);
+    app.settle();
+    let last = app.find(role(Role::MenuItem).name("App 39")).bounds;
+    assert!(menu.contains(last.center()), "{last:?}");
+}
+
+#[test]
 fn picking_a_row_runs_it_and_closes_the_menu() {
     let mut app = opened(Point::new(300.0, 200.0));
     app.click(role(Role::MenuItem).name("Rename")).settle();

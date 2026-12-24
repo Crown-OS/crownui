@@ -1,6 +1,5 @@
 ---
 source: widgets/tests/kit_select.rs
-assertion_line: 577
 expression: app.frame_snapshot()
 ---
 clear #00000000
@@ -51,27 +50,31 @@ layer at 24,24
       layer clip 0,0 252x160 backdrop-blur30
         fill 0,0 252x160 r18 #1c1c1fa6
         stroke1 0.5,0.5 251x159 r17.5 #ffffff14
-      layer
-        layer at 5,95
-          fill 0,0 242x30 r15 #7170ffff
-          stroke1 0.5,0.5 241x29 r14.5 #828fffff
       layer at 5,5
-        layer at 8,6.6
-          text "Next.js" at 0,0
-      layer at 5,35
-        layer at 8,6.6
-          text "SvelteKit" at 0,0
-      layer at 5,65
-        layer at 8,6.6
-          text "Nuxt.js" at 0,0
-      layer at 5,95
-        layer at 8,6.6
-          text "Remix" at 0,0
-      layer at 5,125
-        layer at 8,6.6
-          text "Astro" at 0,0
-      layer at 223,72
-        save
-        transform [0.6666667, 0.0, 0.0, 0.6666667, 0.0, 0.0]
-        stroke1.8 path[3] 4,6 16x11 #f7f8f8ff
-        restore
+        layer
+          layer
+            layer
+              layer at 0,90
+                fill 0,0 242x30 r15 #7170ffff
+                stroke1 0.5,0.5 241x29 r14.5 #828fffff
+            layer
+              layer
+                layer at 8,6.6
+                  text "Next.js" at 0,0
+              layer at 0,30
+                layer at 8,6.6
+                  text "SvelteKit" at 0,0
+              layer at 0,60
+                layer at 8,6.6
+                  text "Nuxt.js" at 0,0
+              layer at 0,90
+                layer at 8,6.6
+                  text "Remix" at 0,0
+              layer at 0,120
+                layer at 8,6.6
+                  text "Astro" at 0,0
+            layer at 218,67
+              save
+              transform [0.6666667, 0.0, 0.0, 0.6666667, 0.0, 0.0]
+              stroke1.8 path[3] 4,6 16x11 #f7f8f8ff
+              restore

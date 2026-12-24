@@ -377,3 +377,24 @@ fn a_menu_near_the_bottom_edge_opens_upward() {
     let panel = app.find(role(Role::Menu)).bounds;
     assert_eq!(panel.max_y(), trigger.origin.y - 5.0);
 }
+
+#[test]
+fn a_menu_longer_than_the_window_scrolls_to_the_row_the_keyboard_is_on() {
+    let mut app = TestApp::with_size(
+        component(|cx| {
+            provide_theme(cx, Theme::dark());
+            let rows: Vec<_> = (0..60)
+                .map(|index| popup_menu_item(format!("Row {index}"), |_| {}))
+                .collect();
+            vstack(popup_menu(icons::ELLIPSIS, TRIGGER, rows)).p(24.0)
+        }),
+        480.0,
+        300.0,
+    );
+    app.focus(role(Role::Button).name(TRIGGER));
+    app.press_key("ArrowDown").press_key("End").settle();
+    let menu = app.find(role(Role::Menu)).bounds;
+    assert!(menu.max_y() <= 300.0, "{menu:?}");
+    let last = menu_row(&mut app, "Row 59");
+    assert!(menu.contains(last.center()), "{last:?} in {menu:?}");
+}

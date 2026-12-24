@@ -1,6 +1,5 @@
 ---
 source: widgets/tests/kit_previews.rs
-assertion_line: 10
 expression: app.snapshot()
 ---
 ## semantics
@@ -9,17 +8,18 @@ window @0,0 480x320
     text "Nuxt.js" @34,32.6 214x16.8
     image @248,31 20x20
     list "Next.js SvelteKit Nuxt.js Remix Astro" @24,63 252x160
-      list_item "Next.js" @29,68 242x30
-        text "Next.js" @37,74.6 210x16.8
-      list_item "SvelteKit" @29,98 242x30
-        text "SvelteKit" @37,104.6 210x16.8
-      list_item "Nuxt.js" [checked] @29,128 242x30
-        text "Nuxt.js" @37,134.6 210x16.8
-      list_item "Remix" @29,158 242x30
-        text "Remix" @37,164.6 210x16.8
-      list_item "Astro" @29,188 242x30
-        text "Astro" @37,194.6 210x16.8
-      image @24,63 16x16
+      scroll_view @29,68 242x150
+        list_item "Next.js" @29,68 242x30
+          text "Next.js" @37,74.6 210x16.8
+        list_item "SvelteKit" @29,98 242x30
+          text "SvelteKit" @37,104.6 210x16.8
+        list_item "Nuxt.js" [checked] @29,128 242x30
+          text "Nuxt.js" @37,134.6 210x16.8
+        list_item "Remix" @29,158 242x30
+          text "Remix" @37,164.6 210x16.8
+        list_item "Astro" @29,188 242x30
+          text "Astro" @37,194.6 210x16.8
+        image @29,68 16x16
 
 ## layout
 stack @0,0 480x320 p-24 gap-12/12 w-100% h-100%
@@ -35,19 +35,24 @@ stack > kit_select > stack > stack[2] > svg[1] @248,31 20x20 w-20 h-20
 stack > kit_select > show[1] @24,63 252x160 absolute
 stack > kit_select > show[1] > kit_select_panel @24,63 252x160 p-5 w-252 rounded-18
 stack > kit_select > show[1] > kit_select_panel > stack @24,63 252x160 absolute bg-#1c1c1fa6 rounded-18
-stack > kit_select > show[1] > kit_select_panel > show[1] @24,63 0x0 absolute
-stack > kit_select > show[1] > kit_select_panel > show[1] > stack @24,63 0x0 
-stack > kit_select > show[1] > kit_select_panel > kit_select_row[2] @29,68 242x30 pt-0 pr-8 pb-0 pl-8 h-30
-stack > kit_select > show[1] > kit_select_panel > kit_select_row[2] > text @37,74.6 210x16.8 
-stack > kit_select > show[1] > kit_select_panel > kit_select_row[3] @29,98 242x30 pt-0 pr-8 pb-0 pl-8 h-30
-stack > kit_select > show[1] > kit_select_panel > kit_select_row[3] > text @37,104.6 210x16.8 
-stack > kit_select > show[1] > kit_select_panel > kit_select_row[4] @29,128 242x30 pt-0 pr-8 pb-0 pl-8 h-30
-stack > kit_select > show[1] > kit_select_panel > kit_select_row[4] > text @37,134.6 210x16.8 
-stack > kit_select > show[1] > kit_select_panel > kit_select_row[5] @29,158 242x30 pt-0 pr-8 pb-0 pl-8 h-30
-stack > kit_select > show[1] > kit_select_panel > kit_select_row[5] > text @37,164.6 210x16.8 
-stack > kit_select > show[1] > kit_select_panel > kit_select_row[6] @29,188 242x30 pt-0 pr-8 pb-0 pl-8 h-30
-stack > kit_select > show[1] > kit_select_panel > kit_select_row[6] > text @37,194.6 210x16.8 
-stack > kit_select > show[1] > kit_select_panel > svg[7] @24,63 16x16 absolute w-16 h-16
+stack > kit_select > show[1] > kit_select_panel > scroll_view[1] @29,68 242x150 h-150 overflow-scroll
+stack > kit_select > show[1] > kit_select_panel > scroll_view[1] > stack @29,68 242x150 
+stack > kit_select > show[1] > kit_select_panel > scroll_view[1] > stack > show @29,68 0x0 absolute
+stack > kit_select > show[1] > kit_select_panel > scroll_view[1] > stack > show > stack @29,68 0x0 
+stack > kit_select > show[1] > kit_select_panel > scroll_view[1] > stack > lazy_index[1] @29,68 242x150 h-150
+stack > kit_select > show[1] > kit_select_panel > scroll_view[1] > stack > lazy_index[1] > kit_select_row[#0] @29,68 242x30 absolute pt-0 pr-8 pb-0 pl-8 w-242 h-30
+stack > kit_select > show[1] > kit_select_panel > scroll_view[1] > stack > lazy_index[1] > kit_select_row[#0] > text @37,74.6 210x16.8 
+stack > kit_select > show[1] > kit_select_panel > scroll_view[1] > stack > lazy_index[1] > kit_select_row[#1] @29,98 242x30 absolute pt-0 pr-8 pb-0 pl-8 w-242 h-30
+stack > kit_select > show[1] > kit_select_panel > scroll_view[1] > stack > lazy_index[1] > kit_select_row[#1] > text @37,104.6 210x16.8 
+stack > kit_select > show[1] > kit_select_panel > scroll_view[1] > stack > lazy_index[1] > kit_select_row[#2] @29,128 242x30 absolute pt-0 pr-8 pb-0 pl-8 w-242 h-30
+stack > kit_select > show[1] > kit_select_panel > scroll_view[1] > stack > lazy_index[1] > kit_select_row[#2] > text @37,134.6 210x16.8 
+stack > kit_select > show[1] > kit_select_panel > scroll_view[1] > stack > lazy_index[1] > kit_select_row[#3] @29,158 242x30 absolute pt-0 pr-8 pb-0 pl-8 w-242 h-30
+stack > kit_select > show[1] > kit_select_panel > scroll_view[1] > stack > lazy_index[1] > kit_select_row[#3] > text @37,164.6 210x16.8 
+stack > kit_select > show[1] > kit_select_panel > scroll_view[1] > stack > lazy_index[1] > kit_select_row[#4] @29,188 242x30 absolute pt-0 pr-8 pb-0 pl-8 w-242 h-30
+stack > kit_select > show[1] > kit_select_panel > scroll_view[1] > stack > lazy_index[1] > kit_select_row[#4] > text @37,194.6 210x16.8 
+stack > kit_select > show[1] > kit_select_panel > scroll_view[1] > stack > svg[2] @29,68 16x16 absolute w-16 h-16
+stack > kit_select > show[1] > kit_select_panel > scroll_view[1] > show[1] @29,68 242x150 absolute
+stack > kit_select > show[1] > kit_select_panel > scroll_view[1] > show[1] > stack @29,68 242x0 
 
 ## frame
 clear #00000000
@@ -74,25 +79,27 @@ layer at 24,24
       layer clip 0,0 252x160 backdrop-blur30
         fill 0,0 252x160 r18 #1c1c1fa6
         stroke1 0.5,0.5 251x159 r17.5 #ffffff14
-      layer
-        layer
       layer at 5,5
-        layer at 8,6.6
-          text "Next.js" at 0,0
-      layer at 5,35
-        layer at 8,6.6
-          text "SvelteKit" at 0,0
-      layer at 5,65
-        layer at 8,6.6
-          text "Nuxt.js" at 0,0
-      layer at 5,95
-        layer at 8,6.6
-          text "Remix" at 0,0
-      layer at 5,125
-        layer at 8,6.6
-          text "Astro" at 0,0
-      layer at 223,72
-        save
-        transform [0.6666667, 0.0, 0.0, 0.6666667, 0.0, 0.0]
-        stroke1.8 path[3] 4,6 16x11 #f7f8f8ff
-        restore
+        layer
+          layer
+            layer
+              layer
+                layer at 8,6.6
+                  text "Next.js" at 0,0
+              layer at 0,30
+                layer at 8,6.6
+                  text "SvelteKit" at 0,0
+              layer at 0,60
+                layer at 8,6.6
+                  text "Nuxt.js" at 0,0
+              layer at 0,90
+                layer at 8,6.6
+                  text "Remix" at 0,0
+              layer at 0,120
+                layer at 8,6.6
+                  text "Astro" at 0,0
+            layer at 218,67
+              save
+              transform [0.6666667, 0.0, 0.0, 0.6666667, 0.0, 0.0]
+              stroke1.8 path[3] 4,6 16x11 #f7f8f8ff
+              restore

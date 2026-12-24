@@ -1,17 +1,19 @@
-use geometry::{Rect, Size};
+use geometry::{Rect, Size, Vector};
 use motion::Curve;
 use reactive::{Runtime, Signal};
-use view::{Cx, Element, Kind, NodeId, Styled};
+use view::{Cx, Element, Kind, NodeId, ScrollHandle, Styled};
 
 use super::spring;
 
 pub(crate) const PANEL_GAP: f32 = 5.0;
+pub(crate) const PANEL_PADDING: f32 = 5.0;
 const APPEAR_SCALE: f32 = 0.95;
 const APPEAR_SLIDE: f32 = 8.0;
 
 #[derive(Debug, Clone, Copy, Default, PartialEq)]
 struct Placement {
     top: f32,
+    height: f32,
     flipped: bool,
     lane_left: f32,
     lane_width: f32,
@@ -25,14 +27,21 @@ fn place_panel(
 ) -> Placement {
     let laid_out = !anchor.size.is_empty();
     let below = anchor.min_y() + anchor_size.height + PANEL_GAP;
-    let above = anchor.min_y() - PANEL_GAP - panel_height;
-    let flipped = laid_out && below + panel_height > window_height && above >= 0.0;
+    let room_below = window_height - below;
+    let room_above = anchor.min_y() - PANEL_GAP;
+    let flipped = laid_out && panel_height > room_below && room_above > room_below;
+    let height = match (laid_out, flipped) {
+        (false, _) => panel_height,
+        (true, true) => panel_height.min(room_above),
+        (true, false) => panel_height.min(room_below.max(0.0)),
+    };
     Placement {
         top: if flipped {
-            -(panel_height + PANEL_GAP)
+            -(height + PANEL_GAP)
         } else {
             anchor_size.height + PANEL_GAP
         },
+        height,
         flipped,
         lane_left: if laid_out { -anchor.min_x() } else { 0.0 },
         lane_width: if laid_out {
@@ -49,13 +58,15 @@ pub(crate) fn instant() -> Curve {
 }
 
 /// Open state and placement of a panel that unfolds from an anchor node, flipping above it when
-/// there is no room below.
+/// there is more room there. A panel taller than its side of the window is cut to fit, and its
+/// rows scroll.
 #[derive(Clone, Copy)]
 pub(crate) struct AnchoredPopup {
     anchor: NodeId,
     anchor_size: Size,
     open: Signal<bool>,
     placement: Signal<Placement>,
+    scroll: ScrollHandle,
 }
 
 impl AnchoredPopup {
@@ -65,6 +76,7 @@ impl AnchoredPopup {
             anchor_size,
             open: cx.signal(false),
             placement: cx.signal(Placement::default()),
+            scroll: ScrollHandle::new(cx),
         }
     }
 
@@ -78,6 +90,28 @@ impl AnchoredPopup {
 
     pub(crate) fn top(self, runtime: &mut Runtime) -> f32 {
         self.placement.with(runtime, |placement| placement.top)
+    }
+
+    /// The scroll position of the panel's rows.
+    pub(crate) fn scroll(self) -> ScrollHandle {
+        self.scroll
+    }
+
+    /// How much of the panel's rows shows at once.
+    pub(crate) fn rows_height(self, runtime: &mut Runtime) -> f32 {
+        self.placement
+            .with(runtime, |placement| placement.height - PANEL_PADDING * 2.0)
+    }
+
+    /// Scrolls as little as needed to show the row that spans `top` to `bottom`.
+    pub(crate) fn show_row(self, runtime: &mut Runtime, top: f32, bottom: f32) {
+        let height = self.rows_height(runtime);
+        let offset = self.scroll.offset();
+        let current = offset.get(runtime);
+        let y = current.y.max(bottom - height).min(top);
+        if y != current.y {
+            offset.set(runtime, Vector::new(current.x, y));
+        }
     }
 
     /// The horizontal band from the window's left edge to the anchor's right edge, as an offset
@@ -100,6 +134,7 @@ impl AnchoredPopup {
             .map_or(Rect::default(), |anchor| anchor.geometry().window_rect);
         let placement = place_panel(anchor, self.anchor_size, window_height, panel_height);
         self.placement.set(cx, placement);
+        self.scroll.offset().set(cx, Vector::ZERO);
         self.open.set(cx, true);
     }
 
@@ -156,9 +191,14 @@ mod tests {
     }
 
     #[test]
-    fn a_panel_with_no_room_either_way_stays_below() {
-        let placement = place_panel(anchor_at(10.0, 20.0), ANCHOR_SIZE, 100.0, 160.0);
-        assert!(!placement.flipped);
+    fn a_panel_with_no_room_either_way_is_cut_to_the_larger_side() {
+        let below = place_panel(anchor_at(10.0, 20.0), ANCHOR_SIZE, 100.0, 160.0);
+        assert_eq!((below.flipped, below.height), (false, 41.0));
+        let above = place_panel(anchor_at(10.0, 60.0), ANCHOR_SIZE, 100.0, 160.0);
+        assert_eq!(
+            (above.flipped, above.top, above.height),
+            (true, -60.0, 55.0)
+        );
     }
 
     #[test]

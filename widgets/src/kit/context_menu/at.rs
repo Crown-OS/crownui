@@ -7,7 +7,10 @@ use view::{
     component, show,
 };
 
-use super::{container::context_menu, placement::place_at};
+use super::{
+    container::{context_menu, scrolling_rows},
+    placement::place_at,
+};
 
 use crate::{stack::vstack, util::spring, util::window_cover::WindowCover};
 
@@ -40,7 +43,8 @@ impl<Items: ViewSeq> Kind for ContextMenuLayerKind<Items> {
         } = self;
         let close = move |cx: &mut Cx| position.set(cx, None);
         let panel = cx.build(
-            context_menu(items)
+            context_menu(scrolling_rows(items))
+                .max_h(bind(move |runtime| cover.size(runtime).height))
                 .absolute()
                 .origin(0.0, 0.0)
                 .focusable(false)

@@ -1,26 +1,32 @@
 use semantics::Role;
-use view::{Cx, Element, Kind, Listener, NodeId, Styled};
+use view::{AnyView, Cx, Element, Kind, Listener, NodeId, Styled, View, bind};
 
 use super::{
     entry::RowSpec, handles::MenuHandles, metrics::*, row::pickable_row, separator::separator_row,
 };
 use crate::{
     kit::{INTER_FAMILY, TEXT_SIZE, use_theme},
+    scroll_options::ScrollOptions,
+    scroll_view::scroll_view,
+    stack::vstack,
     util::glass::glass_surface,
 };
 
+fn row_height(row: &RowSpec) -> f32 {
+    if row.separator {
+        SEPARATOR_HEIGHT
+    } else {
+        ROW_HEIGHT
+    }
+}
+
+/// How far below the first row `rows` end.
+pub(super) fn rows_height(rows: &[RowSpec]) -> f32 {
+    rows.iter().map(row_height).sum()
+}
+
 pub(super) fn panel_height(rows: &[RowSpec]) -> f32 {
-    PANEL_PADDING * 2.0
-        + rows
-            .iter()
-            .map(|row| {
-                if row.separator {
-                    SEPARATOR_HEIGHT
-                } else {
-                    ROW_HEIGHT
-                }
-            })
-            .sum::<f32>()
+    PANEL_PADDING * 2.0 + rows_height(rows)
 }
 
 /// The kind behind the floating panel of a popup menu.
@@ -49,17 +55,22 @@ impl Kind for PopupMenuPanelKind {
             node,
             Listener::PointerLeave(Box::new(move |cx, _| handles.highlighted.set(cx, None))),
         );
-        let plate = cx.build(plate);
-        let children: Vec<NodeId> = std::iter::once(plate)
-            .chain(self.rows.into_iter().enumerate().map(|(index, spec)| {
+        let rows: Vec<AnyView> = self
+            .rows
+            .into_iter()
+            .enumerate()
+            .map(|(index, spec)| {
                 if spec.separator {
-                    cx.build(separator_row())
+                    separator_row().boxed()
                 } else {
-                    cx.build(pickable_row(spec, index, handles))
+                    pickable_row(spec, index, handles).boxed()
                 }
-            }))
+            })
             .collect();
-        cx.adopt_children(node, children);
+        let rows = scroll_view(vstack(rows).items_stretch())
+            .scroll_handle(handles.popup.scroll())
+            .h(bind(move |runtime| handles.popup.rows_height(runtime)));
+        cx.set_children(node, (plate, rows));
     }
 }
 

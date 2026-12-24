@@ -1,8 +1,8 @@
 use semantics::Role;
-use view::{Cx, Element, Kind, NodeId, Styled, ViewSeq};
+use view::{Cx, Element, Kind, NodeId, Styled, View, ViewSeq};
 
 use super::metrics::*;
-use crate::{kit::use_theme, util::glass::glass_surface};
+use crate::{kit::use_theme, scroll_view::scroll_view, stack::vstack, util::glass::glass_surface};
 
 /// The kind behind [`context_menu`].
 pub struct ContextMenuKind<Items> {
@@ -18,6 +18,11 @@ impl<Items: ViewSeq> Kind for ContextMenuKind<Items> {
         let plate = glass_surface(cx, node, theme, MENU_RADIUS);
         cx.set_children(node, (plate, self.items));
     }
+}
+
+/// The rows of a menu that may be cut to the window's height: they scroll inside the panel.
+pub(super) fn scrolling_rows<Items: ViewSeq>(items: Items) -> impl View {
+    scroll_view(vstack(items).items_stretch())
 }
 
 /// Stacks menu rows in a frosted-glass panel that blurs what lies behind it and grows to fit

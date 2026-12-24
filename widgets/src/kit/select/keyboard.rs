@@ -71,14 +71,14 @@ pub(super) fn handle_key(cx: &mut Cx, event: &mut Event<KeyboardEvent>, handles:
         (true, key, _) if step_for(key).is_some() => {
             let target =
                 step_for(key).and_then(|direction| moved(cx, handles, highlighted, direction));
-            handles.highlighted.set(cx, target);
+            handles.highlight(cx, target);
             true
         }
         (_, _, _) => match typed_character(event) {
             Some(character) if open => {
                 let found = found_by_typing(cx, handles, character, highlighted);
                 if found.is_some() {
-                    handles.highlighted.set(cx, found);
+                    handles.highlight(cx, found);
                 }
                 found.is_some()
             }
