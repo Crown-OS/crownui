@@ -24,7 +24,9 @@ pub(crate) struct RemovedNode {
 /// Every mounted element, owned by the context.
 #[derive(Default)]
 pub struct ElementTree {
-    nodes: SlotMap<NodeId, ElementNode>,
+    /// Boxed, because a slot map never gives slots back: a closed page keeps one pointer per
+    /// element instead of the element.
+    nodes: SlotMap<NodeId, Box<ElementNode>>,
     root: Option<NodeId>,
     removed: Vec<RemovedNode>,
     pub(crate) queues: DirtyQueues,
@@ -53,7 +55,7 @@ fn shortcut_key(keybind: Keybind) -> Keybind {
 
 impl ElementTree {
     pub(crate) fn insert(&mut self, node: ElementNode) -> NodeId {
-        let id = self.nodes.insert(node);
+        let id = self.nodes.insert(Box::new(node));
         self.mark_layout(id);
         self.mark_render(id);
         id
@@ -190,11 +192,11 @@ impl ElementTree {
 
     /// Looks up a node.
     pub fn get(&self, id: NodeId) -> Option<&ElementNode> {
-        self.nodes.get(id)
+        self.nodes.get(id).map(Box::as_ref)
     }
 
     pub(crate) fn get_mut(&mut self, id: NodeId) -> Option<&mut ElementNode> {
-        self.nodes.get_mut(id)
+        self.nodes.get_mut(id).map(Box::as_mut)
     }
 
     /// Number of mounted nodes.
@@ -209,7 +211,7 @@ impl ElementTree {
 
     /// Every node, in no particular order.
     pub fn iter(&self) -> impl Iterator<Item = (NodeId, &ElementNode)> + '_ {
-        self.nodes.iter()
+        self.nodes.iter().map(|(id, node)| (id, node.as_ref()))
     }
 
     pub(crate) fn set_children(&mut self, parent: NodeId, children: Vec<NodeId>) {
