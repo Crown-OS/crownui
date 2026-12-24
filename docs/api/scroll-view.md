@@ -50,8 +50,8 @@ Without a bound, a flex item grows to fit its content, and nothing overflows.
 
 ## Scrolling behavior
 
-- The wheel or touchpad scrolls the nearest scroll view under the pointer, on both axes, clamped to the content.
-- When that scroll view is already at its edge, the scroll ends there. It does not pass to an outer scroll view.
+- The wheel or touchpad scrolls the innermost scroll view under the pointer that can still move that way, on both axes, clamped to the content. Fingers on a touchpad keep the view they scroll until they lift.
+- A scroll view that fits its content or is already at its edge passes the scroll to the one around it.
 - Every wheel or touchpad scroll that moves the content fires `on_scroll` on the viewport, and the event bubbles to its ancestors. A scroll from `ScrollHandle::scroll_to_offset` changes the handle's `offset` signal and fires no event.
 - `scroll_view` draws no scroll bar.
 
@@ -161,7 +161,7 @@ This works with a `lazy_list` or `lazy_grid` that has the handle. See [lazy_list
 
 The scroll position lives in signals that the handle owns. App code, effects and bindings read it the same way they read any other state, and a handle can drive a container from anywhere in the component. The lazy lists use the same signals to decide which rows to mount.
 
-The cost is that the offset belongs to one handle and one container. Two containers that must scroll together need an effect that copies one offset into the other handle. There is no scroll chaining and no scroll bar, so a nested scroll area that reaches its end stops the gesture, and apps that need a visible position indicator draw one from `offset` and `content_size`.
+The cost is that the offset belongs to one handle and one container. Two containers that must scroll together need an effect that copies one offset into the other handle. There is no scroll bar, so apps that need a visible position indicator draw one from `offset` and `content_size`.
 
 ## See also
 

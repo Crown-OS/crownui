@@ -81,7 +81,7 @@ Some events have a built-in effect after the handlers run. `prevent_default` can
 | Event | Default action |
 |---|---|
 | `pointerdown` | Moves keyboard focus to the first focusable element under the pointer, or clears focus. |
-| `wheel` | Scrolls the nearest scroll container under the pointer. |
+| `wheel` | Scrolls the innermost scroll container under the pointer that can still move that way. |
 | `keydown` | Enter or Space clicks the focused element. Tab, Shift+Tab and the arrow keys move focus. |
 | close request | `cx.on_close_requested` handlers keep the window open with `prevent_default`. |
 

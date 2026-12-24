@@ -58,3 +58,30 @@ fn scrolling_an_inner_view_leaves_the_outer_one_alone() {
     wheel(&mut app, 30.0);
     assert_eq!(offsets(&mut app), "outer 0 inner 30");
 }
+
+#[test]
+fn a_wheel_over_an_inner_view_that_fits_scrolls_the_outer_one() {
+    let mut app = page(50.0);
+    wheel(&mut app, 30.0);
+    assert_eq!(offsets(&mut app), "outer 30 inner 0");
+}
+
+#[test]
+fn a_wheel_past_the_end_of_an_inner_view_scrolls_the_outer_one() {
+    let mut app = page(150.0);
+    wheel(&mut app, 60.0);
+    assert_eq!(offsets(&mut app), "outer 0 inner 50");
+    wheel(&mut app, 30.0);
+    assert_eq!(offsets(&mut app), "outer 30 inner 50");
+}
+
+#[test]
+fn fingers_keep_the_view_they_scroll_until_they_lift() {
+    let mut app = page(150.0);
+    app.finger_scroll(OVER_INNER, Vector::new(0.0, 30.0), 4);
+    assert_eq!(offsets(&mut app), "outer 0 inner 50");
+    app.finger_lift(OVER_INNER);
+    app.advance_ms(3000);
+    app.finger_scroll(OVER_INNER, Vector::new(0.0, 30.0), 1);
+    assert_eq!(offsets(&mut app), "outer 30 inner 50");
+}

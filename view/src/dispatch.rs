@@ -16,6 +16,7 @@ use crate::{
     NodeId,
     event::{ClickEvent, DragEvent, Event, FocusEvent, LongPressEvent, PinchEvent, ScrollEvent},
     handler::{Dispatchable, ListenerKind},
+    node::ElementNode,
     style_prop::StyleProp,
     ui::Ui,
 };
@@ -97,6 +98,20 @@ impl PressClock {
     }
 }
 
+/// Where `delta` scrolls `element` to, clamped to its content.
+fn scrolled_offset(element: &ElementNode, delta: Vector) -> Vector {
+    let geometry = element.geometry;
+    let max = Vector::new(
+        (geometry.content_size.width - geometry.rect.size.width).max(0.0),
+        (geometry.content_size.height - geometry.rect.size.height).max(0.0),
+    );
+    let current = element.style.visual.content_offset;
+    Vector::new(
+        (current.x + delta.x).clamp(0.0, max.x),
+        (current.y + delta.y).clamp(0.0, max.y),
+    )
+}
+
 /// Input routing state owned by [`Ui`].
 #[derive(Default)]
 pub(crate) struct Dispatcher {
@@ -107,6 +122,8 @@ pub(crate) struct Dispatcher {
     pub(crate) hovered: Vec<NodeId>,
     pub(crate) last_pointer: Point,
     pub(crate) modifiers: Modifiers,
+    /// The scroll container the fingers on the touchpad are moving.
+    finger_scrolls: Option<NodeId>,
 }
 
 impl Ui {
@@ -670,7 +687,7 @@ impl Ui {
         } else {
             self.momentum.cancel();
         }
-        let container = self.scroll_container(&path);
+        let container = self.wheel_target(&path, event);
         let delta = match (event.delta, container) {
             (WheelDelta::Pixels(pixels), _) => pixels,
             (WheelDelta::Lines(lines), Some(node)) => {
@@ -718,6 +735,32 @@ impl Ui {
         })
     }
 
+    /// The innermost scroll container of `path` that `event` can still move, so a list that fits
+    /// or reached its end lets the page around it scroll. Fingers keep the container they moved
+    /// first until they lift.
+    fn wheel_target(&mut self, path: &[NodeId], event: &WheelEvent) -> Option<NodeId> {
+        let by_finger = event.source == AxisSource::Finger;
+        let held = self
+            .dispatcher
+            .finger_scrolls
+            .take()
+            .filter(|node| by_finger && path.contains(node));
+        let (WheelDelta::Pixels(direction) | WheelDelta::Lines(direction)) = event.delta;
+        let movable = held.or_else(|| {
+            path.iter().copied().find(|node| {
+                self.cx.tree.get(*node).is_some_and(|element| {
+                    element.style.layout.overflow == Overflow::Scroll
+                        && scrolled_offset(element, direction)
+                            != element.style.visual.content_offset
+                })
+            })
+        });
+        if by_finger && !event.stop {
+            self.dispatcher.finger_scrolls = movable;
+        }
+        movable.or_else(|| self.scroll_container(path))
+    }
+
     pub(crate) fn scroll_nearest(&mut self, path: &[NodeId], delta: Vector, synthetic: bool) {
         if let Some(node) = self.scroll_container(path) {
             self.scroll_container_by(node, delta, synthetic);
@@ -729,17 +772,8 @@ impl Ui {
         let Some(element) = self.cx.tree.get(node) else {
             return false;
         };
-        let geometry = element.geometry;
-        let max = Vector::new(
-            (geometry.content_size.width - geometry.rect.size.width).max(0.0),
-            (geometry.content_size.height - geometry.rect.size.height).max(0.0),
-        );
-        let current = element.style.visual.content_offset;
-        let next = Vector::new(
-            (current.x + delta.x).clamp(0.0, max.x),
-            (current.y + delta.y).clamp(0.0, max.y),
-        );
-        if next == current {
+        let next = scrolled_offset(element, delta);
+        if next == element.style.visual.content_offset {
             return false;
         }
         self.cx.apply_style(node, &StyleProp::ContentOffset(next));
