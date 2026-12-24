@@ -782,6 +782,25 @@ impl Ui {
         true
     }
 
+    fn is_disabled(&self, node: NodeId) -> bool {
+        self.cx
+            .tree
+            .get(node)
+            .is_some_and(|element| element.disabled)
+    }
+
+    /// Who hears a key press: the focused node and its ancestors, or the root. A node that was
+    /// disabled while it had focus is skipped.
+    fn key_path(&self) -> Vec<NodeId> {
+        match self.focused {
+            Some(node) => {
+                let skipped = usize::from(self.is_disabled(node));
+                self.cx.tree.ancestors(node).skip(skipped).collect()
+            }
+            None => self.cx.tree.root().into_iter().collect(),
+        }
+    }
+
     pub(crate) fn key_down(&mut self, event: &KeyboardEvent, synthetic: bool) {
         if !synthetic {
             self.dispatcher.modifiers = event.modifiers;
@@ -790,10 +809,7 @@ impl Ui {
             self.click(node, synthetic);
             return;
         }
-        let path: Vec<NodeId> = match self.focused {
-            Some(node) => self.cx.tree.ancestors(node).collect(),
-            None => self.cx.tree.root().into_iter().collect(),
-        };
+        let path = self.key_path();
         let mut dom_event =
             Dispatchable::Key(ListenerKind::KeyDown, Event::new(event.clone(), synthetic));
         self.dispatch_along(&path, &mut dom_event);
@@ -825,17 +841,14 @@ impl Ui {
         if !synthetic {
             self.dispatcher.modifiers = event.modifiers;
         }
-        let path: Vec<NodeId> = match self.focused {
-            Some(node) => self.cx.tree.ancestors(node).collect(),
-            None => self.cx.tree.root().into_iter().collect(),
-        };
+        let path = self.key_path();
         let mut dom_event =
             Dispatchable::Key(ListenerKind::KeyUp, Event::new(event.clone(), synthetic));
         self.dispatch_along(&path, &mut dom_event);
     }
 
     pub(crate) fn text_input(&mut self, event: &TextInputEvent, synthetic: bool) {
-        let Some(node) = self.focused else {
+        let Some(node) = self.focused.filter(|node| !self.is_disabled(*node)) else {
             return;
         };
         let mut dom_event = Dispatchable::TextInput(Event::new(event.clone(), synthetic));

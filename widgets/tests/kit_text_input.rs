@@ -677,3 +677,32 @@ fn focus_comes_back_with_the_window() {
     app.deliver(WindowEvent::TextInput(TextInputEvent::Commit("c".into())));
     assert_eq!(echoed(&mut app), "value=[abc]");
 }
+
+#[test]
+fn a_field_disabled_while_focused_refuses_typing() {
+    let mut app = TestApp::new(component(|cx| {
+        provide_theme(cx, Theme::dark());
+        let value = cx.signal(String::from("ab"));
+        let busy = cx.signal(false);
+        vstack((
+            text_input(value)
+                .disabled(busy)
+                .on_submit(move |cx, _| busy.set(cx, true)),
+            text(bind(move |runtime| {
+                format!("value=[{}]", value.get(runtime))
+            })),
+        ))
+    }));
+    app.focus(field());
+    app.press_key("Enter");
+    app.deliver(WindowEvent::TextInput(TextInputEvent::Commit("c".into())));
+    assert_eq!(echoed(&mut app), "value=[ab]");
+    app.deliver(WindowEvent::KeyDown(input::KeyboardEvent {
+        key: input::Key::Named(input::NamedKey::Backspace),
+        code: input::PhysicalKey(0),
+        text: None,
+        repeat: false,
+        modifiers: input::Modifiers::NONE,
+    }));
+    assert_eq!(echoed(&mut app), "value=[ab]");
+}
