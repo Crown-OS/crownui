@@ -735,9 +735,10 @@ impl Ui {
         })
     }
 
-    /// The innermost scroll container of `path` that `event` can still move, so a list that fits
-    /// or reached its end lets the page around it scroll. Fingers keep the container they moved
-    /// first until they lift.
+    /// The innermost scroll container of `path` that `event` can still move along its larger axis,
+    /// so a list that fits or reached its end lets the page around it scroll, and the little
+    /// sideways motion in a downward swipe does not catch on a horizontal strip. Fingers keep the
+    /// container they moved first until they lift.
     fn wheel_target(&mut self, path: &[NodeId], event: &WheelEvent) -> Option<NodeId> {
         let by_finger = event.source == AxisSource::Finger;
         let held = self
@@ -745,7 +746,12 @@ impl Ui {
             .finger_scrolls
             .take()
             .filter(|node| by_finger && path.contains(node));
-        let (WheelDelta::Pixels(direction) | WheelDelta::Lines(direction)) = event.delta;
+        let (WheelDelta::Pixels(delta) | WheelDelta::Lines(delta)) = event.delta;
+        let direction = if delta.x.abs() > delta.y.abs() {
+            Vector::new(delta.x, 0.0)
+        } else {
+            Vector::new(0.0, delta.y)
+        };
         let movable = held.or_else(|| {
             path.iter().copied().find(|node| {
                 self.cx.tree.get(*node).is_some_and(|element| {

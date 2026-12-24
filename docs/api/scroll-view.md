@@ -50,7 +50,7 @@ Without a bound, a flex item grows to fit its content, and nothing overflows.
 
 ## Scrolling behavior
 
-- The wheel or touchpad scrolls the innermost scroll view under the pointer that can still move that way, on both axes, clamped to the content. Fingers on a touchpad keep the view they scroll until they lift.
+- The wheel or touchpad scrolls the innermost scroll view under the pointer that can still move that way, on both axes, clamped to the content. The larger axis of the scroll decides which way that is. Fingers on a touchpad keep the view they scroll until they lift.
 - A scroll view that fits its content or is already at its edge passes the scroll to the one around it.
 - Every wheel or touchpad scroll that moves the content fires `on_scroll` on the viewport, and the event bubbles to its ancestors. A scroll from `ScrollHandle::scroll_to_offset` changes the handle's `offset` signal and fires no event.
 - `scroll_view` draws no scroll bar.
