@@ -72,7 +72,7 @@ cargo xtask bench --baseline before
 cargo xtask bench --filter hover --sizes 1000 --iterations 50
 ```
 
-`cargo xtask bench` runs `cargo bench -p runtime --bench frame`. It mounts seeded trees inside a scroll view through `InlineApp` with the `RecordingBackend`, so it measures CrownUI's own work and no GPU.
+`cargo xtask bench` runs `cargo bench -p runtime --bench frame`. It mounts seeded trees inside a scroll view through `InlineApp` with a renderer that discards what it is given, so it measures CrownUI's own work and no GPU. Results saved before this renderer was added also include the formatting of recorded frames, so do not compare with them.
 
 - Families: `wide` (one column of rows), `deep` (rows nested 48 levels deep) and `mixed` (seeded random branching and depth). Pick with `--families`.
 - Sizes: 256, 1,000 and 10,000 nodes by default. Pick with `--sizes`.
