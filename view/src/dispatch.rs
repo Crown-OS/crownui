@@ -144,9 +144,10 @@ impl Ui {
     /// The nodes under `point`, deepest first, counting the work.
     pub(crate) fn hit_test(&mut self, point: Point) -> Vec<NodeId> {
         self.counters.hit_tests += 1;
-        self.cx
-            .tree
-            .hit_test_counted(point, &mut self.counters.hit_visits)
+        let tree = &self.cx.tree;
+        let mut path = tree.hit_test_counted(point, &mut self.counters.hit_visits);
+        tree.stop_at_modal(&mut path);
+        path
     }
 
     fn ensure_recognizers(&mut self, node: NodeId) {
@@ -344,9 +345,10 @@ impl Ui {
         }
     }
 
-    /// Delivers `event` to `target` and its ancestors until a handler stops propagation.
+    /// Delivers `event` to `target` and its ancestors, up to the modal around it, until a handler
+    /// stops propagation.
     pub(crate) fn bubble(&mut self, target: NodeId, event: &mut Dispatchable) {
-        let path: Vec<NodeId> = self.cx.tree.ancestors(target).collect();
+        let path = self.cx.tree.event_path(target);
         self.dispatch_along(&path, event);
     }
 
@@ -826,15 +828,16 @@ impl Ui {
             .is_some_and(|element| element.disabled)
     }
 
-    /// Who hears a key press: the focused node and its ancestors, or the root. A node that was
-    /// disabled while it had focus is skipped.
+    /// Who hears a key press: the focused node and its ancestors, or the node that owns the
+    /// keyboard. A node that was disabled while it had focus is skipped.
     fn key_path(&self) -> Vec<NodeId> {
         match self.focused {
             Some(node) => {
                 let skipped = usize::from(self.is_disabled(node));
-                self.cx.tree.ancestors(node).skip(skipped).collect()
+                let path = self.cx.tree.event_path(node);
+                path.into_iter().skip(skipped).collect()
             }
-            None => self.cx.tree.root().into_iter().collect(),
+            None => self.cx.tree.keyboard_root().into_iter().collect(),
         }
     }
 
@@ -982,13 +985,14 @@ impl Ui {
         self.reveals_focus = true;
     }
 
-    /// Scrolls every container around the focused node as little as needed to show it.
+    /// Scrolls every container around the focused node, up to the modal around it, as little as
+    /// needed to show it.
     pub(crate) fn reveal_focused(&mut self) {
         let Some(focused) = self.focused else {
             return;
         };
-        let ancestors: Vec<NodeId> = self.cx.tree.ancestors(focused).skip(1).collect();
-        for ancestor in ancestors {
+        let path = self.cx.tree.event_path(focused);
+        for ancestor in path.into_iter().skip(1) {
             let (Some(target), Some(container)) =
                 (self.cx.tree.get(focused), self.cx.tree.get(ancestor))
             else {
@@ -1008,8 +1012,10 @@ impl Ui {
 
     pub(crate) fn apply_focus_request(&mut self) {
         let requested = self.cx.focus_request.take();
-        if let Some(node) = requested.filter(|node| self.cx.tree.get(*node).is_some()) {
-            self.focus_and_reveal(Some(node));
+        if let Some(request) = requested.filter(|asked| self.cx.tree.get(asked.node).is_some()) {
+            self.focusables_dirty = true;
+            self.set_focus(Some(request.node), true);
+            self.reveals_focus = request.scrolls;
         }
     }
 
@@ -1023,5 +1029,6 @@ impl Ui {
                 let _ = self.focus_manager.blur();
             }
         }
+        self.close_modals(removed);
     }
 }

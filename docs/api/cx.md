@@ -125,6 +125,8 @@ These three signals live as long as the node, whichever component observed it fi
 ## Focus and synthetic input
 
 - `request_focus` (`fn(&mut self, NodeId)`): Moves keyboard focus to the node after the current event, or by the end of the frame when no event is being handled, as when a component mounts.
+- `request_focus_without_scrolling` (`fn(&mut self, NodeId)`): Like `request_focus`, but it does not scroll the node into view.
+- `set_modal` (`fn(&mut self, NodeId)`): Makes the node modal while it is mounted, as a dialog or an open menu needs. Events inside it do not bubble out of it. Tab, the arrow keys and shortcuts stay inside it, keys go to it when nothing has focus, and focus returns to where it was once the node is gone. The last node to ask owns the keyboard.
 - `emit_input` (`fn(&mut self, NodeId, impl Into<String>)`): Fires a DOM `input` event on the node after the current handler. Text fields use it.
 - `emit_change` (`fn(&mut self, NodeId, impl Into<String>)`): Fires a DOM `change` event on the node after the current handler.
 - `emit_submit` (`fn(&mut self, NodeId, impl Into<String>)`): Fires a DOM `submit` event on the node after the current handler.

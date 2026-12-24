@@ -1,10 +1,10 @@
-use geometry::{Point, Size};
+use geometry::{Point, Rect, Size};
 use reactive::{Runtime, Signal};
 use view::{Cx, Element, Kind, NodeId, Styled, bind};
 
 /// The window's frame as seen from a host node, so an overlay mounted anywhere can cover the
-/// whole window: the host's window origin is measured once it is laid out, the window size
-/// follows the root.
+/// whole window: the host's window origin is measured once it is laid out and followed when a
+/// layout moves it, the window size follows the root.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub(crate) struct WindowCover {
     origin: Signal<Point>,
@@ -12,12 +12,20 @@ pub(crate) struct WindowCover {
 }
 
 impl WindowCover {
-    pub(crate) fn track(cx: &mut Cx, host: NodeId) -> Self {
+    /// Tracks the window from `host`, whose own scope observes `host_rect`.
+    pub(crate) fn track(cx: &mut Cx, host: NodeId, host_rect: Signal<Rect>) -> Self {
         let cover = Self {
             origin: cx.signal(Point::ZERO),
             size: cx.signal(Size::ZERO),
         };
         cover.measure(cx, host);
+        let mut tracking = false;
+        cx.effect(move |runtime| {
+            let moved_to = host_rect.get(runtime).origin;
+            if std::mem::replace(&mut tracking, true) {
+                cover.origin.set(runtime, moved_to);
+            }
+        });
         cover
     }
 

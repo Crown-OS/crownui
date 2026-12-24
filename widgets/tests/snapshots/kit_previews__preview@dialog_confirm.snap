@@ -5,11 +5,12 @@ expression: app.snapshot()
 ## semantics
 window @0,0 480x320
   text "Documents" @24,24 75.6x16.8
-  dialog @80,91.2 320x137.6
-    text "Delete 3 items permanently?" @100,111.2 280x16.8
-    text "This cannot be undone." @100,140 280x16.8
-    button "Cancel" [focused] @200,168.8 86x40
-    button "Delete" @294,168.8 86x40
+  scroll_view @0,0 480x320
+    dialog @80,91.2 320x137.6
+      text "Delete 3 items permanently?" @100,111.2 280x16.8
+      text "This cannot be undone." @100,140 280x16.8
+      button "Cancel" [focused] @200,168.8 86x40
+      button "Delete" @294,168.8 86x40
 
 ## layout
 stack @0,0 480x320 p-24 gap-12/12 w-100% h-100%
@@ -18,23 +19,27 @@ stack > kit_dialog[1] @24,24 0x0 absolute
 stack > kit_dialog[1] > show @24,24 0x0 
 stack > kit_dialog[1] > show > kit_dialog_sheet @0,0 480x320 absolute w-480 h-320
 stack > kit_dialog[1] > show > kit_dialog_sheet > stack @0,0 480x320 absolute bg-#0000008c
-stack > kit_dialog[1] > show > kit_dialog_sheet > kit_dialog_panel[1] @80,91.2 320x137.6 p-20 gap-12/12 rounded-14
-stack > kit_dialog[1] > show > kit_dialog_sheet > kit_dialog_panel[1] > stack @80,91.2 320x137.6 absolute bg-#1c1c1fa6 rounded-14
-stack > kit_dialog[1] > show > kit_dialog_sheet > kit_dialog_panel[1] > text[1] @100,111.2 280x16.8 
-stack > kit_dialog[1] > show > kit_dialog_sheet > kit_dialog_panel[1] > text[2] @100,140 280x16.8 
-stack > kit_dialog[1] > show > kit_dialog_sheet > kit_dialog_panel[1] > stack[3] @100,168.8 280x40 flex-row gap-8/8
-stack > kit_dialog[1] > show > kit_dialog_sheet > kit_dialog_panel[1] > stack[3] > spacer @100,168.8 92x40 grow-1
-stack > kit_dialog[1] > show > kit_dialog_sheet > kit_dialog_panel[1] > stack[3] > kit_button[1] @200,168.8 86x40 flex-row pt-0 pr-16 pb-0 pl-16 h-40 rounded-20
-stack > kit_dialog[1] > show > kit_dialog_sheet > kit_dialog_panel[1] > stack[3] > kit_button[1] > stack @200,168.8 86x40 absolute rounded-20
-stack > kit_dialog[1] > show > kit_dialog_sheet > kit_dialog_panel[1] > stack[3] > kit_button[1] > canvas[1] @200,168.8 86x40 absolute
-stack > kit_dialog[1] > show > kit_dialog_sheet > kit_dialog_panel[1] > stack[3] > kit_button[1] > stack[2] @200,168.8 86x40 absolute bg-#191a1bff rounded-20 opacity-0
-stack > kit_dialog[1] > show > kit_dialog_sheet > kit_dialog_panel[1] > stack[3] > kit_button[1] > stack[3] @216,179.8 54x18 flex-row
-stack > kit_dialog[1] > show > kit_dialog_sheet > kit_dialog_panel[1] > stack[3] > kit_button[1] > stack[3] > text @216,179.8 54x18 
-stack > kit_dialog[1] > show > kit_dialog_sheet > kit_dialog_panel[1] > stack[3] > kit_button[2] @294,168.8 86x40 flex-row pt-0 pr-16 pb-0 pl-16 h-40 rounded-20
-stack > kit_dialog[1] > show > kit_dialog_sheet > kit_dialog_panel[1] > stack[3] > kit_button[2] > canvas @294,168.8 86x40 absolute
-stack > kit_dialog[1] > show > kit_dialog_sheet > kit_dialog_panel[1] > stack[3] > kit_button[2] > stack[1] @294,168.8 86x40 absolute bg-#ffffff14 rounded-20 opacity-0
-stack > kit_dialog[1] > show > kit_dialog_sheet > kit_dialog_panel[1] > stack[3] > kit_button[2] > stack[2] @310,179.8 54x18 flex-row
-stack > kit_dialog[1] > show > kit_dialog_sheet > kit_dialog_panel[1] > stack[3] > kit_button[2] > stack[2] > text @310,179.8 54x18 
+stack > kit_dialog[1] > show > kit_dialog_sheet > scroll_view[1] @0,0 480x320 absolute overflow-scroll
+stack > kit_dialog[1] > show > kit_dialog_sheet > scroll_view[1] > stack @0,0 480x320 
+stack > kit_dialog[1] > show > kit_dialog_sheet > scroll_view[1] > stack > kit_dialog_panel @80,91.2 320x137.6 p-20 gap-12/12 rounded-14
+stack > kit_dialog[1] > show > kit_dialog_sheet > scroll_view[1] > stack > kit_dialog_panel > stack @80,91.2 320x137.6 absolute bg-#1c1c1fa6 rounded-14
+stack > kit_dialog[1] > show > kit_dialog_sheet > scroll_view[1] > stack > kit_dialog_panel > text[1] @100,111.2 280x16.8 
+stack > kit_dialog[1] > show > kit_dialog_sheet > scroll_view[1] > stack > kit_dialog_panel > text[2] @100,140 280x16.8 
+stack > kit_dialog[1] > show > kit_dialog_sheet > scroll_view[1] > stack > kit_dialog_panel > stack[3] @100,168.8 280x40 flex-row gap-8/8
+stack > kit_dialog[1] > show > kit_dialog_sheet > scroll_view[1] > stack > kit_dialog_panel > stack[3] > spacer @100,168.8 92x40 grow-1
+stack > kit_dialog[1] > show > kit_dialog_sheet > scroll_view[1] > stack > kit_dialog_panel > stack[3] > kit_button[1] @200,168.8 86x40 flex-row pt-0 pr-16 pb-0 pl-16 h-40 rounded-20
+stack > kit_dialog[1] > show > kit_dialog_sheet > scroll_view[1] > stack > kit_dialog_panel > stack[3] > kit_button[1] > stack @200,168.8 86x40 absolute rounded-20
+stack > kit_dialog[1] > show > kit_dialog_sheet > scroll_view[1] > stack > kit_dialog_panel > stack[3] > kit_button[1] > canvas[1] @200,168.8 86x40 absolute
+stack > kit_dialog[1] > show > kit_dialog_sheet > scroll_view[1] > stack > kit_dialog_panel > stack[3] > kit_button[1] > stack[2] @200,168.8 86x40 absolute bg-#191a1bff rounded-20 opacity-0
+stack > kit_dialog[1] > show > kit_dialog_sheet > scroll_view[1] > stack > kit_dialog_panel > stack[3] > kit_button[1] > stack[3] @216,179.8 54x18 flex-row
+stack > kit_dialog[1] > show > kit_dialog_sheet > scroll_view[1] > stack > kit_dialog_panel > stack[3] > kit_button[1] > stack[3] > text @216,179.8 54x18 
+stack > kit_dialog[1] > show > kit_dialog_sheet > scroll_view[1] > stack > kit_dialog_panel > stack[3] > kit_button[2] @294,168.8 86x40 flex-row pt-0 pr-16 pb-0 pl-16 h-40 rounded-20
+stack > kit_dialog[1] > show > kit_dialog_sheet > scroll_view[1] > stack > kit_dialog_panel > stack[3] > kit_button[2] > canvas @294,168.8 86x40 absolute
+stack > kit_dialog[1] > show > kit_dialog_sheet > scroll_view[1] > stack > kit_dialog_panel > stack[3] > kit_button[2] > stack[1] @294,168.8 86x40 absolute bg-#ffffff14 rounded-20 opacity-0
+stack > kit_dialog[1] > show > kit_dialog_sheet > scroll_view[1] > stack > kit_dialog_panel > stack[3] > kit_button[2] > stack[2] @310,179.8 54x18 flex-row
+stack > kit_dialog[1] > show > kit_dialog_sheet > scroll_view[1] > stack > kit_dialog_panel > stack[3] > kit_button[2] > stack[2] > text @310,179.8 54x18 
+stack > kit_dialog[1] > show > kit_dialog_sheet > scroll_view[1] > show[1] @0,0 480x320 absolute
+stack > kit_dialog[1] > show > kit_dialog_sheet > scroll_view[1] > show[1] > stack @0,0 480x0 
 
 ## frame
 clear #00000000
@@ -47,34 +52,36 @@ layer at 24,24
   layer at -24,-24
     layer
       fill 0,0 480x320 #0000008c
-    layer at 80,91.2
-      shadow 0,0 320x137.6 r14 #00000059 blur24 offset0,8
-      layer clip 0,0 320x137.6 backdrop-blur30
-        fill 0,0 320x137.6 r14 #1c1c1fa6
-        stroke1 0.5,0.5 319x136.6 r13.5 #ffffff14
-      layer at 20,20
-        text "Delete 3 items permanently?" at 0,0
-      layer at 20,48.8
-        text "This cannot be undone." at 0,0
-      layer at 20,77.6
+    layer
+      layer
         layer
-        layer at 100,0
-          layer clip 0,0 86x40 backdrop-blur4
-          layer
-            shadow 0,0 86x40 r20 #0000001a blur4 offset0,4
-            fill 0,0 86x40 r20 gradient(#ffffff0d@0,#ffffff0d@1)
-            stroke1 -0.5,-0.5 87x41 r20.5 #00000099
-            stroke1 0.5,0.5 85x39 r19.5 gradient(#ffffff12@0,#ffffff08@1)
-          layer at 16,11
-            layer
-              text "Cancel" at 0,0
-        layer at 194,0
-          layer
-            shadow 0,0 86x40 r20 #00000003 blur2 offset0,5
-            shadow 0,0 86x40 r20 #0000000a blur2 offset0,3
-            shadow 0,0 86x40 r20 #00000012 blur1 offset0,1
-            shadow 0,0 86x40 r20 #00000014 blur1 offset0,0
-            fill 0,0 86x40 r20 gradient(#ed6464ff@0,#eb5757ff@1)
-          layer at 16,11
-            layer
-              text "Delete" at 0,0
+          layer at 80,91.2
+            shadow 0,0 320x137.6 r14 #00000059 blur24 offset0,8
+            layer clip 0,0 320x137.6 backdrop-blur30
+              fill 0,0 320x137.6 r14 #1c1c1fa6
+              stroke1 0.5,0.5 319x136.6 r13.5 #ffffff14
+            layer at 20,20
+              text "Delete 3 items permanently?" at 0,0
+            layer at 20,48.8
+              text "This cannot be undone." at 0,0
+            layer at 20,77.6
+              layer at 100,0
+                layer clip 0,0 86x40 backdrop-blur4
+                layer
+                  shadow 0,0 86x40 r20 #0000001a blur4 offset0,4
+                  fill 0,0 86x40 r20 gradient(#ffffff0d@0,#ffffff0d@1)
+                  stroke1 -0.5,-0.5 87x41 r20.5 #00000099
+                  stroke1 0.5,0.5 85x39 r19.5 gradient(#ffffff12@0,#ffffff08@1)
+                layer at 16,11
+                  layer
+                    text "Cancel" at 0,0
+              layer at 194,0
+                layer
+                  shadow 0,0 86x40 r20 #00000003 blur2 offset0,5
+                  shadow 0,0 86x40 r20 #0000000a blur2 offset0,3
+                  shadow 0,0 86x40 r20 #00000012 blur1 offset0,1
+                  shadow 0,0 86x40 r20 #00000014 blur1 offset0,0
+                  fill 0,0 86x40 r20 gradient(#ed6464ff@0,#eb5757ff@1)
+                layer at 16,11
+                  layer
+                    text "Delete" at 0,0

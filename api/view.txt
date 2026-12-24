@@ -286,6 +286,7 @@ pub fn view::Cx::register_image(&mut self, u32, u32, alloc::vec::Vec<u8>) -> gra
 pub fn view::Cx::release_image(&mut self, graphics::draw_list::ImageId)
 pub fn view::Cx::release_image_on_cleanup(&mut self, graphics::draw_list::ImageId)
 pub fn view::Cx::request_focus(&mut self, view::NodeId)
+pub fn view::Cx::request_focus_without_scrolling(&mut self, view::NodeId)
 pub fn view::Cx::scale_factor(&self) -> reactive::handles::Signal<f32>
 pub fn view::Cx::set_canvas(&mut self, view::NodeId, impl core::ops::function::FnMut(&mut reactive::runtime::Runtime, geometry::size::Size, &mut graphics::draw_list::DrawList) + 'static)
 pub fn view::Cx::set_checked(&mut self, view::NodeId, core::option::Option<bool>)
@@ -296,6 +297,7 @@ pub fn view::Cx::set_image(&mut self, view::NodeId, graphics::draw_list::ImageId
 pub fn view::Cx::set_keyboard_interactivity(&mut self, windowing::layer::KeyboardInteractivity)
 pub fn view::Cx::set_layer_exclusive_zone(&mut self, i32)
 pub fn view::Cx::set_layer_height(&mut self, windowing::layer::LayerExtent)
+pub fn view::Cx::set_modal(&mut self, view::NodeId)
 pub fn view::Cx::set_role(&mut self, view::NodeId, semantics::node::Role)
 pub fn view::Cx::set_text(&mut self, view::NodeId, impl view::IntoProp<alloc::string::String>)
 pub fn view::Cx::start_drag(&mut self, windowing::drag::DragSource, impl core::ops::function::FnOnce(&mut view::Cx, windowing::drag::DragOutcome) + 'static) -> bool

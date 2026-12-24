@@ -1,4 +1,4 @@
-mod focus_trap;
+mod initial_focus;
 mod kind;
 mod metrics;
 mod options;

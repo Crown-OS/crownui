@@ -1,9 +1,7 @@
-use input::{Key, NamedKey};
-use reactive::Signal;
 use semantics::Role;
-use view::{Cx, Element, Kind, Listener, NodeId, Semantic, StyleProp, Styled, ViewSeq};
+use view::{Cx, Element, Kind, Listener, NodeId, StyleProp, Styled, ViewSeq};
 
-use super::{focus_trap::FocusTrap, metrics::*};
+use super::{initial_focus::first_focusable, metrics::*};
 use crate::{
     kit::{INTER_FAMILY, TEXT_SIZE, use_theme},
     util::{glass::glass_surface, spring, themed::bind_themed_style},
@@ -12,7 +10,6 @@ use crate::{
 /// The kind behind the card a [`dialog`](super::dialog) shows.
 pub struct DialogPanelKind<C> {
     content: C,
-    open: Signal<bool>,
 }
 
 impl<C: ViewSeq> Kind for DialogPanelKind<C> {
@@ -20,40 +17,23 @@ impl<C: ViewSeq> Kind for DialogPanelKind<C> {
 
     fn mount(self, cx: &mut Cx, node: NodeId) {
         let theme = use_theme(cx);
-        let open = self.open;
         cx.set_role(node, Role::Dialog);
         let plate = glass_surface(cx, node, theme, RADIUS);
         bind_themed_style(cx, node, theme, |theme| {
             StyleProp::TextColor(theme.text.body)
         });
         cx.set_children(node, (plate, self.content));
-        let trap = FocusTrap::install(cx, node);
+        let first = first_focusable(cx.tree(), node);
+        cx.request_focus_without_scrolling(first.unwrap_or(node));
         cx.add_listener(
             node,
-            Listener::KeyDown(Box::new(move |cx, event| {
-                let modifiers = event.modifiers;
-                match event.key {
-                    Key::Named(NamedKey::Escape) => open.set(cx, false),
-                    Key::Named(NamedKey::Tab)
-                        if !(modifiers.ctrl_key || modifiers.alt_key || modifiers.meta_key) =>
-                    {
-                        trap.cycle(cx, modifiers.shift_key);
-                    }
-                    _ => return,
-                }
-                event.prevent_default();
-                event.stop_propagation();
-            })),
+            Listener::PointerDown(Box::new(|_, event| event.stop_propagation())),
         );
     }
 }
 
-pub(super) fn dialog_panel<C: ViewSeq>(
-    content: C,
-    open: Signal<bool>,
-) -> Element<DialogPanelKind<C>> {
-    Element::new(DialogPanelKind { content, open })
-        .focusable(true)
+pub(super) fn dialog_panel<C: ViewSeq>(content: C) -> Element<DialogPanelKind<C>> {
+    Element::new(DialogPanelKind { content })
         .flex_col()
         .gap(GAP)
         .p(PADDING)

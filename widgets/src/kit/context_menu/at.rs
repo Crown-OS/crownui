@@ -92,6 +92,7 @@ where
             mut items,
         } = self;
         cx.set_default_style(node, StyleProp::Position(layouting::Position::Absolute));
+        let rect = cx.observe_rect(node);
         cx.set_children(
             node,
             show(
@@ -99,7 +100,7 @@ where
                 move || {
                     let items = items();
                     component(move |cx| {
-                        let cover = WindowCover::track(cx, node);
+                        let cover = WindowCover::track(cx, node, rect);
                         cover.fill(
                             Element::new(ContextMenuLayerKind {
                                 position,

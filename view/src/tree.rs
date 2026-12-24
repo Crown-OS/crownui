@@ -10,6 +10,7 @@ use smallvec::SmallVec;
 use crate::{
     PointerEvents,
     dirty::DirtyQueues,
+    modal::Modal,
     node::{ElementNode, NodeContent, NodeId},
 };
 
@@ -36,6 +37,8 @@ pub struct ElementTree {
     pub(crate) material_nodes: Vec<NodeId>,
     /// Nodes by their shortcut, letters lowercased, so a key press finds its target directly.
     shortcuts: FxHashMap<Keybind, SmallVec<[NodeId; 1]>>,
+    /// Nodes that own the keyboard, the one on top last.
+    pub(crate) modals: Vec<Modal>,
     /// Nodes painted in the top layer, hit-tested before everything else.
     top_layer_nodes: Vec<NodeId>,
     /// Nodes whose window rect moved outside a layout pass (scrolling), for semantics to follow.
@@ -181,12 +184,13 @@ impl ElementTree {
             modifiers: event.modifiers,
         });
         self.shortcuts.get(&pressed)?.iter().copied().find(|node| {
-            self.nodes.get(*node).is_some_and(|element| {
-                !element.disabled
-                    && element
-                        .shortcut
-                        .is_some_and(|keybind| keybind.matches(event))
-            })
+            self.takes_keys(*node)
+                && self.nodes.get(*node).is_some_and(|element| {
+                    !element.disabled
+                        && element
+                            .shortcut
+                            .is_some_and(|keybind| keybind.matches(event))
+                })
         })
     }
 

@@ -15,6 +15,7 @@ use crate::{
     close_requests::CloseRequests,
     color_scheme::ColorScheme,
     element::Kind,
+    focus_request::FocusRequest,
     handler::{Dispatchable, Listener, ListenerKind},
     modifier::{Modifier, SemanticProp, Variant, VariantProp},
     node::{CanvasContent, ElementNode, HitTesting, NodeContent, TextContent},
@@ -55,7 +56,7 @@ pub struct Cx {
     pub(crate) frame_transaction: Option<Transaction>,
     pub(crate) color_scheme: Signal<ColorScheme>,
     pub(crate) tasks: Tasks,
-    pub(crate) focus_request: Option<NodeId>,
+    pub(crate) focus_request: Option<FocusRequest>,
     pub(crate) deferred: Vec<(NodeId, Dispatchable)>,
     pub(crate) image_uploads: Vec<ImageUpload>,
     pub(crate) image_releases: Vec<graphics::ImageId>,
@@ -231,7 +232,19 @@ impl Cx {
     /// Moves keyboard focus to `node` after the current event, or by the end of the frame when
     /// no event is being handled, as when a component mounts.
     pub fn request_focus(&mut self, node: NodeId) {
-        self.focus_request = Some(node);
+        self.focus_request = Some(FocusRequest {
+            node,
+            scrolls: true,
+        });
+    }
+
+    /// Like [`request_focus`](Self::request_focus), but leaves every scroll position alone, as
+    /// a dialog that is taller than the window needs to open at its top.
+    pub fn request_focus_without_scrolling(&mut self, node: NodeId) {
+        self.focus_request = Some(FocusRequest {
+            node,
+            scrolls: false,
+        });
     }
 
     /// Puts `text` on the system clipboard.

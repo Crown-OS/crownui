@@ -47,7 +47,9 @@ vstack((
 While the dialog is open:
 
 - Focus moves into the card, and Tab and Shift+Tab cycle through the focusable views inside it.
-- Escape sets `open` to false.
+- Shortcuts, clicks and scrolling do not reach the page behind it.
+- Escape sets `open` to false, and focus returns to the view that had it before.
+- Content taller than the window scrolls.
 - A press on the scrim sets `open` to false. Turn that off with `.dismiss_on_scrim(false)` for a dialog the user must answer.
 
 The content closure builds the card's views when the dialog opens. Your buttons close it by setting the same signal to false.

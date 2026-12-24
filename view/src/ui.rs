@@ -67,7 +67,7 @@ pub struct Ui {
     /// The semantic tree has been built at least once, so moved nodes can patch it in place.
     semantics_built: bool,
     /// The focus manager's Tab order is stale.
-    focusables_dirty: bool,
+    pub(crate) focusables_dirty: bool,
     pub(crate) layout_needed: bool,
     viewport: Size,
     /// The viewport changed since the last frame, so the frames it moves land without animating.
@@ -669,7 +669,7 @@ impl Ui {
         }
         self.focusables_dirty = false;
         let mut ordered: Vec<(NodeId, Rect)> = Vec::new();
-        let mut unvisited: Vec<NodeId> = self.cx.tree.root().into_iter().collect();
+        let mut unvisited: Vec<NodeId> = self.cx.tree.keyboard_root().into_iter().collect();
         while let Some(id) = unvisited.pop() {
             let Some(element) = self.cx.tree.get(id).filter(|element| element.is_shown()) else {
                 continue;
@@ -781,8 +781,8 @@ impl Ui {
             }
             UiAction::PressKey { keybind } => self.press(*keybind),
             UiAction::Scroll { delta } => {
-                let ancestors: Vec<NodeId> = self.cx.tree.ancestors(node).collect();
-                self.scroll_nearest(&ancestors, *delta, true);
+                let path = self.cx.tree.event_path(node);
+                self.scroll_nearest(&path, *delta, true);
             }
             UiAction::Drag { to } => {
                 let start = input::PointerEvent::mouse(center);
