@@ -1,4 +1,8 @@
-use std::{any::Any, collections::HashMap, time::Duration};
+use std::{
+    any::Any,
+    collections::{BTreeSet, HashMap},
+    time::Duration,
+};
 
 use geometry::{Rect, Size};
 use gesture::FocusManager;
@@ -74,7 +78,8 @@ pub struct Ui {
     viewport_resized: bool,
     semantics: SemanticTree,
     semantic_index: HashMap<SemanticId, NodeId>,
-    pending_diff: Option<SemanticDiff>,
+    /// Semantic nodes that changed, appeared or went away since the diff was last taken.
+    changed_semantics: BTreeSet<SemanticId>,
     removed_for_render: Vec<(NodeKey, Option<(crate::style::Visual, motion::Transaction)>)>,
     sent_cursor: Option<CursorIcon>,
     sent_material: Option<(Option<Material>, Vec<MaterialShape>)>,
@@ -114,7 +119,7 @@ impl Ui {
             viewport_resized: false,
             semantics: SemanticTree::new(),
             semantic_index: HashMap::new(),
-            pending_diff: None,
+            changed_semantics: BTreeSet::new(),
             removed_for_render: Vec::new(),
             sent_cursor: None,
             sent_material: None,
@@ -523,27 +528,19 @@ impl Ui {
             return;
         }
         let viewport = Rect::new(geometry::Point::ZERO, self.viewport);
-        let mut changed = false;
         for id in moved {
             let Some(element) = self.cx.tree.get(*id) else {
                 continue;
             };
             let bounds = element.geometry.window_rect;
             let offscreen = viewport.intersection(bounds).is_none();
-            if let Some(node) = self
+            if self
                 .semantics
                 .update_bounds(element.semantic_id, bounds, offscreen)
+                .is_some()
             {
-                self.pending_diff
-                    .get_or_insert_with(SemanticDiff::default)
-                    .updated
-                    .push(node.clone());
-                changed = true;
+                self.changed_semantics.insert(element.semantic_id);
             }
-        }
-        if changed && let Some(diff) = &mut self.pending_diff {
-            diff.root = self.semantics.root();
-            diff.revision = self.semantics.revision();
         }
     }
 
@@ -663,9 +660,8 @@ impl Ui {
             .iter()
             .map(|(id, element)| (element.semantic_id, id))
             .collect();
-        if !diff.updated.is_empty() || !diff.removed.is_empty() {
-            self.pending_diff = Some(diff);
-        }
+        let updated = diff.updated.iter().map(|node| node.id);
+        self.changed_semantics.extend(updated.chain(diff.removed));
     }
 
     /// Rebuilds the focus manager's Tab order when nodes moved, appeared or went away.
@@ -706,7 +702,21 @@ impl Ui {
         if self.semantics_dirty {
             self.refresh_semantics();
         }
-        self.pending_diff.take()
+        if self.changed_semantics.is_empty() {
+            return None;
+        }
+        let mut diff = SemanticDiff {
+            root: self.semantics.root(),
+            revision: self.semantics.revision(),
+            ..SemanticDiff::default()
+        };
+        for id in std::mem::take(&mut self.changed_semantics) {
+            match self.semantics.get(id) {
+                Some(node) => diff.updated.push(node.clone()),
+                None => diff.removed.push(id),
+            }
+        }
+        Some(diff)
     }
 
     /// The focused element's semantic id.
