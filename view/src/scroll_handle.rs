@@ -142,6 +142,13 @@ impl ScrollHandle {
         cx.follow_size(viewport, self.size);
         cx.follow_size(content, self.content);
         let offset = self.offset;
+        cx.effect(move |runtime| {
+            let (size, content) = (self.size.get(runtime), self.content.get(runtime));
+            if size.height > 0.0 && content.height > 0.0 {
+                let offset = offset.with_untracked(runtime, |offset| *offset);
+                self.scroll_to_offset(runtime, offset);
+            }
+        });
         cx.bind_style(viewport, move |runtime| {
             StyleProp::ContentOffset(offset.get(runtime))
         });
