@@ -91,7 +91,7 @@ Each window gets its own `crownui-render` thread. It receives five kinds of mess
 | `AnimationFrames` | Tells the render thread to wake the UI thread now, for a report it may have missed, and after each frame. |
 | `Shutdown` | Ends the thread. |
 
-The loop sleeps on the channel while there is nothing to draw. When a batch arrives or an animation runs, it waits for the display, drains any messages that came in meanwhile, samples the time, prepares the frame and presents it:
+The loop sleeps on the channel while there is nothing to draw. An animation inside a hidden or fully transparent node does not count until something shows it. When a batch arrives or an animation runs, it waits for the display, drains any messages that came in meanwhile, samples the time, prepares the frame and presents it:
 
 ```rust
 let now = clock.next(epoch.elapsed() + Duration::from_millis(1), timing);

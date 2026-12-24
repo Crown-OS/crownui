@@ -23,6 +23,8 @@ pub(crate) struct RenderNode {
     pub(crate) painted: Painted,
     /// Whether the node is in [`RenderTree::active`].
     active: bool,
+    /// Whether it animates where nothing shows it, inside a hidden or transparent ancestor.
+    asleep: bool,
     /// Where the node and its descendants drew when last composed, in its own coordinates;
     /// `None` once anything inside changed, or when a top-layer descendant draws elsewhere.
     pub(crate) subtree: Option<Painted>,
@@ -49,6 +51,7 @@ impl RenderNode {
             has_list: false,
             painted: Painted::Nothing,
             active: false,
+            asleep: false,
             subtree: None,
             nearby: None,
             cached_at: 0,
@@ -217,6 +220,7 @@ impl RenderTree {
     /// The node at `key`, created if new, queued for the next frame to tick and re-record.
     fn touch(&mut self, key: NodeKey) -> &mut RenderNode {
         let node = self.nodes.entry(key).or_insert_with(RenderNode::new);
+        node.asleep = false;
         if !node.active {
             node.active = true;
             self.active.push(key);
@@ -370,7 +374,6 @@ impl RenderTree {
                 exited.push(*key);
                 return false;
             }
-            stats.animating |= moving;
             node.active = moving;
             let values = node.values.current();
             let size = node.frame.current().size;
@@ -415,15 +418,27 @@ impl RenderTree {
         let clear_color = self.clear_color;
         let composition = compose::compose(self, clear_color);
         stats.composite_ops = composition.ops.len();
+        self.rest_unseen_animations();
+        stats.animating = self.is_animating();
         (composition, stats)
     }
 
-    /// Whether any value is still animating.
+    /// Lets animations that were not composed go on without frames of their own. A change that
+    /// shows them draws one, and the time they are at does not depend on frames.
+    fn rest_unseen_animations(&mut self) {
+        for key in &self.active {
+            if let Some(node) = self.nodes.get_mut(key) {
+                node.asleep = !node.exiting && node.cached_at != self.tick;
+            }
+        }
+    }
+
+    /// Whether any value that can show is still animating.
     pub fn is_animating(&self) -> bool {
         self.active.iter().any(|key| {
-            self.nodes
-                .get(key)
-                .is_some_and(|node| node.frame.is_animating() || node.values.is_animating())
+            self.nodes.get(key).is_some_and(|node| {
+                !node.asleep && (node.frame.is_animating() || node.values.is_animating())
+            })
         })
     }
 
