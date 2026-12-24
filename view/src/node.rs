@@ -244,6 +244,12 @@ impl ElementNode {
             .any(|listener| listener.kind() == kind)
     }
 
+    /// Whether the node itself takes part in the UI. Neither it nor its descendants do when it is
+    /// hidden or displays nothing.
+    pub(crate) fn is_shown(&self) -> bool {
+        !self.visual.hidden && self.style.layout.display != layouting::Display::None
+    }
+
     /// Whether keyboard focus can land on this node.
     pub fn is_focusable(&self) -> bool {
         !self.disabled

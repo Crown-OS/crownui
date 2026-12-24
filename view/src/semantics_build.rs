@@ -35,7 +35,7 @@ impl ElementTree {
         let Some(element) = self.get(id) else {
             return;
         };
-        if element.visual.hidden {
+        if !element.is_shown() {
             return;
         }
         let role = element.semantics.role.unwrap_or(element.role);
@@ -129,7 +129,7 @@ impl ElementTree {
         let mut parts = Vec::new();
         let mut stack = vec![id];
         while let Some(current) = stack.pop() {
-            let Some(element) = self.get(current) else {
+            let Some(element) = self.get(current).filter(|element| element.is_shown()) else {
                 continue;
             };
             // A tooltip describes its anchor; its text is not part of the anchor's name.

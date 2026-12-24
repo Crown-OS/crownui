@@ -39,7 +39,7 @@ window @0,0 0x0
 
 The `Ui` builds the semantic tree from the element tree. It starts with a `Window` node and walks the elements:
 
-- Hidden elements and their subtrees are left out.
+- Hidden and `display_none` elements and their subtrees are left out.
 - A plain container with the `Group` role, no label, no interactive listener, no focus and no scrolling is flattened. Its children attach to its parent. Layout stacks do not clutter the tree.
 - An element with a click, double click, context menu, long press, drag or input listener counts as interactive. A `Group` that is interactive becomes a `Button`.
 - The name comes from `.label(..)` when set, from the element's own text, or, for interactive and named roles, from the text inside it.

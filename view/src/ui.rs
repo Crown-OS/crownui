@@ -674,14 +674,17 @@ impl Ui {
             return;
         }
         self.focusables_dirty = false;
-        let focusables: Vec<(NodeId, Rect)> = self
-            .cx
-            .tree
-            .iter()
-            .filter(|(_, element)| element.is_focusable() && !element.visual.hidden)
-            .map(|(id, element)| (id, element.geometry.window_rect))
-            .collect();
-        let mut ordered = focusables;
+        let mut ordered: Vec<(NodeId, Rect)> = Vec::new();
+        let mut unvisited: Vec<NodeId> = self.cx.tree.root().into_iter().collect();
+        while let Some(id) = unvisited.pop() {
+            let Some(element) = self.cx.tree.get(id).filter(|element| element.is_shown()) else {
+                continue;
+            };
+            if element.is_focusable() {
+                ordered.push((id, element.geometry.window_rect));
+            }
+            unvisited.extend(element.children.iter().rev().copied());
+        }
         ordered.sort_by(|(_, a), (_, b)| {
             a.min_y()
                 .total_cmp(&b.min_y())
