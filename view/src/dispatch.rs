@@ -1,4 +1,4 @@
-use std::{collections::HashMap, time::Duration};
+use std::{collections::HashMap, ops::Range, time::Duration};
 
 use geometry::{Point, Size, Vector};
 use gesture::{
@@ -110,6 +110,18 @@ fn scrolled_offset(element: &ElementNode, delta: Vector) -> Vector {
         (current.x + delta.x).clamp(0.0, max.x),
         (current.y + delta.y).clamp(0.0, max.y),
     )
+}
+
+/// The shortest scroll along one axis that shows as much of `target` in `view` as fits.
+fn distance_into_view(target: Range<f32>, view: Range<f32>) -> f32 {
+    let (from_start, from_end) = (target.start - view.start, target.end - view.end);
+    if from_start * from_end <= 0.0 {
+        0.0
+    } else if from_start.abs() < from_end.abs() {
+        from_start
+    } else {
+        from_end
+    }
 }
 
 /// Input routing state owned by [`Ui`].
@@ -839,7 +851,7 @@ impl Ui {
         if let Some(change) = self.focus_manager.handle_key(event) {
             let target = self.focus_manager.focused();
             let _ = change;
-            self.set_focus(target, true);
+            self.focus_and_reveal(target);
         }
     }
 
@@ -944,10 +956,41 @@ impl Ui {
         self.mark_semantics_dirty();
     }
 
+    /// Moves keyboard focus to `target` and has the next layout scroll it into view: a node that
+    /// was just mounted has no place yet.
+    pub(crate) fn focus_and_reveal(&mut self, target: Option<NodeId>) {
+        self.set_focus(target, true);
+        self.reveals_focus = true;
+    }
+
+    /// Scrolls every container around the focused node as little as needed to show it.
+    pub(crate) fn reveal_focused(&mut self) {
+        let Some(focused) = self.focused else {
+            return;
+        };
+        let ancestors: Vec<NodeId> = self.cx.tree.ancestors(focused).skip(1).collect();
+        for ancestor in ancestors {
+            let (Some(target), Some(container)) =
+                (self.cx.tree.get(focused), self.cx.tree.get(ancestor))
+            else {
+                return;
+            };
+            if container.style.layout.overflow != Overflow::Scroll {
+                continue;
+            }
+            let (shown, view) = (target.geometry.window_rect, container.geometry.window_rect);
+            let delta = Vector::new(
+                distance_into_view(shown.min_x()..shown.max_x(), view.min_x()..view.max_x()),
+                distance_into_view(shown.min_y()..shown.max_y(), view.min_y()..view.max_y()),
+            );
+            self.scroll_container_by(ancestor, delta, false);
+        }
+    }
+
     pub(crate) fn apply_focus_request(&mut self) {
         let requested = self.cx.focus_request.take();
         if let Some(node) = requested.filter(|node| self.cx.tree.get(*node).is_some()) {
-            self.set_focus(Some(node), true);
+            self.focus_and_reveal(Some(node));
         }
     }
 

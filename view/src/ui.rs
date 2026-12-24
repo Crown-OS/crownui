@@ -61,6 +61,8 @@ pub struct Ui {
     pub(crate) focused: Option<NodeId>,
     /// What to focus when the window regains focus, and whether it shows a focus ring.
     focus_on_return: Option<(NodeId, bool)>,
+    /// The next layout scrolls the focused node into view.
+    pub(crate) reveals_focus: bool,
     pub(crate) semantics_dirty: bool,
     /// The semantic tree has been built at least once, so moved nodes can patch it in place.
     semantics_built: bool,
@@ -103,6 +105,7 @@ impl Ui {
             focus_manager: FocusManager::default(),
             focused: None,
             focus_on_return: None,
+            reveals_focus: false,
             semantics_dirty: true,
             semantics_built: false,
             focusables_dirty: true,
@@ -424,6 +427,7 @@ impl Ui {
         self.layout_needed
             || self.cx.has_pending()
             || self.cx.focus_request.is_some()
+            || self.reveals_focus
             || self.cx.keyboard_interactivity != self.sent_keyboard
             || self.cx.tree.has_dirty()
     }
@@ -442,6 +446,9 @@ impl Ui {
             self.layout_pass(layout, text);
         }
         self.apply_focus_request();
+        if std::mem::take(&mut self.reveals_focus) {
+            self.reveal_focused();
+        }
         let scrolled = std::mem::take(&mut self.cx.tree.moved_outside_layout);
         if !scrolled.is_empty() {
             self.focusables_dirty = true;
@@ -750,12 +757,12 @@ impl Ui {
                 let pointer = input::PointerEvent::mouse(center);
                 self.update_hover(center, &pointer);
             }
-            UiAction::Focus => self.set_focus(Some(node), true),
+            UiAction::Focus => self.focus_and_reveal(Some(node)),
             UiAction::TypeText { text } => {
                 if secure {
                     return Err(ActionError::Secure(path));
                 }
-                self.set_focus(Some(node), true);
+                self.focus_and_reveal(Some(node));
                 self.text_input(&input::TextInputEvent::Commit(text.clone()), true);
             }
             UiAction::PressKey { keybind } => self.press(*keybind),
