@@ -23,12 +23,15 @@ pub struct ImpellerTextLayout {
 
 impl ImpellerTextLayout {
     /// `width_is_layout_width` reports the paragraph width instead of the widest line, for text
-    /// whose lines are positioned relative to it (centered, trailing, justified or RTL).
+    /// whose lines are positioned relative to it (centered, trailing, justified or RTL). Spaces
+    /// at the end of a line count only when nothing breaks the text, so a caret can follow them.
     pub(crate) fn new(paragraph: Paragraph, text_len: usize, width_is_layout_width: bool) -> Self {
         let line_count = paragraph.get_line_count() as usize;
         let layout_width = paragraph.get_max_width();
         let width = if width_is_layout_width && layout_width.is_finite() {
             layout_width
+        } else if layout_width.is_infinite() {
+            paragraph.get_max_intrinsic_width()
         } else {
             widest_line(&paragraph, line_count)
         };

@@ -154,6 +154,14 @@ mod tests {
     }
 
     #[test]
+    fn unbroken_text_is_as_wide_as_its_trailing_spaces() {
+        let mut text = ImpellerTextSystem::new();
+        let mut width = |sample: &str| text.layout(sample, &body_style(), None).size().width;
+        assert!(width("one ") > width("one"));
+        assert!((width("one ") + width("two") - width("one two")).abs() < 1.0);
+    }
+
+    #[test]
     fn styles_change_shaping() {
         let mut text = ImpellerTextSystem::new();
         let regular = text.layout(GREETING, &body_style(), None).size();
