@@ -81,6 +81,8 @@ pub struct RenderTree {
     pending_image_releases: Vec<graphics::ImageId>,
     clear_color: Color,
     frame: u64,
+    /// Ops of the last composed frame, which the next one is about as long as.
+    pub(crate) composed_ops: usize,
 }
 
 impl Default for RenderTree {
@@ -101,6 +103,7 @@ impl RenderTree {
             pending_image_releases: Vec::new(),
             clear_color,
             frame: 0,
+            composed_ops: 0,
         }
     }
 

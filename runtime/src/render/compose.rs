@@ -24,7 +24,7 @@ struct Composer<'a> {
 /// its own boundary draws first, then children inside its clip and scroll offset. Top-layer
 /// subtrees paint last, in window space, so no ancestor clips them.
 pub(crate) fn compose(tree: &mut RenderTree, clear_color: geometry::Color) -> Composition {
-    let capacity = tree.nodes.len() * 3;
+    let capacity = tree.composed_ops;
     tree.tick += 1;
     let mut composer = Composer {
         tree,
@@ -50,10 +50,9 @@ pub(crate) fn compose(tree: &mut RenderTree, clear_color: geometry::Color) -> Co
         composer.ops.push(CompositeOp::PopLayer);
         next += 1;
     }
-    Composition {
-        clear_color,
-        ops: composer.ops,
-    }
+    let ops = composer.ops;
+    tree.composed_ops = ops.len();
+    Composition { clear_color, ops }
 }
 
 /// Where `node` sits in its parent: its frame, transform and transform origin, then its
@@ -121,6 +120,15 @@ impl Composer<'_> {
         let node = self.tree.nodes.get(&child)?;
         let painted = placed(node.subtree?, placement(node));
         (painted.clipped(visible) == Painted::Nothing).then_some(painted)
+    }
+
+    /// The children of `key`, out of the tree while composing them borrows it.
+    fn take_children(&mut self, key: NodeKey) -> Vec<NodeKey> {
+        self.tree
+            .nodes
+            .get_mut(&key)
+            .map(|node| std::mem::take(&mut node.children))
+            .unwrap_or_default()
     }
 
     /// Composes `key`'s subtree, of which ancestors' clips let through `visible` (in its parent's
@@ -229,18 +237,20 @@ impl Composer<'_> {
                 values.content_offset,
             );
             let children_opacity = opacity * parent_opacity;
-            let mut children: Vec<NodeKey> = node.children.clone();
+            let children = self.take_children(key);
             let z_index = |child: &NodeKey| {
                 self.tree
                     .nodes
                     .get(child)
                     .map_or(0, |child| child.visual.z_index)
             };
-            if children.iter().any(|child| z_index(child) != 0) {
-                children.sort_by_key(z_index);
-            }
+            let by_z_index = children.iter().any(|child| z_index(child) != 0).then(|| {
+                let mut sorted = children.clone();
+                sorted.sort_by_key(z_index);
+                sorted
+            });
             let mut children_painted = Painted::Nothing;
-            for child in children {
+            for &child in by_z_index.as_ref().unwrap_or(&children) {
                 if self
                     .tree
                     .nodes
@@ -265,6 +275,9 @@ impl Composer<'_> {
                         children_visible,
                     ));
                 }
+            }
+            if let Some(node) = self.tree.nodes.get_mut(&key) {
+                node.children = children;
             }
             let mut children_painted = children_painted.transformed(scroll);
             if let Some((rect, radii)) = clip {
