@@ -2,10 +2,11 @@ use crowntest::{Role, TestApp, role, text as text_query};
 use geometry::{Point, Vector};
 use input::{AxisSource, Modifiers, WheelDelta, WheelEvent};
 use std::time::Duration;
-use view::{Listeners, Semantic, Styled, bind, component};
+use view::{Listeners, ScrollHandle, Semantic, Styled, bind, component};
 use widgets::{
+    ScrollOptions,
     kit::{SliderOptions, Theme, provide_theme, slider},
-    text, vstack,
+    scroll_view, text, vstack,
 };
 use windowing::WindowEvent;
 
@@ -274,4 +275,57 @@ fn a_composed_frame_matches_its_snapshot() {
             .gap(8.0)
     }));
     insta::assert_snapshot!(settled_frame(&mut app));
+}
+
+fn slider_on_a_page(step: f32) -> TestApp {
+    TestApp::new(component(move |cx| {
+        provide_theme(cx, Theme::dark());
+        let value = cx.signal(50.0);
+        let scroll = ScrollHandle::new(cx);
+        scroll_view(
+            vstack((
+                slider(value).range(0.0, 100.0).step(step),
+                text(bind(move |runtime| format!("Value {}", value.get(runtime)))),
+                text(bind(move |runtime| {
+                    format!("Scrolled {}", scroll.offset().get(runtime).y)
+                })),
+                vstack(()).h(2000.0),
+            ))
+            .p(24.0),
+        )
+        .scroll_handle(scroll)
+        .flex_1()
+    }))
+}
+
+fn wheel_over_slider(app: &mut TestApp, delta: WheelDelta, source: AxisSource) {
+    let position = app.find(role(Role::Slider)).bounds.center();
+    app.deliver(WindowEvent::Wheel(WheelEvent {
+        delta,
+        position,
+        modifiers: Modifiers::NONE,
+        source,
+        stop: false,
+        timestamp: Duration::ZERO,
+    }));
+}
+
+#[test]
+fn a_wheel_notch_that_moves_the_slider_leaves_the_page_where_it_is() {
+    let mut app = slider_on_a_page(5.0);
+    let notch = WheelDelta::Lines(Vector::new(0.0, 1.0));
+    wheel_over_slider(&mut app, notch, AxisSource::Wheel);
+    app.settle();
+    assert_ne!(value_of(&mut app), 50.0);
+    assert!(app.exists(text_query("Scrolled 0")));
+}
+
+#[test]
+fn small_touchpad_moves_add_up_to_whole_steps() {
+    let mut app = slider_on_a_page(5.0);
+    let pixel = WheelDelta::Pixels(Vector::new(0.0, 1.0));
+    for _ in 0..21 {
+        wheel_over_slider(&mut app, pixel, AxisSource::Finger);
+    }
+    assert_eq!(value_of(&mut app), 80.0);
 }

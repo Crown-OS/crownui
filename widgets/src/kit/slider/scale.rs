@@ -57,6 +57,14 @@ impl SliderScale {
         self.settle(value + steps * self.keyboard_step())
     }
 
+    /// The part of `steps` that moves the value: a stepped scale only moves by whole steps.
+    pub(super) fn whole_steps(self, steps: f32) -> f32 {
+        match self.step {
+            Some(step) if step > 0.0 => steps.trunc(),
+            _ => steps,
+        }
+    }
+
     pub(super) fn after_key(self, value: f32, key: NamedKey, shift: bool) -> Option<f32> {
         let arrow = if shift { SHIFT_MULTIPLIER } else { 1.0 };
         let next = match key {
