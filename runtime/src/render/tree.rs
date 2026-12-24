@@ -324,26 +324,11 @@ impl RenderTree {
     ) -> (Composition, RenderStats) {
         self.frame += 1;
         let mut active = std::mem::take(&mut self.active);
-        let finished: Vec<NodeKey> = active
-            .iter()
-            .copied()
-            .filter(|key| {
-                self.nodes
-                    .get(key)
-                    .is_some_and(|node| node.exiting && !node.values.is_animating())
-            })
-            .collect();
-        for key in finished {
-            self.remove_subtree(key, renderer);
-        }
         for key in &active {
             self.forget_subtree(*key);
         }
-        self.flush_releases(renderer);
-        let mut stats = RenderStats {
-            nodes: self.nodes.len(),
-            ..RenderStats::default()
-        };
+        let mut stats = RenderStats::default();
+        let mut exited = Vec::new();
         let mut list = DrawList::new();
         active.retain(|key| {
             let Some(node) = self.nodes.get_mut(key) else {
@@ -352,8 +337,12 @@ impl RenderTree {
             let moving_frame = node.frame.tick(now);
             let moving_values = node.values.tick(now);
             let moving = moving_frame || moving_values;
+            if node.exiting && !moving_values {
+                exited.push(*key);
+                return false;
+            }
             stats.animating |= moving;
-            node.active = moving || node.exiting;
+            node.active = moving;
             let values = node.values.current();
             let size = node.frame.current().size;
             let paint_changed = node
@@ -381,6 +370,11 @@ impl RenderTree {
             node.active
         });
         self.active = active;
+        for key in exited {
+            self.remove_subtree(key, renderer);
+        }
+        self.flush_releases(renderer);
+        stats.nodes = self.nodes.len();
         let clear_color = self.clear_color;
         let composition = compose::compose(self, clear_color);
         stats.composite_ops = composition.ops.len();
