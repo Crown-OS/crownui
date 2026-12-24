@@ -138,7 +138,7 @@ insta::assert_snapshot!(app.snapshot());
 
 Building the semantic tree walks every element, so it runs on demand. Any frame that sends render ops marks the tree stale. It is rebuilt the next time something reads it: `semantic_tree()`, `take_semantic_diff()` or `perform`. When layout moves nodes, the `Ui` patches their bounds in place with `SemanticTree::update_bounds`. That patch only spares a rebuild in a frame that sends no render ops. A scroll sends the new offset as a render op, so the next reader rebuilds the tree anyway.
 
-A rebuild compares the new tree with the old one. `take_semantic_diff()` returns every node that was updated or removed since the last call, however many rebuilds and scrolls happened in between, as a `SemanticDiff`. The accessibility bridge sends only that diff to AccessKit.
+A rebuild compares the new tree with the old one. `take_semantic_diff()` returns every node that was updated or removed since the last call, however many rebuilds and scrolls happened in between, as a `SemanticDiff`. The accessibility bridge sends only that diff to AccessKit, and reads nothing while no assistive technology listens.
 
 ## The consumers
 
