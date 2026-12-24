@@ -26,6 +26,10 @@ use crate::{
     view::ViewSeq,
 };
 
+/// Rounds of flushing and rebuilding after which the views are taken for a cycle. Views that open
+/// one another need one round each.
+const MAX_REBUILD_ROUNDS: usize = 256;
+
 /// A deferred change produced by reactive effects and applied to the tree after each flush.
 pub(crate) enum Command {
     Style(NodeId, StyleProp),
@@ -858,20 +862,26 @@ impl Cx {
         }
     }
 
-    /// Applies every queued command until effects stop producing new ones.
+    /// Applies every queued command until effects stop producing new ones, or until views have
+    /// kept rebuilding for [`MAX_REBUILD_ROUNDS`].
     pub(crate) fn apply_pending(&mut self) {
-        loop {
+        for _ in 0..MAX_REBUILD_ROUNDS {
             if let Err(error) = self.runtime.flush() {
                 tracing::error!("{error}");
             }
             let commands = self.commands.update(&mut self.runtime, std::mem::take);
             if commands.is_empty() {
-                break;
+                return;
             }
             for command in commands {
                 self.apply_command(command);
             }
         }
+        tracing::error!(
+            "CUI0002: rebuild cycle: still rebuilding after {MAX_REBUILD_ROUNDS} rounds \
+             (a view writes a signal that its own `show`, `keyed` or `for_each` reads)"
+        );
+        self.runtime.drop_pending();
     }
 
     fn apply_command(&mut self, command: Command) {

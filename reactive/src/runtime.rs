@@ -302,6 +302,16 @@ impl Runtime {
         !self.dirty.is_empty() || !self.next_pass.is_empty()
     }
 
+    /// Forgets every waiting observer, to break a cycle; each runs again after the next write to
+    /// something it reads.
+    pub fn drop_pending(&mut self) {
+        self.dirty.clear();
+        self.next_pass.clear();
+        for observer in self.observers.values_mut() {
+            observer.queued = false;
+        }
+    }
+
     /// Number of live signals, memos and stores.
     pub fn signal_count(&self) -> usize {
         self.signals.len()
@@ -334,11 +344,7 @@ impl Runtime {
             }
             stats.passes += 1;
             if stats.passes > MAX_FLUSH_PASSES {
-                self.dirty.clear();
-                self.next_pass.clear();
-                for observer in self.observers.values_mut() {
-                    observer.queued = false;
-                }
+                self.drop_pending();
                 break Err(FlushError::Cycle {
                     passes: MAX_FLUSH_PASSES,
                 });

@@ -156,7 +156,7 @@ n.set(&mut rt, 5);
 assert!(matches!(rt.flush(), Err(FlushError::Cycle { passes: 64 })));
 ```
 
-The view layer logs the error and keeps running, so a cycle shows up as a log line instead of a frozen window.
+The view layer logs the error and keeps running, so a cycle shows up as a log line instead of a frozen window. The same holds for a branch that writes, while it builds, the signal its own `show`, `keyed` or `for_each` reads. After 256 rebuilds in a row the view layer logs `CUI0002` and stops.
 
 ## Panics, quarantine and error boundaries
 

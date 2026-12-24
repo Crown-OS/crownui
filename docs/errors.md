@@ -34,6 +34,7 @@ Codes arrive in three ways.
 | Code | Where | Meaning | Fix |
 |---|---|---|---|
 | `CUI0001` | `reactive` | A `Signal`, `Memo` or `Store` was read or written after the scope that owns it was disposed. This panics. | Keep the handle inside the component that created it. For a value that outlives its component, such as one captured by a `cx.spawn` callback, use `try_get`, `try_set` or `Store::try_update`. |
+| `CUI0002` | `view` | Views kept rebuilding one another. A `show`, `keyed` or `for_each` branch writes a signal that its own condition, key or list reads. The rebuilds stop and the last one stays on screen. | Do not write that signal while the branch builds. Write it from an event handler, or derive the value with a memo. |
 
 ## Semantic queries and actions
 

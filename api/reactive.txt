@@ -31,6 +31,7 @@ pub fn reactive::Runtime::create_scope(&mut self) -> reactive::ScopeId
 pub fn reactive::Runtime::current_scope(&self) -> reactive::ScopeId
 pub fn reactive::Runtime::dispose_effect(&mut self, reactive::EffectId)
 pub fn reactive::Runtime::dispose_scope(&mut self, reactive::ScopeId)
+pub fn reactive::Runtime::drop_pending(&mut self)
 pub fn reactive::Runtime::effect(&mut self, impl core::ops::function::FnMut(&mut Self) + 'static) -> reactive::EffectId
 pub fn reactive::Runtime::environment<T: 'static>(&self) -> core::option::Option<reactive::Signal<T>>
 pub fn reactive::Runtime::flush(&mut self) -> core::result::Result<reactive::FlushStats, reactive::FlushError>
