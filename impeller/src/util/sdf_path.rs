@@ -9,12 +9,16 @@ use super::{
     geometry::to_rect,
     path_shader::PathShader,
     path_uniforms::PathUniforms,
-    segment_texture::SegmentTexture,
+    segment_texture::{MAX_SEGMENTS, SegmentTexture},
 };
 
 /// The longest side, in device pixels, of paths the shader draws: it visits every segment for
 /// every pixel, so larger paths stay on MSAA.
 const MAX_DEVICE_EXTENT: f32 = 128.0;
+/// How often the shader may visit a segment for one path, over all the pixels it shades: 256
+/// segments at 128 pixels. Chosen from outlines filled at 120 pixels on a desktop GPU: with 100
+/// points MSAA saves about 0.01 ms each, not worth its coarser edges, and with 400 about 0.1 ms.
+const MAX_SEGMENT_VISITS: f32 = 4.0 * 1024.0 * 1024.0;
 /// The furthest a flattened curve strays from the path, in device pixels.
 const FLATTENING_TOLERANCE: f32 = 0.1;
 /// How far past the path its quad reaches, in device pixels: the shader shades the half pixel
@@ -55,6 +59,13 @@ impl SdfPath {
                 None => OpenContours::Closed,
             },
         }
+    }
+
+    /// The most segments the shader may visit for each pixel of this path.
+    pub(crate) fn max_segments(&self) -> usize {
+        let quad = self.quad().size;
+        let shaded_pixels = quad.width * quad.height * self.device_scale.powi(2);
+        ((MAX_SEGMENT_VISITS / shaded_pixels.max(1.0)) as usize).min(MAX_SEGMENTS)
     }
 
     /// Shades the path in `color` from `segments`, its flattened texture.
@@ -123,6 +134,21 @@ mod tests {
         let flattening = path.flattening();
         assert_eq!(flattening.tolerance, 0.05);
         assert_eq!(flattening.open_contours, OpenContours::Capped);
+    }
+
+    #[test]
+    fn larger_paths_may_have_fewer_segments() {
+        let max_segments = |size, scale| {
+            let bounds = Rect::from_xywh(0.0, 0.0, size, size);
+            match SdfPath::new(bounds, None, scale) {
+                Some(path) => path.max_segments(),
+                None => panic!("{size} at {scale} fits"),
+            }
+        };
+        assert_eq!(max_segments(126.0, 1.0), 256);
+        assert_eq!(max_segments(63.0, 2.0), 256);
+        assert_eq!(max_segments(62.0, 1.0), 1024);
+        assert_eq!(max_segments(8.0, 1.0), MAX_SEGMENTS);
     }
 
     #[test]

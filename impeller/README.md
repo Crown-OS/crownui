@@ -38,10 +38,10 @@ via `impellers =0.4.3`). It implements the `graphics` contract for Wayland surfa
   The segments are uploaded once as a one-row RGBA8 texture (15-bit fixed-point points, at most
   2048 segments) cached by a hash of the path's commands and flattening; the cache starts over
   past 256 paths. Gradient and image brushes fill a layer the shader then masks.
-- Blurred paints, larger paths and draw-list rounded clips (stencil) rely on MSAA: 4x on Vulkan
-  (fixed by Impeller), up to 8x on GLES windows and offscreen FBOs, single-sampled when the
-  driver offers nothing better. If Impeller rejects a shader, what it draws falls back to MSAA
-  too.
+- Blurred paints, larger paths, paths with more than 4M segment visits (segments times pixels)
+  and draw-list rounded clips (stencil) rely on MSAA: 4x on Vulkan (fixed by Impeller), up to
+  8x on GLES windows and offscreen FBOs, single-sampled when the driver offers nothing better.
+  If Impeller rejects a shader, what it draws falls back to MSAA too.
 - `shaders/*.iplr` are committed `impellerc` output (the SDK's own compiler, so they match the
   linked engine); regenerate them with `cargo xtask shaders`. Runtime stages take no uniform
   arrays: uniforms are `vec4`s packed in declaration order by `util/shape_uniforms.rs` and
