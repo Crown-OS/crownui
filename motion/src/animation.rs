@@ -55,7 +55,8 @@ impl<T: Animatable> Animation<T> {
                     self.initial_velocity
                         .scale(coefficients.velocity_from_velocity),
                 );
-                let finished = T::is_settled(displacement, velocity);
+                let swing = velocity.scale(spring.offset_per_velocity());
+                let finished = T::is_settled(displacement, swing);
                 Sample {
                     value: if finished {
                         self.to
@@ -102,10 +103,10 @@ impl<T: Animatable> Animation<T> {
 
 #[cfg(test)]
 mod tests {
-    use geometry::{Point, Rect, Size};
+    use geometry::{BLACK, Point, Rect, Size, TRANSPARENT, WHITE};
 
     use super::*;
-    use crate::Spring;
+    use crate::{PIXEL_SETTLE_DISPLACEMENT, Spring};
 
     #[test]
     fn springs_reach_the_target_exactly_once_settled() {
@@ -152,6 +153,73 @@ mod tests {
         }
         let before = animation.sample(finished_at - Duration::from_millis(4));
         assert!((before.value - 1.0).abs() < 0.01, "{before:?}");
+    }
+
+    /// A spring that settles early must not have shown anything afterwards, whatever its preset,
+    /// distance, starting speed and refresh rate.
+    #[test]
+    fn nothing_visible_is_left_when_a_spring_settles() {
+        let origin = Rect::new(Point::ZERO, Size::ZERO);
+        let at_x = |x| Rect::new(Point::new(x, 0.0), Size::ZERO);
+        let rest_of = |spring: Spring, distance: f32, speed: f32| {
+            let animation = Animation::new(
+                at_x(distance),
+                origin,
+                at_x(speed),
+                Duration::ZERO,
+                spring.into(),
+            );
+            let settled_at = (0..5000)
+                .map(Duration::from_millis)
+                .find(|now| animation.sample(*now).finished)
+                .expect("the spring settles");
+            (0..2000)
+                .map(|millis| {
+                    let seconds = (settled_at + Duration::from_millis(millis)).as_secs_f32();
+                    let after = spring.coefficients(seconds);
+                    let offset = distance * after.position_from_offset
+                        + speed * after.position_from_velocity;
+                    offset.abs()
+                })
+                .fold(0.0, f32::max)
+        };
+        for spring in [
+            Spring::snappy(),
+            Spring::smooth(),
+            Spring::crisp(),
+            Spring::bouncy(),
+            Spring::interactive(),
+            Spring::new(0.4, 0.2),
+            Spring::new(0.4, 3.0),
+        ] {
+            for distance in [0.0, 0.4, 1.0, 10.0, 100.0, 1000.0] {
+                for speed in [-2000.0, -50.0, 0.0, 6.0, 900.0] {
+                    let rest = rest_of(spring, distance, speed);
+                    assert!(
+                        rest < PIXEL_SETTLE_DISPLACEMENT,
+                        "{rest} px left of {distance} px at {speed} px/s with {spring:?}"
+                    );
+                }
+            }
+        }
+    }
+
+    #[test]
+    fn a_fade_stops_soon_after_its_last_visible_step() {
+        let one_step = 1.0 / 255.0;
+        for (spring, slowest) in [
+            (Spring::crisp(), 230),
+            (Spring::snappy(), 340),
+            (Spring::smooth(), 600),
+        ] {
+            let fade = Animation::new(BLACK, WHITE, TRANSPARENT, Duration::ZERO, spring.into());
+            let frames = (0..5000).map(Duration::from_millis);
+            let settled = frames.clone().find(|now| fade.sample(*now).finished);
+            let settled = settled.expect("the fade settles");
+            assert!(settled < Duration::from_millis(slowest), "{settled:?}");
+            let last = fade.sample(settled - Duration::from_millis(1));
+            assert!((last.value.r - 1.0).abs() < 2.0 * one_step, "{last:?}");
+        }
     }
 
     #[test]

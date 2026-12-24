@@ -8,8 +8,7 @@ mod spring;
 mod timing;
 
 pub use animatable::{
-    Animatable, PIXEL_SETTLE_DISPLACEMENT, PIXEL_SETTLE_VELOCITY, UNITLESS_SETTLE_DISPLACEMENT,
-    UNITLESS_SETTLE_VELOCITY,
+    Animatable, LEVEL_SETTLE_DISPLACEMENT, PIXEL_SETTLE_DISPLACEMENT, UNITLESS_SETTLE_DISPLACEMENT,
 };
 pub use animation::{Animation, Sample};
 pub use curve::{Curve, Transaction};

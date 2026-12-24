@@ -68,6 +68,11 @@ impl Spring {
         self.damping_ratio
     }
 
+    /// The offset at which the spring holds the energy it has moving at one unit per second.
+    pub(crate) fn offset_per_velocity(self) -> f32 {
+        self.natural_frequency.recip()
+    }
+
     pub(crate) fn coefficients(self, seconds: f32) -> SpringCoefficients {
         let omega = self.natural_frequency;
         let zeta = self.damping_ratio;

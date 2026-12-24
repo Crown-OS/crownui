@@ -2,8 +2,8 @@ use std::time::Duration;
 
 use geometry::{Color, CornerRadii, TRANSPARENT, Vector};
 use motion::{
-    Animatable, Animation, PIXEL_SETTLE_DISPLACEMENT, PIXEL_SETTLE_VELOCITY, Transaction,
-    UNITLESS_SETTLE_DISPLACEMENT, UNITLESS_SETTLE_VELOCITY,
+    Animatable, Animation, LEVEL_SETTLE_DISPLACEMENT, PIXEL_SETTLE_DISPLACEMENT, Transaction,
+    UNITLESS_SETTLE_DISPLACEMENT,
 };
 use view::{Shadow, Visual};
 
@@ -177,14 +177,22 @@ impl VisualValues {
         .fold(0.0, f32::max)
     }
 
-    /// The largest component without a length unit: colours, opacity, scale and angles.
-    fn unitless(self) -> f32 {
+    /// The largest colour channel or opacity.
+    fn levels(self) -> f32 {
         [
             self.background.magnitude(),
             self.border_color.magnitude(),
             self.ring_color.magnitude(),
             self.shadow_color.magnitude(),
             self.opacity.abs(),
+        ]
+        .into_iter()
+        .fold(0.0, f32::max)
+    }
+
+    /// The largest scale or angle.
+    fn unitless(self) -> f32 {
+        [
             self.scale.magnitude(),
             self.rotate.abs(),
             self.rotate_x.abs(),
@@ -226,11 +234,11 @@ impl Animatable for VisualValues {
         }
     }
 
-    fn is_settled(displacement: Self, velocity: Self) -> bool {
-        displacement.lengths() < PIXEL_SETTLE_DISPLACEMENT
-            && velocity.lengths() < PIXEL_SETTLE_VELOCITY
-            && displacement.unitless() < UNITLESS_SETTLE_DISPLACEMENT
-            && velocity.unitless() < UNITLESS_SETTLE_VELOCITY
+    fn is_settled(displacement: Self, swing: Self) -> bool {
+        let reach = |part: fn(Self) -> f32| part(displacement).hypot(part(swing));
+        reach(Self::lengths) < PIXEL_SETTLE_DISPLACEMENT
+            && reach(Self::levels) < LEVEL_SETTLE_DISPLACEMENT
+            && reach(Self::unitless) < UNITLESS_SETTLE_DISPLACEMENT
     }
 
     fn magnitude(self) -> f32 {
@@ -318,9 +326,9 @@ mod tests {
         assert!(!VisualValues::is_settled(moved, rest));
 
         let mut faded = rest_values();
-        faded.opacity = UNITLESS_SETTLE_DISPLACEMENT * 0.5;
+        faded.opacity = LEVEL_SETTLE_DISPLACEMENT * 0.5;
         assert!(VisualValues::is_settled(faded, rest));
-        faded.opacity = UNITLESS_SETTLE_DISPLACEMENT * 2.0;
+        faded.opacity = LEVEL_SETTLE_DISPLACEMENT * 2.0;
         assert!(!VisualValues::is_settled(faded, rest));
 
         let mut scaled = rest_values();
@@ -329,17 +337,22 @@ mod tests {
             !VisualValues::is_settled(scaled, rest),
             "a scale of 0.25 is far from rest"
         );
+        scaled.scale = Vector::new(LEVEL_SETTLE_DISPLACEMENT * 0.9, 0.0);
+        assert!(
+            !VisualValues::is_settled(scaled, rest),
+            "a step that a fade hides still moves the edges of a wide box"
+        );
     }
 
     #[test]
     fn a_fast_value_is_not_at_rest_even_when_close() {
         let rest = rest_values();
-        let mut speed = rest_values();
-        speed.translate = Vector::new(PIXEL_SETTLE_VELOCITY * 2.0, 0.0);
-        assert!(!VisualValues::is_settled(rest, speed));
-        speed = rest_values();
-        speed.opacity = UNITLESS_SETTLE_VELOCITY * 2.0;
-        assert!(!VisualValues::is_settled(rest, speed));
+        let mut swing = rest_values();
+        swing.translate = Vector::new(PIXEL_SETTLE_DISPLACEMENT * 2.0, 0.0);
+        assert!(!VisualValues::is_settled(rest, swing));
+        swing = rest_values();
+        swing.opacity = LEVEL_SETTLE_DISPLACEMENT * 2.0;
+        assert!(!VisualValues::is_settled(rest, swing));
         assert!(VisualValues::is_settled(rest, rest));
     }
 
