@@ -59,7 +59,7 @@ pub struct Runtime {
     root: ScopeId,
     current_scope: ScopeId,
     tracking: Option<SmallVec<[SignalId; 4]>>,
-    running: SmallVec<[ObserverId; 4]>,
+    running_observer: Option<ObserverId>,
     dirty: BinaryHeap<Reverse<(u32, u64)>>,
     next_pass: Vec<ObserverId>,
     flushing: bool,
@@ -92,7 +92,7 @@ impl Runtime {
             root,
             current_scope: root,
             tracking: None,
-            running: SmallVec::new(),
+            running_observer: None,
             dirty: BinaryHeap::new(),
             next_pass: Vec::new(),
             flushing: false,
@@ -373,7 +373,7 @@ impl Runtime {
                     passes: MAX_FLUSH_PASSES,
                 });
             }
-            while let Some(observer) = self.pop_dirty(EFFECT_HEIGHT) {
+            while let Some(observer) = self.pop_dirty() {
                 stats.observers_run += 1;
                 let height = self.observers.get(observer).map_or(0, |slot| slot.height);
                 self.run_dirty(observer);
@@ -388,13 +388,9 @@ impl Runtime {
         result
     }
 
-    /// Takes the lowest dirty observer, if it is no higher than `limit`.
-    fn pop_dirty(&mut self, limit: u32) -> Option<ObserverId> {
-        while let Some(&Reverse((height, key))) = self.dirty.peek() {
-            if height > limit {
-                return None;
-            }
-            self.dirty.pop();
+    /// Takes the lowest dirty observer. One that moved up since it was queued waits for its turn.
+    fn pop_dirty(&mut self) -> Option<ObserverId> {
+        while let Some(Reverse((height, key))) = self.dirty.pop() {
             let observer = observer_from_key(key);
             let Some(slot) = self.observers.get_mut(observer) else {
                 continue;
@@ -417,22 +413,7 @@ impl Runtime {
         }
     }
 
-    /// Runs the dirty memos `signal` may derive from, so nothing reads a stale memo.
-    fn settle(&mut self, signal: SignalId) {
-        let height = self.signals.get(signal).map_or(0, |slot| slot.height);
-        if !matches!(self.dirty.peek(), Some(Reverse((lowest, _))) if *lowest <= height) {
-            return;
-        }
-        for reader in self.running.clone() {
-            self.lift(reader, height + 1);
-        }
-        while let Some(observer) = self.pop_dirty(height) {
-            self.run_dirty(observer);
-        }
-    }
-
     pub(crate) fn track(&mut self, signal: SignalId) {
-        self.settle(signal);
         if let Some(sources) = self.tracking.as_mut()
             && !sources.contains(&signal)
         {
@@ -545,7 +526,7 @@ impl Runtime {
             return;
         };
         let subscribers = slot.subscribers.clone();
-        let from_running_effect = !self.running.is_empty() && !from_memo;
+        let from_running_effect = self.running_observer.is_some() && !from_memo;
         for observer in subscribers {
             if from_running_effect {
                 if let Some(slot) = self.observers.get_mut(observer)
@@ -572,13 +553,13 @@ impl Runtime {
         };
         let scope = slot.scope;
         let saved_tracking = self.tracking.replace(SmallVec::new());
-        self.running.push(observer);
+        let saved_observer = self.running_observer.replace(observer);
         let saved_scope = std::mem::replace(&mut self.current_scope, scope);
 
         let outcome = catch_unwind(AssertUnwindSafe(|| compute(self)));
 
         self.current_scope = saved_scope;
-        self.running.pop();
+        self.running_observer = saved_observer;
         let sources = std::mem::replace(&mut self.tracking, saved_tracking).unwrap_or_default();
 
         let Some(slot) = self.observers.get_mut(observer) else {
@@ -631,17 +612,6 @@ impl Runtime {
         };
         slot.sources = sources;
         if let Some(output) = slot.output {
-            slot.height = height;
-            self.move_output(output, height);
-        }
-    }
-
-    /// Moves a running memo up to `height`, so nothing that reads it runs before it is done.
-    fn lift(&mut self, observer: ObserverId, height: u32) {
-        if let Some(slot) = self.observers.get_mut(observer)
-            && let Some(output) = slot.output
-            && slot.height < height
-        {
             slot.height = height;
             self.move_output(output, height);
         }

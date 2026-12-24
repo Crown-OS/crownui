@@ -92,7 +92,7 @@ Use `bind` when one property reads a value once. Use a memo when:
 
 ## Why it works this way
 
-The runtime is push based and glitch free. Memos run in height order, where a memo sits one level above the highest signal it reads, and effects run after them. A view that reads both a signal and a memo derived from it never sees the memo's stale value, because the memo runs first. An event handler that writes a signal and then reads the memo gets the new value too.
+The runtime is push based and glitch free. Memos run in height order, where a memo sits one level above the highest signal it reads, and effects run after them. A view that reads both a signal and a memo derived from it never sees the memo's stale value, because the memo runs first.
 
 The equality check is the reason memos exist. A `Signal` never compares values on `set`, because that would force `PartialEq` on every stored type and cost a comparison on every write. A memo opts in. You pay for one stored copy of `T` and one comparison per recompute, and in return unchanged results cut the update short.
 

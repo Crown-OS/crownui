@@ -255,14 +255,24 @@ fn an_effect_waits_for_a_memo_that_moved_deeper() {
 }
 
 #[test]
-fn a_memo_read_after_a_write_is_already_current() {
+fn an_effect_created_before_the_flush_ends_on_the_value_of_a_memo_that_moves() {
     let mut runtime = Runtime::new();
-    let count = runtime.signal(1);
-    let doubled = runtime.memo(move |rt| count.get(rt) * 2);
-    let quadrupled = runtime.memo(move |rt| doubled.get(rt) * 2);
-    count.set(&mut runtime, 5);
-    assert_eq!(quadrupled.get(&mut runtime), 20);
-    assert_eq!(runtime.flush().map(|stats| stats.observers_run), Ok(0));
+    let is_moved = runtime.signal(false);
+    let deep = runtime.memo(|_| 10);
+    let moving = runtime.memo(move |rt| if is_moved.get(rt) { deep.get(rt) } else { 0 });
+    let result = runtime.memo(move |rt| moving.get(rt) + 1);
+    let first = runtime.memo(move |rt| is_moved.with(rt, |_| 0));
+    let second = runtime.memo(move |rt| first.get(rt));
+    let deeper = runtime.memo(move |rt| second.get(rt));
+    is_moved.set(&mut runtime, true);
+    let seen = runtime.store(Vec::new());
+    runtime.effect(move |rt| {
+        let value = result.get(rt);
+        deeper.get(rt);
+        seen.update(rt, |seen| seen.push(value));
+    });
+    assert!(runtime.flush().is_ok());
+    assert_eq!(seen.with(&runtime, |seen| seen.last().copied()), Some(11));
 }
 
 #[test]
