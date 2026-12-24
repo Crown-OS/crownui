@@ -3,7 +3,7 @@ use std::{
     time::{Duration, Instant},
 };
 
-use crossbeam_channel::{Receiver, Sender};
+use crossbeam_channel::{Receiver, Sender, TryRecvError};
 use geometry::{Color, CornerShape};
 use graphics::{CreateRenderer, GraphicsBackend, Renderer};
 use view::StreamedFrame;
@@ -51,6 +51,16 @@ pub(crate) struct RenderSettings {
     pub(crate) pacing: FramePacing,
 }
 
+/// Wakes the UI thread when the render thread ends for any reason, so it sees
+/// [`TryRecvError::Disconnected`] from [`RenderThread::try_report`].
+struct WakeOnEnd(Waker);
+
+impl Drop for WakeOnEnd {
+    fn drop(&mut self) {
+        (self.0)();
+    }
+}
+
 /// The UI thread's handle to a running render thread.
 pub(crate) struct RenderThread<T> {
     sender: Sender<RenderMessage<T>>,
@@ -80,6 +90,7 @@ impl<T: Send + 'static> RenderThread<T> {
         let thread = std::thread::Builder::new()
             .name("crownui-render".into())
             .spawn(move || {
+                let waker = WakeOnEnd(waker);
                 render_loop::<G, S>(
                     surface,
                     RenderInputs {
@@ -89,7 +100,7 @@ impl<T: Send + 'static> RenderThread<T> {
                     report_sender,
                     settings,
                     epoch,
-                    waker,
+                    &waker.0,
                 )
             })?;
         Ok(Self {
@@ -100,9 +111,9 @@ impl<T: Send + 'static> RenderThread<T> {
         })
     }
 
-    /// Frame reports received since the last call.
-    pub(crate) fn reports(&self) -> impl Iterator<Item = RenderReport> + '_ {
-        self.reports.try_iter()
+    /// The next frame report, if one arrived; `Disconnected` once the render thread ended.
+    pub(crate) fn try_report(&self) -> Result<RenderReport, TryRecvError> {
+        self.reports.try_recv()
     }
 
     /// Sends a message; returns `false` when the render thread is gone.
@@ -137,7 +148,7 @@ fn render_loop<G, S>(
     reports: Sender<RenderReport>,
     settings: RenderSettings,
     epoch: Instant,
-    waker: Waker,
+    waker: &Waker,
 ) where
     G: GraphicsBackend + CreateRenderer<S>,
     S: PlatformSurface,

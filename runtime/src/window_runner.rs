@@ -1,5 +1,6 @@
 use std::time::{Duration, Instant};
 
+use crossbeam_channel::TryRecvError;
 use geometry::Size;
 use graphics::{CreateRenderer, GraphicsBackend, TextSystem};
 use layouting::LayoutEngine;
@@ -167,7 +168,7 @@ impl<G: GraphicsBackend, L: LayoutEngine> WindowRunner<G, L> {
             epoch.elapsed(),
         );
         self.last_ui_us = crate::frame_stats::micros(started.elapsed());
-        self.receive_reports();
+        self.receive_reports()?;
         if let Some(cursor) = cursor {
             self.ui_cursor = cursor;
         }
@@ -191,19 +192,23 @@ impl<G: GraphicsBackend, L: LayoutEngine> WindowRunner<G, L> {
             self.frame_in_flight = true;
             Ok(())
         } else {
-            Err(RunError::Platform(
-                "CUI0405: the render thread stopped".into(),
-            ))
+            Err(render_thread_stopped())
         }
     }
 
-    /// Takes in the frames the render thread presented since the last call.
-    fn receive_reports(&mut self) {
+    /// Takes in the frames the render thread presented since the last call; fails once the
+    /// thread ended.
+    fn receive_reports(&mut self) -> Result<(), RunError> {
         let Some(render) = &self.render else {
-            return;
+            return Ok(());
         };
         let mut received = false;
-        for report in render.reports() {
+        loop {
+            let report = match render.try_report() {
+                Ok(report) => report,
+                Err(TryRecvError::Empty) => break,
+                Err(TryRecvError::Disconnected) => return Err(render_thread_stopped()),
+            };
             if let Some(refresh) = report.refresh.filter(|refresh| !refresh.is_zero()) {
                 self.refresh = refresh;
             }
@@ -221,6 +226,7 @@ impl<G: GraphicsBackend, L: LayoutEngine> WindowRunner<G, L> {
             self.frame_in_flight = false;
             self.bridges.set_frames(&self.frames);
         }
+        Ok(())
     }
 
     fn sync_platform_services<P: Platform>(&mut self, platform: &mut P) {
@@ -467,7 +473,7 @@ impl<G: GraphicsBackend, L: LayoutEngine> WindowRunner<G, L> {
         epoch: Instant,
     ) -> Result<Option<Instant>, RunError> {
         self.poll();
-        self.receive_reports();
+        self.receive_reports()?;
         self.run_animation_frames(epoch);
         let awaits_long_press = self.ui.poll_long_press(epoch.elapsed());
         self.push_frame(platform, epoch)?;
@@ -478,4 +484,8 @@ impl<G: GraphicsBackend, L: LayoutEngine> WindowRunner<G, L> {
             .then(|| self.animation_deadline(Instant::now()));
         Ok(long_press.into_iter().chain(animation).min())
     }
+}
+
+fn render_thread_stopped() -> RunError {
+    RunError::Platform("CUI0405: the render thread stopped".into())
 }
