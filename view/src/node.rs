@@ -40,6 +40,8 @@ pub struct TextContent {
     pub text: String,
     /// The shaped layout drawn last, if any.
     pub layout: Option<TextLayoutId>,
+    /// The extent of `layout`'s lines.
+    pub(crate) drawn_size: Size,
     /// The unbroken metrics of the text last laid out.
     pub(crate) measured: Option<TextMetrics>,
 }

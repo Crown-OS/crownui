@@ -302,7 +302,8 @@ impl ElementTree {
                 } else {
                     None
                 };
-                let (layout_id, _) = text.acquire(&content.text, style, width);
+                let (layout_id, metrics) = text.acquire(&content.text, style, width);
+                content.drawn_size = metrics.size;
                 if content.layout == Some(layout_id) {
                     text.release(layout_id);
                 } else {
@@ -386,6 +387,7 @@ mod tests {
         node.content = NodeContent::Text(TextContent {
             text: text.into(),
             layout: None,
+            drawn_size: Size::ZERO,
             measured: None,
         });
         node.resolved_text = Some(TextStyle::default());

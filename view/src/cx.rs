@@ -506,6 +506,7 @@ impl Cx {
             element.content = NodeContent::Text(TextContent {
                 text: initial,
                 layout: None,
+                drawn_size: Size::ZERO,
                 measured: None,
             });
             element.dirty.measure = true;

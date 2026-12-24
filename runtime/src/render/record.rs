@@ -69,7 +69,7 @@ pub(crate) fn record_node(
     }
     match &node.content {
         RenderContent::None => {}
-        RenderContent::Text { layout, origin } => list.text(*layout, *origin),
+        RenderContent::Text { layout, origin, .. } => list.text(*layout, *origin),
         RenderContent::Canvas(canvas) => list.extend_from(canvas),
         RenderContent::Image(image) => list.push(DrawCommand::Image(*image, bounds)),
     }

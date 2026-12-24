@@ -1,4 +1,4 @@
-use geometry::{Point, Rect};
+use geometry::{Point, Rect, Size};
 use graphics::{DrawList, ImageId, TextLayoutId};
 use motion::Transaction;
 use slotmap::Key;
@@ -32,6 +32,8 @@ pub enum RenderContent {
         layout: TextLayoutId,
         /// Node-relative origin.
         origin: Point,
+        /// Extent of the shaped lines, which may exceed the node's box.
+        size: Size,
     },
     /// Custom drawing in node-relative coordinates.
     Canvas(DrawList),
@@ -175,7 +177,11 @@ impl ElementTree {
                 let content = match &mut element.content {
                     NodeContent::Container => RenderContent::None,
                     NodeContent::Text(text) => match text.layout {
-                        Some(layout) => RenderContent::Text { layout, origin },
+                        Some(layout) => RenderContent::Text {
+                            layout,
+                            origin,
+                            size: text.drawn_size,
+                        },
                         None => RenderContent::None,
                     },
                     NodeContent::Canvas(canvas) => {

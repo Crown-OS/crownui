@@ -137,6 +137,7 @@ pub view::RenderContent::None
 pub view::RenderContent::Text
 pub view::RenderContent::Text::layout: graphics::text::TextLayoutId
 pub view::RenderContent::Text::origin: geometry::point::Point
+pub view::RenderContent::Text::size: geometry::size::Size
 pub enum view::RenderOp
 pub view::RenderOp::Content(view::NodeKey, view::RenderContent)
 pub view::RenderOp::Frame(view::NodeKey, geometry::rect::Rect, core::option::Option<motion::curve::Transaction>)

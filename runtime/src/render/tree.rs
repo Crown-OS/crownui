@@ -352,7 +352,14 @@ impl RenderTree {
             if node.needs_record || paint_changed || size_changed {
                 list.clear();
                 record::record_node(node, &values, size, &mut list);
-                node.painted = Painted::of_list(&list, Rect::new(geometry::Point::ZERO, size));
+                let bounds = Rect::new(geometry::Point::ZERO, size);
+                let text_area = match &node.content {
+                    RenderContent::Text { origin, size, .. } => {
+                        bounds.union(Rect::new(*origin, *size))
+                    }
+                    _ => bounds,
+                };
+                node.painted = Painted::of_list(&list, text_area);
                 if list.is_empty() {
                     if node.has_list {
                         renderer.release_boundary(BoundaryId(key.0));
