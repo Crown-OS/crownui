@@ -1,3 +1,6 @@
+#[cfg(test)]
+mod tests;
+
 use std::time::{Duration, Instant};
 
 use crossbeam_channel::TryRecvError;

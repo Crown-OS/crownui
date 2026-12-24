@@ -147,6 +147,77 @@ fn dropping_a_render_thread_pacing_ui_animation_joins_promptly() {
     assert!(took.is_some_and(|took| took < PROMPTLY), "{took:?}");
 }
 
+/// A surface on a screen that is off: after one frame the display wants no more of them.
+struct SurfaceOnSleepingScreen {
+    presented: bool,
+    stop: mpsc::Receiver<()>,
+    stopper: mpsc::Sender<()>,
+}
+
+impl PlatformSurface for SurfaceOnSleepingScreen {
+    fn pre_present_notify(&mut self) {
+        self.presented = true;
+    }
+
+    fn wait_for_frame(&mut self) -> Result<FrameTiming, SurfaceError> {
+        self.wait_for_frame_within(Duration::MAX)
+            .map(Option::unwrap_or_default)
+    }
+
+    fn wait_for_frame_within(
+        &mut self,
+        limit: Duration,
+    ) -> Result<Option<FrameTiming>, SurfaceError> {
+        if !self.presented {
+            return Ok(Some(FrameTiming::default()));
+        }
+        match self.stop.recv_timeout(limit) {
+            Err(mpsc::RecvTimeoutError::Timeout) => Ok(None),
+            _ => Err(SurfaceError::Stopped),
+        }
+    }
+
+    fn apply(&mut self, _: &SurfaceState) {}
+
+    fn take_frame_wait_stopper(&mut self) -> FrameWaitStopper {
+        let stopper = self.stopper.clone();
+        Box::new(move || {
+            let _ = stopper.send(());
+        })
+    }
+}
+
+#[test]
+fn messages_do_not_pile_up_while_the_screen_is_off() -> std::io::Result<()> {
+    let (stopper, stop) = mpsc::channel();
+    let surface = SurfaceOnSleepingScreen {
+        presented: false,
+        stop,
+        stopper,
+    };
+    let render = RenderThread::spawn::<RecordingBackend, _>(
+        surface,
+        crossbeam_channel::never(),
+        RenderSettings {
+            clear_color: TRANSPARENT,
+            corners: CornerShape::default(),
+            pacing: FramePacing::Display,
+        },
+        Instant::now(),
+        Box::new(|| {}),
+    )?;
+    render.send(viewport());
+    assert!(render.reports.recv_timeout(PROMPTLY).is_ok());
+    render.send(viewport());
+    thread::sleep(Duration::from_millis(100));
+    for _ in 0..50 {
+        render.send(viewport());
+    }
+    thread::sleep(2 * super::STALLED_DISPLAY_INTERVAL);
+    assert!(render.sender.is_empty());
+    Ok(())
+}
+
 /// A recording backend whose first frame fails.
 struct FirstFrameFails;
 

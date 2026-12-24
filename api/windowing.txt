@@ -392,6 +392,7 @@ pub fn windowing::wayland::RenderSurface::poll_frame(&mut self) -> core::result:
 pub fn windowing::wayland::RenderSurface::pre_present_notify(&mut self)
 pub fn windowing::wayland::RenderSurface::present_failed(&mut self)
 pub fn windowing::wayland::RenderSurface::wait_for_frame(&mut self) -> core::result::Result<windowing::FrameTiming, windowing::SurfaceError>
+pub fn windowing::wayland::RenderSurface::wait_for_frame_within(&mut self, core::time::Duration) -> core::result::Result<core::option::Option<windowing::FrameTiming>, windowing::SurfaceError>
 pub struct windowing::wayland::SurfaceHandle
 impl windowing::wayland::SurfaceHandle
 pub fn windowing::wayland::SurfaceHandle::connection(&self) -> &wayland_client::conn::Connection
@@ -978,12 +979,14 @@ pub fn windowing::PlatformSurface::poll_frame(&mut self) -> core::result::Result
 pub fn windowing::PlatformSurface::pre_present_notify(&mut self)
 pub fn windowing::PlatformSurface::present_failed(&mut self)
 pub fn windowing::PlatformSurface::wait_for_frame(&mut self) -> core::result::Result<windowing::FrameTiming, windowing::SurfaceError>
+pub fn windowing::PlatformSurface::wait_for_frame_within(&mut self, core::time::Duration) -> core::result::Result<core::option::Option<windowing::FrameTiming>, windowing::SurfaceError>
 impl windowing::PlatformSurface for windowing::wayland::RenderSurface
 pub fn windowing::wayland::RenderSurface::apply(&mut self, &windowing::SurfaceState)
 pub fn windowing::wayland::RenderSurface::poll_frame(&mut self) -> core::result::Result<windowing::FrameTiming, windowing::SurfaceError>
 pub fn windowing::wayland::RenderSurface::pre_present_notify(&mut self)
 pub fn windowing::wayland::RenderSurface::present_failed(&mut self)
 pub fn windowing::wayland::RenderSurface::wait_for_frame(&mut self) -> core::result::Result<windowing::FrameTiming, windowing::SurfaceError>
+pub fn windowing::wayland::RenderSurface::wait_for_frame_within(&mut self, core::time::Duration) -> core::result::Result<core::option::Option<windowing::FrameTiming>, windowing::SurfaceError>
 pub trait windowing::WindowControl
 pub fn windowing::WindowControl::begin_move(&mut self)
 pub fn windowing::WindowControl::begin_resize(&mut self, windowing::ResizeEdge)

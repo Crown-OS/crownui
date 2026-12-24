@@ -5,7 +5,7 @@ use std::{
     sync::{
         Arc, Weak,
         atomic::{AtomicUsize, Ordering},
-        mpsc::{self, Receiver, Sender},
+        mpsc::{self, Receiver, RecvTimeoutError, Sender},
     },
     time::{Duration, Instant},
 };
@@ -20,6 +20,7 @@ pub struct ThrottledSurface {
     callbacks: Receiver<bool>,
     stopper: Sender<bool>,
     presented: Arc<AtomicUsize>,
+    waits: Arc<AtomicUsize>,
     pending: bool,
     _alive: Arc<()>,
 }
@@ -31,10 +32,26 @@ impl PlatformSurface for ThrottledSurface {
     }
 
     fn wait_for_frame(&mut self) -> Result<FrameTiming, SurfaceError> {
-        if std::mem::take(&mut self.pending) && !self.callbacks.recv().unwrap_or(false) {
-            return Err(SurfaceError::Stopped);
+        self.wait_for_frame_within(Duration::MAX)
+            .map(Option::unwrap_or_default)
+    }
+
+    fn wait_for_frame_within(
+        &mut self,
+        limit: Duration,
+    ) -> Result<Option<FrameTiming>, SurfaceError> {
+        self.waits.fetch_add(1, Ordering::Relaxed);
+        if !self.pending {
+            return Ok(Some(FrameTiming::default()));
         }
-        Ok(FrameTiming::default())
+        match self.callbacks.recv_timeout(limit) {
+            Ok(true) => {
+                self.pending = false;
+                Ok(Some(FrameTiming::default()))
+            }
+            Err(RecvTimeoutError::Timeout) => Ok(None),
+            Ok(false) | Err(RecvTimeoutError::Disconnected) => Err(SurfaceError::Stopped),
+        }
     }
 
     fn apply(&mut self, _: &SurfaceState) {}
@@ -54,6 +71,7 @@ pub struct ThrottledPlatform {
     surface_alive: Weak<()>,
     callback: Sender<bool>,
     presented: Arc<AtomicUsize>,
+    waits: Arc<AtomicUsize>,
     wakes: Arc<AtomicUsize>,
     /// For each closed window, whether its render thread still had the surface.
     pub closed_while_drawing: Vec<bool>,
@@ -63,6 +81,7 @@ impl Default for ThrottledPlatform {
     fn default() -> Self {
         let (callback, callbacks) = mpsc::channel();
         let presented = Arc::new(AtomicUsize::new(0));
+        let waits = Arc::new(AtomicUsize::new(0));
         let alive = Arc::new(());
         Self {
             inner: HeadlessPlatform::default(),
@@ -71,11 +90,13 @@ impl Default for ThrottledPlatform {
                 callbacks,
                 stopper: callback.clone(),
                 presented: presented.clone(),
+                waits: waits.clone(),
                 pending: false,
                 _alive: alive,
             }),
             callback,
             presented,
+            waits,
             wakes: Arc::default(),
             closed_while_drawing: Vec::new(),
         }
@@ -89,6 +110,11 @@ impl ThrottledPlatform {
 
     pub fn presented(&self) -> usize {
         self.presented.load(Ordering::Relaxed)
+    }
+
+    /// How often the render thread started to wait for a frame callback.
+    pub fn waits(&self) -> usize {
+        self.waits.load(Ordering::Relaxed)
     }
 
     pub fn wakes(&self) -> usize {

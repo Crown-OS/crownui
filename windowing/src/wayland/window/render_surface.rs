@@ -1,4 +1,4 @@
-use std::time::Duration;
+use std::time::{Duration, Instant};
 
 use geometry::Rect;
 use raw_window_handle::{
@@ -107,10 +107,27 @@ impl RenderSurface {
     pub fn wait_for_frame(&mut self) -> Result<(Option<Duration>, bool), Error> {
         self.queue.dispatch_pending(&mut self.pacer)?;
         let waited = self.pacer.frame_pending;
-        dispatch_until(&mut self.queue, &mut self.pacer, &self.stop, |pacer| {
-            !pacer.frame_pending
-        })?;
+        self.dispatch_until_frame(None)?;
         Ok((self.pacer.last_frame_time, waited))
+    }
+
+    fn dispatch_until_frame(&mut self, deadline: Option<Instant>) -> Result<bool, Error> {
+        dispatch_until(
+            &mut self.queue,
+            &mut self.pacer,
+            &self.stop,
+            deadline,
+            |pacer| !pacer.frame_pending,
+        )
+    }
+
+    fn timing(&self, waited: bool) -> FrameTiming {
+        FrameTiming {
+            callback_time: self.pacer.last_frame_time,
+            presented_at: self.pacer.presented_at,
+            refresh: self.pacer.refresh,
+            waited,
+        }
     }
 
     fn region(&self, rects: &[Rect]) -> WlRegion {
@@ -127,6 +144,13 @@ impl RenderSurface {
             );
         }
         region
+    }
+}
+
+fn wait_error(error: Error) -> SurfaceError {
+    match error {
+        Error::Stopped => SurfaceError::Stopped,
+        error => SurfaceError::Disconnected(error.to_string()),
     }
 }
 
@@ -147,29 +171,29 @@ impl PlatformSurface for RenderSurface {
     }
 
     fn wait_for_frame(&mut self) -> Result<FrameTiming, SurfaceError> {
-        RenderSurface::wait_for_frame(self)
-            .map(|(callback_time, waited)| FrameTiming {
-                callback_time,
-                presented_at: self.pacer.presented_at,
-                refresh: self.pacer.refresh,
-                waited,
-            })
-            .map_err(|error| match error {
-                Error::Stopped => SurfaceError::Stopped,
-                error => SurfaceError::Disconnected(error.to_string()),
-            })
+        let (_, waited) = RenderSurface::wait_for_frame(self).map_err(wait_error)?;
+        Ok(self.timing(waited))
+    }
+
+    fn wait_for_frame_within(
+        &mut self,
+        limit: Duration,
+    ) -> Result<Option<FrameTiming>, SurfaceError> {
+        self.queue
+            .dispatch_pending(&mut self.pacer)
+            .map_err(|error| wait_error(error.into()))?;
+        let waited = self.pacer.frame_pending;
+        let ready = self
+            .dispatch_until_frame(Some(Instant::now() + limit))
+            .map_err(wait_error)?;
+        Ok(ready.then(|| self.timing(waited)))
     }
 
     fn poll_frame(&mut self) -> Result<FrameTiming, SurfaceError> {
         self.queue
             .dispatch_pending(&mut self.pacer)
             .map_err(|error| SurfaceError::Disconnected(error.to_string()))?;
-        Ok(FrameTiming {
-            callback_time: self.pacer.last_frame_time,
-            presented_at: self.pacer.presented_at,
-            refresh: self.pacer.refresh,
-            waited: false,
-        })
+        Ok(self.timing(false))
     }
 
     fn apply(&mut self, state: &SurfaceState) {

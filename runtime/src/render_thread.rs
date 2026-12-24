@@ -8,7 +8,8 @@ use geometry::{Color, CornerShape};
 use graphics::{CreateRenderer, GraphicsBackend, Renderer};
 use view::StreamedFrame;
 use windowing::{
-    FrameWaitStopper, PlatformSurface, SurfaceError, SurfaceGeometry, SurfaceState, Waker,
+    FrameTiming, FrameWaitStopper, PlatformSurface, SurfaceError, SurfaceGeometry, SurfaceState,
+    Waker,
 };
 
 use crate::{
@@ -18,6 +19,9 @@ use crate::{
 
 /// Keeps a renderer that fails every frame from using a whole CPU core.
 const FAILED_FRAME_RETRY_DELAY: Duration = Duration::from_millis(250);
+
+/// How long the display may want no frame before the messages that came in meanwhile are applied.
+const STALLED_DISPLAY_INTERVAL: Duration = Duration::from_secs(1);
 
 /// Messages from the UI thread.
 pub(crate) enum RenderMessage<T> {
@@ -181,8 +185,16 @@ fn render_loop<G, S>(
         // display wants a frame takes one wakeup per frame instead of two.
         let mut waited_for_display = None;
         if animating_ui {
-            match surface.wait_for_frame() {
-                Ok(timing) => waited_for_display = Some(timing),
+            let timing = wait_for_display(
+                &mut surface,
+                &mut inbox,
+                &receiver,
+                &mut tree,
+                &mut renderer,
+                epoch,
+            );
+            match timing {
+                Ok(timing) => waited_for_display = timing,
                 Err(error) => return report_wait_end(&error),
             }
         }
@@ -216,12 +228,20 @@ fn render_loop<G, S>(
             continue;
         }
         let timing = match (waited_for_display, settings.pacing) {
-            (Some(timing), _) => Ok(timing),
-            (None, FramePacing::Display) => surface.wait_for_frame(),
-            (None, FramePacing::Unpaced) => surface.poll_frame(),
+            (Some(timing), _) => Ok(Some(timing)),
+            (None, FramePacing::Display) => wait_for_display(
+                &mut surface,
+                &mut inbox,
+                &receiver,
+                &mut tree,
+                &mut renderer,
+                epoch,
+            ),
+            (None, FramePacing::Unpaced) => surface.poll_frame().map(Some),
         };
         let timing = match timing {
-            Ok(timing) => timing,
+            Ok(Some(timing)) => timing,
+            Ok(None) => continue,
             Err(error) => return report_wait_end(&error),
         };
         if inbox
@@ -274,6 +294,35 @@ fn render_loop<G, S>(
                 inbox.dirty = true;
                 std::thread::sleep(FAILED_FRAME_RETRY_DELAY);
             }
+        }
+    }
+}
+
+/// Waits until the display wants a frame. While it wants none, as with the screen off, the
+/// messages that arrive are applied, so they do not pile up; `None` once one of them paused the
+/// window, which then has no frame to wait for.
+fn wait_for_display<S: PlatformSurface, R: Renderer>(
+    surface: &mut S,
+    inbox: &mut RenderInbox,
+    receiver: &Receiver<RenderMessage<R::TextLayout>>,
+    tree: &mut RenderTree,
+    renderer: &mut R,
+    epoch: Instant,
+) -> Result<Option<FrameTiming>, SurfaceError> {
+    loop {
+        if let Some(timing) = surface.wait_for_frame_within(STALLED_DISPLAY_INTERVAL)? {
+            return Ok(Some(timing));
+        }
+        if inbox
+            .drain(receiver, tree, renderer, epoch.elapsed())
+            .is_break()
+        {
+            return Err(SurfaceError::Stopped);
+        }
+        tree.discard_unseen(renderer);
+        inbox.dirty = true;
+        if !inbox.wants_frame(tree) {
+            return Ok(None);
         }
     }
 }

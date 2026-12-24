@@ -181,7 +181,7 @@ The UI thread only sends fields that changed. The render thread merges states th
 AppConfig::new("Bench").frame_pacing(FramePacing::Unpaced)
 ```
 
-The wait goes through `PlatformSurface::wait_for_frame`, which returns a `FrameTiming`. It carries the presentation time and refresh interval when the platform reports them, and `waited`, which is true only when the call blocked until the callback fired.
+The wait goes through `PlatformSurface::wait_for_frame_within`, which returns a `FrameTiming`, or nothing after one second without a callback. A display that is off sends none. The render thread then applies the messages that came in meanwhile and waits again, so batches do not pile up. The timing carries the presentation time and refresh interval when the platform reports them, and `waited`, which is true only when the call blocked until the callback fired.
 
 Animations are sampled by `FrameClock`. While callbacks keep coming, each frame is sampled a whole number of refreshes after the previous one: one, as long as that is within half a refresh of the actual wake time, or up to four within a quarter of a refresh, for frames that took longer. Motion then advances by the time each frame is on screen, even when the thread wakes a little early or late. A frame that did not wait, such as the first after a pause, uses its own wake time and does not set the pace. Sampled times never go backwards.
 
