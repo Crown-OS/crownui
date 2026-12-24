@@ -106,7 +106,10 @@ fn push_layer(
     if let Some(tilt) = props.tilt {
         builder.transform(&to_projective_matrix(tilt));
     }
-    let image = props.transform_as_image && !props.transform.is_translation();
+    // Impeller makes no image filter, and the binding aborts, for a matrix that is not finite.
+    let image = props.transform_as_image
+        && !props.transform.is_translation()
+        && props.transform.matrix.iter().all(|part| part.is_finite());
     let opacity = if image {
         save_image_layer(builder, props);
         1.0
@@ -211,6 +214,19 @@ mod tests {
         };
         for corners in [CornerShape::Round, CornerShape::Squircle] {
             assert!(compose_frame(&composition, &boundaries, viewport, corners, None).is_some());
+        }
+    }
+
+    #[test]
+    fn a_layer_scaled_by_nan_is_not_moved_as_an_image() {
+        for scale in [f32::NAN, f32::INFINITY] {
+            let props = LayerProps {
+                transform: Transform::scale(scale, 1.0),
+                transform_as_image: true,
+                ..LayerProps::default()
+            };
+            let mut builder = DisplayListBuilder::new(None);
+            assert!(push_layer(&mut builder, &props, CornerShape::Round, None).is_none());
         }
     }
 }
