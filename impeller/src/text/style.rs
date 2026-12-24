@@ -56,7 +56,12 @@ pub(crate) fn paragraph_style(style: &TextStyle) -> ParagraphStyle {
         } else {
             TextDirection::LTR
         });
-    if let Some(family) = &style.font_family {
+    // The binding panics on a NUL, and no installed font has one in its name.
+    if let Some(family) = style
+        .font_family
+        .as_deref()
+        .filter(|name| !name.contains('\0'))
+    {
         converted.set_font_family(family);
     }
     if let Some(line_height) = style.line_height {
@@ -98,5 +103,13 @@ mod tests {
             nearest_weight(FontWeight(u16::MAX)),
             impellers::FontWeight::Black
         );
+    }
+
+    #[test]
+    fn a_font_family_with_a_nul_falls_back_to_the_default_font() {
+        paragraph_style(&TextStyle {
+            font_family: Some("In\0ter".into()),
+            ..TextStyle::default()
+        });
     }
 }
