@@ -148,7 +148,7 @@ With the `accessibility` feature, which is on by default, and `AppConfig::access
 
 ### AI agents
 
-With the `mcp` feature and `AppConfig::mcp(true)`, each window starts an MCP server on `$XDG_RUNTIME_DIR/crownui/<app>-<pid>.sock`, reachable only by the same user. When the compositor offers an agent access protocol, the runtime asks it first through `Platform::request_agent_access`, and the server starts only after the user grants access. Without that protocol it starts right away. The server offers the tree as the `ui://tree` and `ui://tree.json` resources and as tools:
+With the `mcp` feature and `AppConfig::mcp(true)`, each window starts an MCP server on `$XDG_RUNTIME_DIR/crownui/<app>-<pid>.sock`, reachable only by the same user. More windows with the same title use `<app>-2-<pid>.sock`, `<app>-3-<pid>.sock` and so on. When the compositor offers an agent access protocol, the runtime asks it first through `Platform::request_agent_access`, and the server starts only after the user grants access. Without that protocol it starts right away. The server offers the tree as the `ui://tree` and `ui://tree.json` resources and as tools:
 
 - `ui_tree` returns the tree as text.
 - `ui_query { role, name, text }` finds nodes.

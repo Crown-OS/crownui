@@ -10,7 +10,10 @@ mod ui_bridge;
 use std::{
     fs::{self, DirBuilder, Permissions},
     io,
-    os::unix::fs::{DirBuilderExt, MetadataExt, PermissionsExt},
+    os::unix::{
+        fs::{DirBuilderExt, MetadataExt, PermissionsExt},
+        net::UnixStream,
+    },
     path::Path,
     sync::Arc,
 };
@@ -36,7 +39,8 @@ pub struct McpServer;
 
 impl McpServer {
     /// Binds `<socket_dir>/<app_name>-<pid>.sock` and starts serving; the UI thread
-    /// keeps the returned handle and answers its requests.
+    /// keeps the returned handle and answers its requests. A second server of the same name in one
+    /// process is called `<app_name>-2`.
     pub fn start(config: McpConfig) -> Result<McpHandle, McpError> {
         let McpConfig {
             app_name,
@@ -45,7 +49,7 @@ impl McpServer {
             actions_per_second,
         } = config;
         prepare_socket_dir(&socket_dir)?;
-        let endpoint = AppEndpoint::new(&socket_dir, &app_name, std::process::id());
+        let endpoint = free_endpoint(&socket_dir, &app_name);
         let std_listener = bind_socket(&endpoint.path)?;
 
         let runtime = tokio::runtime::Builder::new_current_thread()
@@ -102,6 +106,18 @@ fn prepare_socket_dir(socket_dir: &Path) -> Result<(), McpError> {
         fs::set_permissions(socket_dir, Permissions::from_mode(SOCKET_DIR_MODE)).map_err(failed)?;
     }
     Ok(())
+}
+
+/// The endpoint of `app_name`, numbered from 2 while another window of this process serves the name.
+fn free_endpoint(socket_dir: &Path, app_name: &str) -> AppEndpoint {
+    let pid = std::process::id();
+    let mut endpoint = AppEndpoint::new(socket_dir, app_name, pid);
+    let mut window = 1;
+    while UnixStream::connect(&endpoint.path).is_ok() {
+        window += 1;
+        endpoint = AppEndpoint::new(socket_dir, &format!("{app_name}-{window}"), pid);
+    }
+    endpoint
 }
 
 fn bind_socket(path: &Path) -> Result<std::os::unix::net::UnixListener, McpError> {
