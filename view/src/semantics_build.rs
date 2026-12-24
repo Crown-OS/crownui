@@ -52,22 +52,7 @@ impl SemanticsBuilder<'_> {
             self.path.truncate(parent_path);
             return;
         }
-        let role = if role == Role::Group && interactive {
-            Role::Button
-        } else {
-            role
-        };
         let mut node = SemanticNode::new(element.semantic_id, role);
-        let named_by_content = interactive || name_from_content(role);
-        node.name = element
-            .semantics
-            .label
-            .clone()
-            .or_else(|| match &element.content {
-                NodeContent::Text(text) => Some(text.text.clone()),
-                _ if named_by_content => self.tree.descendant_text(id),
-                _ => None,
-            });
         node.value = element.semantics.value.clone();
         node.description = element.semantics.description.clone();
         node.bounds = element.geometry.window_rect;
@@ -105,12 +90,32 @@ impl SemanticsBuilder<'_> {
             node.actions.push(ActionKind::Scroll);
         }
         node.actions.dedup();
+        let descendants = self.nodes.len();
         if !matches!(element.content, NodeContent::Text(_)) && !atomic(role) {
             for (index, child) in element.children.iter().enumerate() {
                 self.collect(*child, index, &mut node.children);
             }
         }
         self.path.truncate(parent_path);
+        let holds_controls = role == Role::Group
+            && self.nodes[descendants..]
+                .iter()
+                .any(|descendant| !descendant.actions.is_empty());
+        if role == Role::Group && interactive && !holds_controls {
+            node.role = Role::Button;
+            node.children.clear();
+            self.nodes.truncate(descendants);
+        }
+        let named_by_content = name_from_content(node.role) || (interactive && !holds_controls);
+        node.name = element
+            .semantics
+            .label
+            .clone()
+            .or_else(|| match &element.content {
+                NodeContent::Text(text) => Some(text.text.clone()),
+                _ if named_by_content => self.tree.descendant_text(id),
+                _ => None,
+            });
         siblings.push(node.id);
         self.nodes.push(node);
     }
