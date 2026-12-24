@@ -3,7 +3,8 @@ use input::{Key, NamedKey};
 use motion::Curve;
 use reactive::Signal;
 use view::{
-    Cx, Edges, Element, Kind, Listener, NodeId, StyleProp, Styled, ViewSeq, bind, component, show,
+    Cx, Edges, Element, Kind, Listener, NodeId, Semantic, StyleProp, Styled, ViewSeq, bind,
+    component, show,
 };
 
 use super::{container::context_menu, placement::place_at};
@@ -42,17 +43,16 @@ impl<Items: ViewSeq> Kind for ContextMenuLayerKind<Items> {
             context_menu(items)
                 .absolute()
                 .origin(0.0, 0.0)
+                .focusable(false)
                 .enter(|style| style.opacity(0.0).scale(APPEAR_SCALE))
                 .transition(spring::crisp()),
         );
         let listeners = [
             Listener::Click(Box::new(move |cx, _| close(cx))),
-            Listener::PointerDown(Box::new(|_, event| event.stop_propagation())),
             Listener::KeyDown(Box::new(move |cx, event| {
                 if event.key == Key::Named(NamedKey::Escape) {
                     close(cx);
                     event.prevent_default();
-                    event.stop_propagation();
                 }
             })),
         ];
@@ -75,6 +75,7 @@ impl<Items: ViewSeq> Kind for ContextMenuLayerKind<Items> {
             Listener::PointerDown(Box::new(move |cx, _| close(cx))),
         );
         cx.adopt_children(node, vec![panel]);
+        cx.set_modal(panel);
         cx.request_focus(panel);
     }
 }
@@ -120,7 +121,7 @@ where
 
 /// Opens a [`context_menu`] of `items()` where `position` says, in window coordinates (set it
 /// from an `on_context_menu` handler), above everything in the window. It flips left or up
-/// rather than cross the window's edge, and sets `position` to `None` on a press outside it,
+/// rather than cross the window's edge, owns the keyboard until it closes, and sets `position` to `None` on a press outside it,
 /// on Escape and on a click on any of its rows.
 pub fn context_menu_at<F, Items>(
     position: Signal<Option<Point>>,

@@ -121,7 +121,7 @@ toast("Copied 3 items").leading_icon(icons::COPY)
 
 ## Context menus
 
-`context_menu(items)` stacks menu rows in a frosted-glass panel. The panel blurs what lies behind it and grows to fit its widest row. The row under the pointer lights up in an accent capsule.
+`context_menu(items)` stacks menu rows in a frosted-glass panel. The panel blurs what lies behind it and grows to fit its widest row. The row under the pointer, or with keyboard focus, lights up in an accent capsule.
 
 ```rust
 context_menu((
@@ -158,7 +158,7 @@ Rows take two options from `MenuRowOptions`:
 
 `context_menu_at(position, items)` opens a `context_menu` where `position` says, above everything in the window. `position` is a `Signal<Option<Point>>` in window coordinates. `Some(point)` opens the menu there and `None` closes it.
 
-The menu sets `position` back to `None` on a press outside it, on Escape and on a click on any of its rows. It flips to the left of or above the point rather than cross the window's edge, and stays inside the window when it fits neither way.
+The menu sets `position` back to `None` on a press outside it, on Escape and on a click on any of its rows. While it is open, the arrow keys and Tab move between its rows and Enter picks one. Focus returns to where it was when the menu closes. The menu flips to the left of or above the point rather than cross the window's edge, and stays inside the window when it fits neither way.
 
 `on_context_menu` reports the click relative to the view it fired on, not the window. Track the pointer in window coordinates with `on_pointer_down` on the root, and open the menu at that point:
 

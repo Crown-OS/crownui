@@ -90,3 +90,37 @@ fn a_press_outside_closes_the_menu_without_reaching_what_is_under_it() {
     kept.pointer_down(inside.x, inside.y).settle();
     assert!(kept.exists(role(Role::Menu)));
 }
+
+fn focused_name(app: &mut TestApp) -> Option<String> {
+    let id = app.ui().focused_semantic_id()?;
+    app.ui().semantic_tree().get(id)?.name.clone()
+}
+
+fn opened_from_the_keyboard() -> TestApp {
+    let mut app = files(Point::new(300.0, 200.0));
+    app.focus(role(Role::Button).name("Open menu"));
+    app.press_key("Enter").settle();
+    app
+}
+
+#[test]
+fn the_arrow_keys_reach_a_row_and_enter_runs_it() {
+    let mut app = opened_from_the_keyboard();
+    let resting = app.frame_snapshot();
+    app.press_key("ArrowDown").settle();
+    assert_eq!(focused_name(&mut app).as_deref(), Some("Rename"));
+    assert_ne!(app.frame_snapshot(), resting, "the row lights up");
+    app.press_key("Enter").settle();
+    assert!(app.exists(text_query("picked rename")));
+    assert!(!app.exists(role(Role::Menu)));
+}
+
+#[test]
+fn tab_stays_inside_the_menu_and_closing_it_returns_focus() {
+    let mut app = opened_from_the_keyboard();
+    app.press_key("Tab");
+    app.press_key("Tab").settle();
+    assert_eq!(focused_name(&mut app).as_deref(), Some("Rename"));
+    app.press_key("Escape").settle();
+    assert_eq!(focused_name(&mut app).as_deref(), Some("Open menu"));
+}
