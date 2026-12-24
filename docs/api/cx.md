@@ -120,6 +120,8 @@ These take a `NodeId`, which you get inside `Kind::mount` or from `cx.build(..)`
 - `observe_rect` (`fn(&mut self, NodeId) -> Signal<Rect>`): Follows where the node is laid out in the window.
 - `observe_disabled` (`fn(&mut self, NodeId) -> Signal<bool>`): Follows whether the node is disabled by its `.disabled(..)` modifier.
 
+These three signals live as long as the node, whichever component observed it first.
+
 ## Focus and synthetic input
 
 - `request_focus` (`fn(&mut self, NodeId)`): Moves keyboard focus to the node after the current event, or by the end of the frame when no event is being handled, as when a component mounts.

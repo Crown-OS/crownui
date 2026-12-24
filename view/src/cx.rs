@@ -396,12 +396,19 @@ impl Cx {
         self.set_checked(node, first);
     }
 
+    /// Creates a signal that lives as long as `node`, whichever component asked for it first.
+    fn signal_of_node<T: 'static>(&mut self, node: NodeId, value: T) -> Signal<T> {
+        let scope = self.scope_of(node).unwrap_or(self.current_scope());
+        self.runtime
+            .with_scope(scope, |runtime| runtime.signal(value))
+    }
+
     /// A signal that follows `node`'s laid-out size (updated after every layout pass).
     pub fn observe_size(&mut self, node: NodeId) -> Signal<Size> {
         if let Some(existing) = self.tree.get(node).and_then(|element| element.size_signal) {
             return existing;
         }
-        let signal = self.runtime.signal(Size::ZERO);
+        let signal = self.signal_of_node(node, Size::ZERO);
         if let Some(element) = self.tree.get_mut(node) {
             element.size_signal = Some(signal);
         }
@@ -418,7 +425,7 @@ impl Cx {
             .get(node)
             .map(|element| element.geometry.window_rect)
             .unwrap_or_default();
-        let signal = self.runtime.signal(initial);
+        let signal = self.signal_of_node(node, initial);
         if let Some(element) = self.tree.get_mut(node) {
             element.rect_signal = Some(signal);
         }
@@ -435,7 +442,7 @@ impl Cx {
             return existing;
         }
         let initial = self.tree.get(node).is_some_and(|element| element.disabled);
-        let signal = self.runtime.signal(initial);
+        let signal = self.signal_of_node(node, initial);
         if let Some(element) = self.tree.get_mut(node) {
             element.disabled_signal = Some(signal);
         }
