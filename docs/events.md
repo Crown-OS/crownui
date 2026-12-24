@@ -429,6 +429,8 @@ vstack(text("Drag me"))
     })
 ```
 
+Every drag that started ends with `on_drag_end`. A drag the platform interrupts, for example because the pointer left the window or `cx.start_drag` took it over, ends with a velocity of zero.
+
 The velocity is a least squares fit over the last 100 ms of samples, so a quick flick reads as fast even if the final event was slow.
 
 These are pointer gestures inside the window. Dragging data to another app is a different system. See [clipboard and drag](clipboard-and-drag.md).

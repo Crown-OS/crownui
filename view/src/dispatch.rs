@@ -218,8 +218,16 @@ impl Ui {
             .get(node)
             .map(|element| element.geometry.window_rect.origin)
             .unwrap_or(Point::ZERO);
+        let last_pointer = self.dispatcher.last_pointer;
         let local = |position: Point| Point::new(position.x - origin.x, position.y - origin.y);
         for output in outputs {
+            let output = match output {
+                GestureOutput::Cancel if slot == RecognizerSlot::Drag => GestureOutput::DragEnd {
+                    position: last_pointer,
+                    velocity: Vector::ZERO,
+                },
+                output => output,
+            };
             let mut dispatchable = match output {
                 GestureOutput::Click { position, count } => {
                     let click = ClickEvent {
@@ -577,7 +585,12 @@ impl Ui {
         let pointer = event.pointer_id;
         if let Some(track) = self.dispatcher.pointers.remove(&pointer) {
             for member in track.members {
-                self.with_recognizer(member, |recognizer| recognizer.pointer_cancel());
+                let mut outputs = Vec::new();
+                self.with_recognizer(member, |recognizer| {
+                    recognizer.pointer_cancel();
+                    recognizer.drain_outputs(&mut outputs);
+                });
+                self.deliver_outputs(member, outputs);
             }
             self.release_pressed(track.pressed);
         }
