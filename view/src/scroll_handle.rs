@@ -147,9 +147,14 @@ impl ScrollHandle {
         });
         cx.add_listener(
             viewport,
-            Listener::Scroll(Box::new(move |cx, event| {
-                if offset.with_untracked(cx, |current| *current != event.offset) {
-                    offset.set(cx, event.offset);
+            Listener::Scroll(Box::new(move |cx, _| {
+                // The event also bubbles up from scroll containers inside this one.
+                let Some(own) = cx.tree.get(viewport) else {
+                    return;
+                };
+                let scrolled = own.style.visual.content_offset;
+                if offset.with_untracked(cx, |current| *current != scrolled) {
+                    offset.set(cx, scrolled);
                 }
             })),
         );
