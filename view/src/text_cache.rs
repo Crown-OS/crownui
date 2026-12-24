@@ -59,6 +59,8 @@ pub struct TextCache<T: TextSystem> {
     next_id: u64,
     clock: u64,
     bytes: usize,
+    /// The part of `bytes` that belongs to entries some node draws.
+    drawn_bytes: usize,
     budget: usize,
 }
 
@@ -82,6 +84,7 @@ impl<T: TextSystem> TextCache<T> {
             next_id: 1,
             clock: 0,
             bytes: 0,
+            drawn_bytes: 0,
             budget: DEFAULT_BUDGET_BYTES,
         }
     }
@@ -189,6 +192,7 @@ impl<T: TextSystem> TextCache<T> {
                 let id = TextLayoutId(self.next_id);
                 self.next_id += 1;
                 entry.id = Some(id);
+                self.drawn_bytes += entry.bytes;
                 if let Some(layout) = &entry.layout {
                     self.uploads.push((id, layout.clone()));
                 }
@@ -218,6 +222,7 @@ impl<T: TextSystem> TextCache<T> {
             self.releases.push(id);
             if let Some(entry) = self.entries.get_mut(&key) {
                 entry.id = None;
+                self.drawn_bytes = self.drawn_bytes.saturating_sub(entry.bytes);
                 self.unreferenced.push_back((self.frame, key));
             }
         }
@@ -270,15 +275,20 @@ impl<T: TextSystem> TextCache<T> {
 
     /// Over budget, drops the least recently used unreferenced entries until a quarter of the
     /// budget is free, so a stream of new strings pays for one scan per many insertions.
+    ///
+    /// The entry in use stays, because its caller is about to read it. Drawn entries stay too:
+    /// when they fill the budget, the others share a quarter of it.
     fn evict(&mut self) {
-        if self.bytes <= self.budget {
+        let headroom = self.budget / EVICTION_HEADROOM_DIVISOR;
+        let limit = self.budget.max(self.drawn_bytes + headroom);
+        if self.bytes <= limit {
             return;
         }
-        let target = self.budget - self.budget / EVICTION_HEADROOM_DIVISOR;
+        let target = limit - headroom;
         let mut candidates: Vec<(u64, TextKey)> = self
             .entries
             .iter()
-            .filter(|(_, entry)| entry.id.is_none())
+            .filter(|(_, entry)| entry.id.is_none() && entry.last_used != self.clock)
             .map(|(key, entry)| (entry.last_used, *key))
             .collect();
         candidates.sort_unstable_by_key(|(last_used, _)| *last_used);
@@ -397,5 +407,36 @@ mod tests {
         cache.acquire("Label", &style, None);
         assert_eq!(cache.len(), 1);
         assert_eq!(cache.take_uploads().len(), 1);
+    }
+
+    #[test]
+    fn text_is_drawn_when_the_text_on_screen_fills_the_budget() {
+        let mut cache = TextCache::new(RecordingTextSystem);
+        cache.set_budget(1024);
+        let style = TextStyle::default();
+        let drawn: Vec<TextLayoutId> = (0..500)
+            .map(|index| cache.acquire(&format!("Row {index}"), &style, None).0)
+            .collect();
+        assert!(!drawn.contains(&TextLayoutId(0)));
+        assert_eq!(cache.take_uploads().len(), 500);
+        for id in drawn {
+            cache.release(id);
+        }
+        cache.measure("Row", &style, None);
+        assert!(cache.bytes() <= 1024);
+    }
+
+    #[test]
+    fn a_text_larger_than_the_budget_is_drawn() {
+        let mut cache = TextCache::new(RecordingTextSystem);
+        cache.set_budget(64);
+        let style = TextStyle::default();
+        let document = "a long line that wraps ".repeat(20);
+        cache.measure(&document, &style, Some(100.0));
+        let (id, _) = cache.acquire(&document, &style, Some(100.0));
+        assert_eq!(
+            cache.take_uploads().first().map(|upload| upload.0),
+            Some(id)
+        );
     }
 }
