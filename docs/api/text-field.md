@@ -169,4 +169,4 @@ The kit's `text_input(value)` covers more: selection, a `.secret()` mode, `.read
 
 The field stores its text in the signal you pass, not in a private buffer. That makes the signal the single source of truth. Clearing a search box is `query.set(cx, String::new())`, and a field restored from settings is a signal created with the saved string. The cost is that every keystroke writes the signal and runs every binding that reads it. For a field that drives an expensive search, read the value in `on_change` or `on_submit` instead of binding to every keystroke.
 
-Edits count characters, not bytes, so the caret moves over multibyte characters such as `é` correctly. The caret itself is a plain child box that `show` mounts while the field has focus, so the field needs no custom painting.
+The caret moves and deletes by grapheme cluster, so an `é` typed as two code points or a family emoji is one step. The caret itself is a plain child box that `show` mounts while the field has focus, so the field needs no custom painting.

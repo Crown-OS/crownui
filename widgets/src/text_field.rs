@@ -6,7 +6,11 @@ use semantics::Role;
 use view::{Corners, Cx, Edges, Element, Kind, Listener, NodeId, StyleProp, Styled, bind, show};
 use windowing::CursorIcon;
 
-use crate::{stack::hstack, text::text};
+use crate::{
+    stack::hstack,
+    text::text,
+    util::text_edit::{Motion, Selection, single_line},
+};
 
 const FIELD_BACKGROUND: Color = Color::new(0.5, 0.5, 0.5, 0.12);
 const PLACEHOLDER_COLOR: Color = Color::new(0.5, 0.5, 0.5, 0.8);
@@ -20,40 +24,37 @@ pub struct TextFieldKind {
     placeholder: String,
 }
 
-/// Byte offset of the `chars`-th character of `text`.
-fn byte_index(text: &str, chars: usize) -> usize {
-    text.char_indices()
-        .nth(chars)
-        .map_or(text.len(), |(index, _)| index)
-}
-
 /// Edits `value` at the caret and fires DOM `input` when the text changed.
 fn edit(
     cx: &mut Cx,
     node: NodeId,
     value: Signal<String>,
     caret: Signal<usize>,
-    change: impl FnOnce(&mut String, &mut usize),
+    change: impl FnOnce(&mut String, Selection) -> Option<Selection>,
 ) {
-    let mut position = caret.get(cx);
-    let mut edited = None;
-    value.update(cx, |text| {
-        position = position.min(text.chars().count());
-        let before = text.clone();
-        change(text, &mut position);
-        if *text != before {
-            edited = Some(text.clone());
-        }
-    });
-    caret.set(cx, position);
-    if let Some(text) = edited {
-        cx.emit_input(node, text);
-    }
+    let mut text = value.get(cx);
+    let at = Selection::at(caret.get(cx)).clamped(&text);
+    let Some(next) = change(&mut text, at) else {
+        return;
+    };
+    value.set(cx, text.clone());
+    caret.set(cx, next.caret);
+    cx.emit_input(node, text);
 }
 
-fn insert(text: &mut String, caret: &mut usize, inserted: &str) {
-    text.insert_str(byte_index(text, *caret), inserted);
-    *caret += inserted.chars().count();
+fn insert(cx: &mut Cx, node: NodeId, value: Signal<String>, caret: Signal<usize>, typed: &str) {
+    let typed = single_line(typed);
+    edit(cx, node, value, caret, |text, at| at.replace(text, &typed));
+}
+
+fn move_caret(cx: &mut Cx, value: Signal<String>, caret: Signal<usize>, motion: Motion) {
+    let position = caret.get(cx);
+    let next = value.with(cx, |text| {
+        Selection::at(position)
+            .clamped(text)
+            .after(text, motion, false)
+    });
+    caret.set(cx, next.caret);
 }
 
 fn handle_key(
@@ -63,40 +64,32 @@ fn handle_key(
     caret: Signal<usize>,
     event: &mut view::Event<input::KeyboardEvent>,
 ) {
-    let length = value.with(cx, |text| text.chars().count());
     let handled = match event.key {
         Key::Named(NamedKey::ArrowLeft) => {
-            caret.update(cx, |position| *position = position.saturating_sub(1));
+            move_caret(cx, value, caret, Motion::PreviousGrapheme);
             true
         }
         Key::Named(NamedKey::ArrowRight) => {
-            caret.update(cx, |position| *position = (*position + 1).min(length));
+            move_caret(cx, value, caret, Motion::NextGrapheme);
             true
         }
         Key::Named(NamedKey::Home) => {
-            caret.set(cx, 0);
+            move_caret(cx, value, caret, Motion::Start);
             true
         }
         Key::Named(NamedKey::End) => {
-            caret.set(cx, length);
+            move_caret(cx, value, caret, Motion::End);
             true
         }
         Key::Named(NamedKey::Backspace) => {
-            edit(cx, node, value, caret, |text, position| {
-                if *position > 0 {
-                    let start = byte_index(text, *position - 1);
-                    text.replace_range(start..byte_index(text, *position), "");
-                    *position -= 1;
-                }
+            edit(cx, node, value, caret, |text, at| {
+                at.delete(text, Motion::PreviousGrapheme)
             });
             true
         }
         Key::Named(NamedKey::Delete) => {
-            edit(cx, node, value, caret, |text, position| {
-                if *position < text.chars().count() {
-                    let start = byte_index(text, *position);
-                    text.replace_range(start..byte_index(text, *position + 1), "");
-                }
+            edit(cx, node, value, caret, |text, at| {
+                at.delete(text, Motion::NextGrapheme)
             });
             true
         }
@@ -116,9 +109,8 @@ fn handle_key(
                 'x' => {
                     let cut = value.get(cx);
                     cx.copy_to_clipboard(cut);
-                    edit(cx, node, value, caret, |text, position| {
-                        text.clear();
-                        *position = 0;
+                    edit(cx, node, value, caret, |text, _| {
+                        Selection::all(text).replace(text, "")
                     });
                     true
                 }
@@ -135,9 +127,7 @@ fn handle_key(
             .filter(|typed| !typed.chars().any(char::is_control))
         {
             Some(typed) => {
-                edit(cx, node, value, caret, |text, position| {
-                    insert(text, position, &typed)
-                });
+                insert(cx, node, value, caret, &typed);
                 true
             }
             None => false,
@@ -155,7 +145,7 @@ impl Kind for TextFieldKind {
     fn mount(self, cx: &mut Cx, node: NodeId) {
         let Self { value, placeholder } = self;
         let focused = cx.signal(false);
-        let initial_length = value.with(cx, |text| text.chars().count());
+        let initial_length = value.with(cx, String::len);
         let caret = cx.signal(initial_length);
         cx.set_role(node, Role::TextField);
         cx.bind_value(node, move |runtime| value.get(runtime));
@@ -173,13 +163,13 @@ impl Kind for TextFieldKind {
         let prefix = move |runtime: &mut reactive::Runtime| {
             let position = caret.get(runtime);
             value.with(runtime, |text| {
-                text[..byte_index(text, position)].to_owned()
+                text[..Selection::at(position).clamped(text).caret].to_owned()
             })
         };
         let suffix = move |runtime: &mut reactive::Runtime| {
             let position = caret.get(runtime);
             value.with(runtime, |text| {
-                text[byte_index(text, position)..].to_owned()
+                text[Selection::at(position).clamped(text).caret..].to_owned()
             })
         };
         let content = hstack((
@@ -201,25 +191,12 @@ impl Kind for TextFieldKind {
             node,
             Listener::TextInput(Box::new(move |cx, event| match event.detail() {
                 TextInputEvent::Commit(inserted) => {
-                    let inserted = inserted.clone();
-                    edit(cx, node, value, caret, |text, position| {
-                        insert(text, position, &inserted)
-                    });
+                    insert(cx, node, value, caret, inserted);
                 }
                 TextInputEvent::DeleteSurrounding { before, after } => {
                     let (before, after) = (*before, *after);
-                    edit(cx, node, value, caret, |text, position| {
-                        let at = byte_index(text, *position);
-                        let start = (0..=at.saturating_sub(before))
-                            .rev()
-                            .find(|index| text.is_char_boundary(*index))
-                            .unwrap_or(0);
-                        let end = ((at + after).min(text.len())..=text.len())
-                            .find(|index| text.is_char_boundary(*index))
-                            .unwrap_or(text.len());
-                        let removed_before = text[start..at].chars().count();
-                        text.replace_range(start..end, "");
-                        *position -= removed_before;
+                    edit(cx, node, value, caret, |text, at| {
+                        at.surrounding(text, before, after).replace(text, "")
                     });
                 }
                 TextInputEvent::Preedit { .. } => {}
@@ -258,19 +235,4 @@ pub fn text_field(value: Signal<String>, placeholder: impl Into<String>) -> Elem
         value,
         placeholder: placeholder.into(),
     })
-}
-
-#[cfg(test)]
-mod tests {
-    use super::*;
-
-    #[test]
-    fn caret_offsets_respect_multibyte_characters() {
-        assert_eq!(byte_index("héllo", 2), 3);
-        assert_eq!(byte_index("héllo", 10), 6);
-        let mut text = String::from("hllo");
-        let mut caret = 1;
-        insert(&mut text, &mut caret, "é");
-        assert_eq!((text.as_str(), caret), ("héllo", 2));
-    }
 }
