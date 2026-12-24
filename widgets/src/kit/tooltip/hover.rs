@@ -1,9 +1,10 @@
 use std::time::Duration;
 
-use reactive::{Signal, Store};
+use reactive::{ScopeId, Signal, Store};
 use view::{Cx, NodeId};
 
 use super::metrics::{BUBBLE_HEIGHT, DELAY, EDGE_MARGIN, GAP};
+use crate::util::scoped_frame::request_frame_in;
 
 /// Where the anchor sits in the window when the tooltip is revealed.
 #[derive(Debug, Clone, Copy, Default, PartialEq)]
@@ -35,6 +36,7 @@ pub(super) struct HoverReveal {
     pub(super) frame: Signal<AnchorFrame>,
     generation: Store<u64>,
     anchor: NodeId,
+    scope: ScopeId,
 }
 
 impl HoverReveal {
@@ -44,6 +46,7 @@ impl HoverReveal {
             frame: cx.signal(AnchorFrame::default()),
             generation: cx.store(0),
             anchor,
+            scope: cx.current_scope(),
         };
         if visible {
             cx.request_animation_frame(move |cx, _| reveal.reveal(cx));
@@ -69,7 +72,7 @@ impl HoverReveal {
     }
 
     fn wait(self, cx: &mut Cx, ticket: u64, started: Option<Duration>) {
-        cx.request_animation_frame(move |cx, now| {
+        request_frame_in(cx, self.scope, move |cx, now| {
             if self.generation.with(cx, |current| *current != ticket) {
                 return;
             }
@@ -91,7 +94,7 @@ impl HoverReveal {
             .map(|root| root.geometry().rect.size)
             .unwrap_or_default();
         if window.is_empty() {
-            cx.request_animation_frame(move |cx, _| self.reveal(cx));
+            request_frame_in(cx, self.scope, move |cx, _| self.reveal(cx));
             return;
         }
         let anchor = tree
