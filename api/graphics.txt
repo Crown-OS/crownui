@@ -163,6 +163,7 @@ pub fn graphics::RecordingTextLayout::lines(&self) -> &[alloc::string::String]
 pub fn graphics::RecordingTextLayout::text(&self) -> &str
 impl graphics::TextLayout for graphics::RecordingTextLayout
 pub fn graphics::RecordingTextLayout::first_baseline(&self) -> f32
+pub fn graphics::RecordingTextLayout::hit_test(&self, &str, geometry::point::Point) -> graphics::TextHit
 pub fn graphics::RecordingTextLayout::line_count(&self) -> usize
 pub fn graphics::RecordingTextLayout::max_intrinsic_width(&self) -> f32
 pub fn graphics::RecordingTextLayout::memory_bytes(&self) -> usize
@@ -187,6 +188,11 @@ pub graphics::Stroke::width: f32
 impl graphics::Stroke
 pub const fn graphics::Stroke::new(f32) -> Self
 pub const fn graphics::Stroke::rounded(f32) -> Self
+pub struct graphics::TextHit
+pub graphics::TextHit::cluster: core::ops::range::Range<usize>
+pub graphics::TextHit::trailing: bool
+impl graphics::TextHit
+pub fn graphics::TextHit::caret(&self) -> usize
 pub struct graphics::TextLayoutId(pub u64)
 pub struct graphics::TextStyle
 pub graphics::TextStyle::align: graphics::TextAlign
@@ -246,6 +252,7 @@ pub fn graphics::RecordingRenderer::upload_image(&mut self, graphics::ImageId, u
 pub fn graphics::RecordingRenderer::upload_text(&mut self, graphics::TextLayoutId, graphics::RecordingTextLayout)
 pub trait graphics::TextLayout
 pub fn graphics::TextLayout::first_baseline(&self) -> f32
+pub fn graphics::TextLayout::hit_test(&self, &str, geometry::point::Point) -> graphics::TextHit
 pub fn graphics::TextLayout::line_count(&self) -> usize
 pub fn graphics::TextLayout::max_intrinsic_width(&self) -> f32
 pub fn graphics::TextLayout::memory_bytes(&self) -> usize
@@ -253,6 +260,7 @@ pub fn graphics::TextLayout::min_intrinsic_width(&self) -> f32
 pub fn graphics::TextLayout::size(&self) -> geometry::size::Size
 impl graphics::TextLayout for graphics::RecordingTextLayout
 pub fn graphics::RecordingTextLayout::first_baseline(&self) -> f32
+pub fn graphics::RecordingTextLayout::hit_test(&self, &str, geometry::point::Point) -> graphics::TextHit
 pub fn graphics::RecordingTextLayout::line_count(&self) -> usize
 pub fn graphics::RecordingTextLayout::max_intrinsic_width(&self) -> f32
 pub fn graphics::RecordingTextLayout::memory_bytes(&self) -> usize

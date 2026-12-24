@@ -1,8 +1,8 @@
 use std::borrow::Cow;
 
-use geometry::{Color, Size};
+use geometry::{Color, Point, Size};
 
-use crate::GraphicsError;
+use crate::{GraphicsError, TextHit};
 
 /// Font weight on the CSS 100–900 scale.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, PartialOrd, Ord)]
@@ -124,6 +124,9 @@ pub trait TextLayout {
     fn line_count(&self) -> usize;
     /// Distance from the top to the first baseline.
     fn first_baseline(&self) -> f32;
+    /// The character nearest to `position` in a single line that starts at the layout's origin.
+    /// `text` is the text that was shaped.
+    fn hit_test(&self, text: &str, position: Point) -> TextHit;
     /// Approximate heap size, for cache budgets.
     fn memory_bytes(&self) -> usize;
 }

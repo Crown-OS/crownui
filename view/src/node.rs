@@ -1,5 +1,5 @@
 use geometry::{Rect, Size};
-use graphics::{DrawList, TextLayoutId};
+use graphics::{DrawList, TextLayout, TextLayoutId};
 use input::Keybind;
 use motion::Curve;
 use reactive::{ScopeId, Signal};
@@ -44,6 +44,17 @@ pub struct TextContent {
     pub(crate) drawn_size: Size,
     /// The unbroken metrics of the text last laid out.
     pub(crate) measured: Option<TextMetrics>,
+    /// The drawn layout, kept when [`Cx::hit_test_text`](crate::Cx::hit_test_text) needs it.
+    pub(crate) hit_testing: HitTesting,
+}
+
+/// Whether a text node keeps its drawn layout for hit tests.
+#[derive(Default)]
+pub(crate) enum HitTesting {
+    #[default]
+    Off,
+    /// The layout, once there is one.
+    On(Option<Box<dyn TextLayout>>),
 }
 
 /// A canvas's painter output and size feed.

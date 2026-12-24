@@ -163,14 +163,6 @@ impl Selection {
     }
 }
 
-pub(crate) fn boundary_at_fraction(text: &str, fraction: f32) -> usize {
-    let graphemes = text.graphemes(true).count();
-    let target = (fraction.clamp(0.0, 1.0) * graphemes as f32).round() as usize;
-    text.grapheme_indices(true)
-        .nth(target)
-        .map_or(text.len(), |(start, _)| start)
-}
-
 pub(crate) fn word_range_at(text: &str, index: usize) -> Range<usize> {
     let mut segments = text.split_word_bound_indices().map(|(start, word)| {
         boundary_at_or_before(text, start)..boundary_at_or_after(text, start + word.len())
@@ -314,14 +306,6 @@ mod tests {
                 caret: text.len()
             }
         );
-    }
-
-    #[test]
-    fn a_fraction_picks_the_nearest_grapheme_boundary() {
-        assert_eq!(boundary_at_fraction("abcd", 0.0), 0);
-        assert_eq!(boundary_at_fraction("abcd", 0.5), 2);
-        assert_eq!(boundary_at_fraction("abcd", 2.0), 4);
-        assert_eq!(boundary_at_fraction("", 0.5), 0);
     }
 
     #[test]

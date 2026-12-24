@@ -17,7 +17,7 @@ use crate::{
     element::Kind,
     handler::{Dispatchable, Listener, ListenerKind},
     modifier::{Modifier, SemanticProp, Variant, VariantProp},
-    node::{CanvasContent, ElementNode, NodeContent, TextContent},
+    node::{CanvasContent, ElementNode, HitTesting, NodeContent, TextContent},
     prop::{IntoProp, Prop},
     style::TextOverrides,
     style_prop::StyleProp,
@@ -508,6 +508,7 @@ impl Cx {
                 layout: None,
                 drawn_size: Size::ZERO,
                 measured: None,
+                hit_testing: HitTesting::Off,
             });
             element.dirty.measure = true;
             element.dirty.content = true;

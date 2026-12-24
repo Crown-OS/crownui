@@ -1,8 +1,9 @@
-use geometry::{Size, Vector};
+use geometry::Vector;
 use reactive::{Runtime, Signal};
 use view::{Cx, NodeId, Styled, bind};
 
 use super::{
+    drawn_text::DrawnText,
     editor::{Editor, Segment},
     metrics::{CARET_WIDTH, SELECTION_ALPHA, UNFOCUSED_SELECTION_ALPHA},
 };
@@ -15,7 +16,7 @@ use crate::{
 
 pub(super) struct Content {
     pub(super) viewport: NodeId,
-    pub(super) row_size: Signal<Size>,
+    pub(super) drawn: DrawnText,
     pub(super) scroll: Signal<f32>,
 }
 
@@ -71,6 +72,9 @@ pub(super) fn mount_content(cx: &mut Cx, input: ContentInput) -> Content {
             .shrink(0.0),
     );
     let after = cx.build(text(segment(Segment::After)).shrink(0.0));
+    for segment in [before, selected, after] {
+        cx.keep_text_layout(segment);
+    }
     let caret_at = move |at_end: bool| {
         move |runtime: &mut Runtime| {
             let selection = editor.selection_now(runtime);
@@ -149,7 +153,14 @@ pub(super) fn mount_content(cx: &mut Cx, input: ContentInput) -> Content {
     });
     Content {
         viewport,
-        row_size,
+        drawn: DrawnText {
+            editor,
+            before,
+            selected,
+            after,
+            before_size,
+            selected_size,
+        },
         scroll,
     }
 }

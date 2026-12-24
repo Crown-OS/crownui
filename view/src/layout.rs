@@ -8,7 +8,7 @@ use slotmap::SecondaryMap;
 
 use crate::{
     NodeId,
-    node::{ElementNode, NodeContent},
+    node::{ElementNode, HitTesting, NodeContent},
     style::TextOverrides,
     text_cache::{TextCache, TextMetrics},
     tree::{ElementTree, RemovedNode},
@@ -310,6 +310,9 @@ impl ElementTree {
                     if let Some(previous) = content.layout.replace(layout_id) {
                         text.release(previous);
                     }
+                    if let HitTesting::On(drawn) = &mut content.hit_testing {
+                        *drawn = text.drawn(layout_id);
+                    }
                     element.dirty.content = true;
                     reshaped = true;
                 }
@@ -389,6 +392,7 @@ mod tests {
             layout: None,
             drawn_size: Size::ZERO,
             measured: None,
+            hit_testing: HitTesting::Off,
         });
         node.resolved_text = Some(TextStyle::default());
         node.geometry.rect.size.width = width;

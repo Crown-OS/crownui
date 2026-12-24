@@ -310,6 +310,9 @@ impl view::Cx
 pub fn view::Cx::close_window(&mut self)
 pub fn view::Cx::on_close_requested(&mut self, impl core::ops::function::FnMut(&mut view::Cx, &mut view::Event<()>) + 'static)
 impl view::Cx
+pub fn view::Cx::hit_test_text(&self, view::NodeId, geometry::point::Point) -> core::option::Option<graphics::text_hit::TextHit>
+pub fn view::Cx::keep_text_layout(&mut self, view::NodeId)
+impl view::Cx
 pub fn view::Cx::image_stream(&mut self) -> view::ImageStream
 impl view::Cx
 pub fn view::Cx::on_app_icon_lifted(&mut self, impl core::ops::function::FnMut(&mut view::Cx, &str, bool) + 'static)

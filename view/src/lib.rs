@@ -38,6 +38,7 @@ mod style_prop;
 mod styled;
 mod tasks;
 mod text_cache;
+mod text_hit_test;
 mod tools;
 mod tree;
 mod ui;

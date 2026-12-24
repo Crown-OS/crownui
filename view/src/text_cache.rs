@@ -199,6 +199,13 @@ impl<T: TextSystem> TextCache<T> {
         (id, metrics)
     }
 
+    /// The layout nodes draw as `id`.
+    pub(crate) fn drawn(&self, id: TextLayoutId) -> Option<Box<dyn TextLayout>> {
+        let (key, _) = self.references.get(&id)?;
+        let layout = self.entries.get(key)?.layout.clone()?;
+        Some(Box::new(layout))
+    }
+
     /// Drops one node's reference to `id`; the renderer releases it when none remain.
     pub fn release(&mut self, id: TextLayoutId) {
         let Some((key, count)) = self.references.get_mut(&id) else {
