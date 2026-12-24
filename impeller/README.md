@@ -70,11 +70,15 @@ via `impellers =0.4.3`). It implements the `graphics` contract for Wayland surfa
 ## Why there is process-global state
 Impeller creates Wayland swapchains 1x1 because Wayland reports no surface extent. The Vulkan
 proc-address callback interposes `vkGetPhysicalDeviceSurfaceCapabilitiesKHR`,
-`vkCreateSwapchainKHR` and `vkAcquireNextImageKHR`; those are plain `extern "system"` functions
+`vkCreateSwapchainKHR`, `vkAcquireNextImageKHR`, `vkDestroySurfaceKHR` and
+`vkDestroySwapchainKHR`; those are plain `extern "system"` functions
 with no user data, so the wanted extent per `VkSurfaceKHR` lives in a fixed table of atomics
 (32 surfaces) and the real function pointers in `OnceLock`s. No locks are taken.
 The same table holds each surface's driver minimum image count: swapchains get that many images
 (never fewer than three) instead of Impeller's minimum + 1, saving one full surface of memory.
+It also puts destruction in order: when recreating a swapchain fails, Impeller destroys the surface
+before the old swapchain, so the surface is held until that swapchain is gone. The renderer then
+opens a new surface and swapchain for the window.
 
 ## Non-goals
 X11, Windows and macOS surfaces; letter spacing (Impeller's C API has no setter, the field is
