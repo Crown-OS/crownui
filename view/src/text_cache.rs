@@ -127,7 +127,7 @@ impl<T: TextSystem> TextCache<T> {
             max_width: layout.max_intrinsic_width(),
             baseline: layout.first_baseline(),
         };
-        let bytes = layout.memory_bytes() + text.len();
+        let bytes = layout.memory_bytes() + size_of::<(TextKey, Entry<T::Layout>)>();
         self.bytes += bytes;
         self.entries.insert(
             key,
@@ -330,6 +330,24 @@ mod tests {
             cache.measure(&format!("text number {index}"), &style, None);
         }
         assert!(cache.bytes() <= 64 || cache.len() == 1);
+    }
+
+    #[test]
+    fn entries_without_a_layout_count_their_own_size() {
+        let mut cache = TextCache::new(RecordingTextSystem);
+        let budget = 64 * 1024;
+        cache.set_budget(budget);
+        let style = TextStyle::default();
+        for count in 0..10_000 {
+            cache.measure(&format!("{count:04}"), &style, None);
+            cache.finish_frame();
+        }
+        let entry_size = size_of::<(TextKey, Entry<<RecordingTextSystem as TextSystem>::Layout>)>();
+        assert!(
+            cache.len() * entry_size <= budget,
+            "{} entries of {entry_size} bytes",
+            cache.len()
+        );
     }
 
     #[test]
