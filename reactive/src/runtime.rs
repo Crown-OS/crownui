@@ -12,6 +12,7 @@ use crate::{
     EffectId, FlushError, Memo, ObserverPanic, ScopeId, Signal, Store,
     handles::{ObserverId, SignalId},
     scope::{Cleanup, ScopeSlot},
+    util::live_list::push_live,
 };
 
 const MAX_FLUSH_PASSES: usize = 64;
@@ -37,6 +38,7 @@ struct ObserverSlot {
     height: u32,
     scope: ScopeId,
     queued: bool,
+    queued_for_next_pass: bool,
     quarantined: bool,
 }
 
@@ -120,8 +122,12 @@ impl Runtime {
             parent: Some(parent),
             ..ScopeSlot::default()
         });
-        if let Some(parent) = self.scopes.get_mut(parent) {
-            parent.children.push(child);
+        if let Some(slot) = self.scopes.get_mut(parent) {
+            let mut children = std::mem::take(&mut slot.children);
+            push_live(&mut children, child, |id| self.scopes.contains_key(id));
+            if let Some(slot) = self.scopes.get_mut(parent) {
+                slot.children = children;
+            }
         }
         child
     }
@@ -157,9 +163,6 @@ impl Runtime {
         let Some(slot) = self.scopes.remove(scope) else {
             return;
         };
-        if let Some(parent) = slot.parent.and_then(|parent| self.scopes.get_mut(parent)) {
-            parent.children.retain(|child| *child != scope);
-        }
         for child in slot.children {
             self.dispose_scope(child);
         }
@@ -325,6 +328,7 @@ impl Runtime {
         self.next_pass.clear();
         for observer in self.observers.values_mut() {
             observer.queued = false;
+            observer.queued_for_next_pass = false;
         }
     }
 
@@ -354,6 +358,9 @@ impl Runtime {
         let result = 'passes: loop {
             let pending = std::mem::take(&mut self.next_pass);
             for observer in pending {
+                if let Some(slot) = self.observers.get_mut(observer) {
+                    slot.queued_for_next_pass = false;
+                }
                 self.enqueue(observer);
             }
             if self.dirty.is_empty() {
@@ -512,6 +519,7 @@ impl Runtime {
             height,
             scope,
             queued: false,
+            queued_for_next_pass: false,
             quarantined: false,
         });
         if let Some(slot) = self.scopes.get_mut(scope) {
@@ -540,7 +548,9 @@ impl Runtime {
         let from_running_effect = !self.running.is_empty() && !from_memo;
         for observer in subscribers {
             if from_running_effect {
-                if !self.next_pass.contains(&observer) {
+                if let Some(slot) = self.observers.get_mut(observer)
+                    && !std::mem::replace(&mut slot.queued_for_next_pass, true)
+                {
                     self.next_pass.push(observer);
                 }
             } else {
@@ -609,7 +619,9 @@ impl Runtime {
         for source in &sources {
             if let Some(slot) = self.signals.get_mut(*source) {
                 if !previous.contains(source) {
-                    slot.subscribers.push(observer);
+                    push_live(&mut slot.subscribers, observer, |id| {
+                        self.observers.contains_key(id)
+                    });
                 }
                 height = height.max(slot.height + 1);
             }
@@ -663,13 +675,6 @@ impl Runtime {
         let Some(slot) = self.observers.remove(observer) else {
             return;
         };
-        for source in slot.sources {
-            if let Some(signal) = self.signals.get_mut(source) {
-                signal
-                    .subscribers
-                    .retain(|subscriber| *subscriber != observer);
-            }
-        }
         if let Some(scope) = self.scopes.get_mut(slot.scope) {
             scope.observers.retain(|id| *id != observer);
         }

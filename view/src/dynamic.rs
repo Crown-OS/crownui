@@ -320,6 +320,11 @@ where
                 order.push(entry.root);
                 repeated.extend(next_rows.insert(item_key, entry));
             }
+            if !rows.is_empty()
+                && let Some(element) = cx.tree.get_mut(node)
+            {
+                element.children.clear();
+            }
             for (_, stale) in rows.drain() {
                 cx.unmount_branch(stale.scope, stale.root);
             }
