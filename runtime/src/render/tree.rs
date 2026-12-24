@@ -80,6 +80,8 @@ pub struct RenderTree {
     /// Orders composing against forgetting, so a walk up from a change stops only at a node
     /// already forgotten since it was last composed.
     pub(crate) tick: u64,
+    /// Parents that lost a child since [`Self::drop_missing_children`] last ran.
+    orphaning: Vec<NodeKey>,
     uses: ContentUses,
     pending_text_releases: Vec<graphics::TextLayoutId>,
     pending_image_releases: Vec<graphics::ImageId>,
@@ -103,6 +105,7 @@ impl RenderTree {
             root: None,
             active: Vec::new(),
             tick: 0,
+            orphaning: Vec::new(),
             uses: ContentUses::default(),
             pending_text_releases: Vec::new(),
             pending_image_releases: Vec::new(),
@@ -190,6 +193,7 @@ impl RenderTree {
                 }
             }
         }
+        self.drop_missing_children();
     }
 
     /// Re-records every node that draws `image`, whose pixels changed.
@@ -300,8 +304,27 @@ impl RenderTree {
         for key in exiting {
             self.remove_subtree(key, renderer);
         }
+        self.drop_missing_children();
         self.active.retain(|key| self.nodes.contains_key(key));
         self.flush_releases(renderer);
+    }
+
+    /// Drops removed nodes from the children of the parents they had, all at once: a cleared list
+    /// removes every child of one.
+    fn drop_missing_children(&mut self) {
+        self.orphaning.sort_unstable();
+        self.orphaning.dedup();
+        for parent in std::mem::take(&mut self.orphaning) {
+            let Some(node) = self.nodes.get_mut(&parent) else {
+                continue;
+            };
+            node.nearby = None;
+            let mut children = std::mem::take(&mut node.children);
+            children.retain(|child| self.nodes.contains_key(child));
+            if let Some(node) = self.nodes.get_mut(&parent) {
+                node.children = children;
+            }
+        }
     }
 
     fn remove_subtree<R: Renderer>(&mut self, key: NodeKey, renderer: &mut R) {
@@ -314,12 +337,9 @@ impl RenderTree {
             if node.has_list {
                 renderer.release_boundary(BoundaryId(current.0));
             }
-            if let Some(parent) = node.parent.and_then(|parent| self.nodes.get_mut(&parent)) {
-                parent.children.retain(|child| *child != current);
-                parent.nearby = None;
-            }
-            if let Some(parent) = node.parent {
+            if let Some(parent) = node.parent.filter(|parent| self.nodes.contains_key(parent)) {
                 self.forget_subtree(parent);
+                self.orphaning.push(parent);
             }
             stack.extend(node.children);
         }
@@ -389,6 +409,7 @@ impl RenderTree {
         for key in exited {
             self.remove_subtree(key, renderer);
         }
+        self.drop_missing_children();
         self.flush_releases(renderer);
         stats.nodes = self.nodes.len();
         let clear_color = self.clear_color;
