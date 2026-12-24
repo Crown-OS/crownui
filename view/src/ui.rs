@@ -564,23 +564,7 @@ impl Ui {
         if std::mem::take(&mut self.cx.semantics_changed) {
             self.mark_semantics_dirty();
         }
-        let reparented: Vec<NodeId> = self
-            .cx
-            .tree
-            .queues
-            .render
-            .iter()
-            .copied()
-            .filter(|id| {
-                self.cx
-                    .tree
-                    .get(*id)
-                    .is_some_and(|element| element.dirty.children)
-            })
-            .collect();
-        for node in reparented {
-            self.cx.assign_semantic_ids_below(node);
-        }
+        self.assign_new_semantic_ids();
         let (material, shapes) = self.cx.tree.material_shapes();
         let material_edge = self.material_edge(material.as_ref(), &shapes);
         if self.material_edge != material_edge {
@@ -651,7 +635,30 @@ impl Ui {
         }
     }
 
+    /// Gives ids to what was mounted or moved since the last frame. A new element has the id of
+    /// the window until then, so a tree built before this would hold the window inside itself.
+    fn assign_new_semantic_ids(&mut self) {
+        let reparented: Vec<NodeId> = self
+            .cx
+            .tree
+            .queues
+            .render
+            .iter()
+            .copied()
+            .filter(|id| {
+                self.cx
+                    .tree
+                    .get(*id)
+                    .is_some_and(|element| element.dirty.children)
+            })
+            .collect();
+        for node in reparented {
+            self.cx.assign_semantic_ids_below(node);
+        }
+    }
+
     fn refresh_semantics(&mut self) {
+        self.assign_new_semantic_ids();
         self.semantics_dirty = false;
         self.semantics_built = true;
         self.counters.semantics_rebuilds += 1;
