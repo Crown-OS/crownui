@@ -4,7 +4,7 @@ use std::{
     time::{Duration, Instant},
 };
 
-use geometry::{CornerShape, TRANSPARENT};
+use geometry::{CornerShape, Rect, TRANSPARENT};
 use graphics::{
     CreateRenderer, GraphicsBackend, GraphicsError, RecordingBackend, RecordingRenderer,
     RecordingTextLayout, RecordingTextSystem,
@@ -14,10 +14,32 @@ use windowing::{
     dpi::{LogicalSize, ScaleFactor},
 };
 
-use super::{FAILED_FRAME_RETRY_DELAY, RenderMessage, RenderSettings, RenderThread};
+use super::{
+    FAILED_FRAME_RETRY_DELAY, RenderMessage, RenderSettings, RenderThread, merge_surface_state,
+};
 use crate::FramePacing;
 
 const PROMPTLY: Duration = Duration::from_secs(2);
+
+#[test]
+fn merged_states_damage_everything_when_one_of_them_does() {
+    let left = Rect::from_xywh(0.0, 0.0, 10.0, 10.0);
+    let right = Rect::from_xywh(20.0, 0.0, 10.0, 10.0);
+    let merged = |damages: [Vec<Rect>; 2]| {
+        let mut pending = None;
+        for damage in damages {
+            let state = SurfaceState {
+                damage,
+                ..SurfaceState::default()
+            };
+            merge_surface_state(&mut pending, state);
+        }
+        pending.map(|state| state.damage)
+    };
+    assert_eq!(merged([vec![left], vec![right]]), Some(vec![left, right]));
+    assert_eq!(merged([vec![left], Vec::new()]), Some(Vec::new()));
+    assert_eq!(merged([Vec::new(), vec![right]]), Some(Vec::new()));
+}
 
 /// A surface on a gone output: after `frames_before_output_loss` frames its frame callbacks
 /// never come, and only its stopper ends the wait.

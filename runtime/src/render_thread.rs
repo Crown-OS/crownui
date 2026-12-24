@@ -285,6 +285,8 @@ fn report_wait_end(error: &SurfaceError) {
     }
 }
 
+/// Adds `next` to the state waiting for the next frame. Empty damage means the whole surface, so
+/// merging it with some areas stays the whole surface.
 pub(crate) fn merge_surface_state(pending: &mut Option<SurfaceState>, next: SurfaceState) {
     match pending {
         None => *pending = Some(next),
@@ -292,7 +294,11 @@ pub(crate) fn merge_surface_state(pending: &mut Option<SurfaceState>, next: Surf
             if next.geometry.is_some() {
                 current.geometry = next.geometry;
             }
-            current.damage.extend(next.damage);
+            if next.damage.is_empty() {
+                current.damage.clear();
+            } else if !current.damage.is_empty() {
+                current.damage.extend(next.damage);
+            }
             if next.material.is_some() {
                 current.material = next.material;
             }
