@@ -278,7 +278,11 @@ where
         } = self;
         cx.queue_rebuild_when(node, move |runtime| items.with(runtime, |_| ()));
         let mut rows: HashMap<K, Row<T>> = HashMap::new();
+        let mut repeated: Vec<Row<T>> = Vec::new();
         let rebuild: Rebuild = Box::new(move |cx, node| {
+            for row in repeated.drain(..) {
+                cx.unmount_branch(row.scope, row.root);
+            }
             let current: Vec<T> = items.with_untracked(cx, Clone::clone);
             let mut order = Vec::with_capacity(current.len());
             let mut next_rows = HashMap::with_capacity(current.len());
@@ -314,7 +318,7 @@ where
                     }
                 };
                 order.push(entry.root);
-                next_rows.insert(item_key, entry);
+                repeated.extend(next_rows.insert(item_key, entry));
             }
             for (_, stale) in rows.drain() {
                 cx.unmount_branch(stale.scope, stale.root);
