@@ -760,11 +760,20 @@ impl Cx {
         if impact.layout {
             element.dirty.style = true;
         }
+        let pads_text = matches!(prop, StyleProp::Padding(..))
+            && matches!(element.content, NodeContent::Text(_));
+        if pads_text {
+            element.dirty.measure = true;
+            element.dirty.content = true;
+        }
         if impact.text {
             element.text = element.style.text.clone();
         }
         if impact.layout {
             self.tree.mark_layout(node);
+        }
+        if pads_text {
+            self.tree.mark_render(node);
         }
         if offset != previous_offset {
             let delta = Vector::new(previous_offset.x - offset.x, previous_offset.y - offset.y);
