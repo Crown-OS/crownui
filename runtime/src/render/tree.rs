@@ -124,8 +124,8 @@ impl RenderTree {
                                 .iter()
                                 .copied()
                                 .filter(|child| {
-                                    !children.contains(child)
-                                        && self.nodes.get(child).is_some_and(|child| child.exiting)
+                                    self.nodes.get(child).is_some_and(|child| child.exiting)
+                                        && !children.contains(child)
                                 })
                                 .collect()
                         });
