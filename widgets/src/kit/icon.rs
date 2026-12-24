@@ -4,25 +4,18 @@ use view::{Cx, Element, IntoProp, Kind, NodeId, Styled};
 
 use super::theme::{Theme, use_theme};
 use crate::{
-    svg::{SvgKind, icon as svg_icon, mount_svg},
+    glyph::Glyph,
+    svg::{SvgKind, mount_picture, tinted_glyph},
     util::themed::themed,
 };
 
 const DEFAULT_SIZE: f32 = 16.0;
 const DEFAULT_STROKE_WIDTH: f32 = 2.0;
-const VIEW_BOX_SIZE: f32 = 24.0;
 
 /// The kind behind [`icon`]: a stroked Lucide glyph painted in a theme color.
 pub struct IconKind {
-    body: &'static str,
-    stroke_width: f32,
+    glyph: Glyph,
     color: Box<dyn Fn(&Theme) -> Color>,
-}
-
-fn lucide_source(body: &str, stroke_width: f32) -> String {
-    format!(
-        r##"<svg xmlns="http://www.w3.org/2000/svg" width="{VIEW_BOX_SIZE}" height="{VIEW_BOX_SIZE}" viewBox="0 0 {VIEW_BOX_SIZE} {VIEW_BOX_SIZE}" fill="none" stroke="#000000" stroke-width="{stroke_width}" stroke-linecap="round" stroke-linejoin="round">{body}</svg>"##
-    )
 }
 
 impl Kind for IconKind {
@@ -30,11 +23,11 @@ impl Kind for IconKind {
 
     fn mount(self, cx: &mut Cx, node: NodeId) {
         let theme = use_theme(cx);
-        let source = lucide_source(self.body, self.stroke_width);
-        mount_svg(
+        let picture = self.glyph.picture(cx);
+        mount_picture(
             cx,
             node,
-            &source,
+            picture,
             Some(themed(theme, self.color).into_prop()),
         );
     }
@@ -42,11 +35,12 @@ impl Kind for IconKind {
 
 /// A Lucide glyph tinted by a caller-driven color, for widgets whose icon color is their own state.
 pub(crate) fn tinted_icon(
-    body: &str,
+    body: &'static str,
     stroke_width: f32,
     tint: impl IntoProp<Color>,
 ) -> Element<SvgKind> {
-    svg_icon(lucide_source(body, stroke_width), tint).size(DEFAULT_SIZE)
+    let glyph = Glyph { body, stroke_width };
+    tinted_glyph(glyph, tint).size(DEFAULT_SIZE)
 }
 
 /// A Lucide glyph from [`icons`] in the theme's icon color, 16px; resize with `.size(..)`.
@@ -66,8 +60,7 @@ pub fn icon_colored(
     color: impl Fn(&Theme) -> Color + 'static,
 ) -> Element<IconKind> {
     Element::new(IconKind {
-        body,
-        stroke_width,
+        glyph: Glyph { body, stroke_width },
         color: Box::new(color),
     })
     .size(DEFAULT_SIZE)
