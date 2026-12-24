@@ -83,13 +83,6 @@ layer
           layer at 0,8.6
             layer
               text "Studio" at 0,0
-            layer at 50.4,0
-            layer at 50.4,0
-              fill 0,0 0x16.8 #7170ff2e
-              text "" at 0,0
-            layer at 50.4,0
-            layer at 50.4,0
-              text "" at 0,0
   layer at 24,70
     layer clip 0,0 252x34
       layer
@@ -100,13 +93,6 @@ layer
           layer at 0,8.6
             layer
               text "•••••••" at 0,0
-            layer at 58.8,0
-            layer at 58.8,0
-              fill 0,0 0x16.8 #7170ff2e
-              text "" at 0,0
-            layer at 58.8,0
-            layer at 58.8,0
-              text "" at 0,0
   layer at 24,116
     layer clip 0,0 252x34
       layer
@@ -117,16 +103,6 @@ layer
           layer
             layer at 0,8.6
               text "Search…" at 0,0
-          layer at 0,8.6
-            layer
-              text "" at 0,0
-            layer
-            layer
-              fill 0,0 0x16.8 #7170ff2e
-              text "" at 0,0
-            layer
-            layer
-              text "" at 0,0
       layer at 10,8.5
         save
         transform [0.7083333, 0.0, 0.0, 0.7083333, 0.0, 0.0]
@@ -143,10 +119,3 @@ layer
           layer at 0,8.6
             layer
               text "Studio" at 0,0
-            layer at 50.4,0
-            layer at 50.4,0
-              fill 0,0 0x16.8 #7170ff2e
-              text "" at 0,0
-            layer at 50.4,0
-            layer at 50.4,0
-              text "" at 0,0

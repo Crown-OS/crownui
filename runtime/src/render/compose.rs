@@ -224,10 +224,23 @@ impl Composer<'_> {
             return Painted::Nothing;
         }
         let placement = placement(node);
-        parent
+        let known_outside = parent
             .visible
-            .and_then(|visible| outside(node, placement, visible))
-            .unwrap_or_else(|| self.compose_node(child, placement, parent))
+            .and_then(|visible| outside(node, placement, visible));
+        if let Some(painted) = known_outside {
+            return painted;
+        }
+        let (ops, top_layers) = (self.ops.len(), self.top_layers.len());
+        let painted = self.compose_node(child, placement, parent);
+        // Layers that show nothing still cost time, and Impeller lets some change what is around
+        // them, such as blurred glass outside a clip.
+        let unseen = parent
+            .visible
+            .is_some_and(|visible| painted.clipped(visible) == Painted::Nothing);
+        if unseen && self.top_layers.len() == top_layers {
+            self.ops.truncate(ops);
+        }
+        painted
     }
 
     /// Composes a subtree that no list of children leads to.
@@ -440,7 +453,7 @@ mod culling_tests {
     }
 
     #[test]
-    fn content_scrolled_out_of_a_clip_is_left_out_once_known_and_back_when_it_moves() {
+    fn content_scrolled_out_of_a_clip_is_left_out_and_back_when_it_moves() {
         let mut tree = RenderTree::default();
         let mut renderer = RecordingRenderer::default();
         let row = |key, y| {
@@ -477,7 +490,7 @@ mod culling_tests {
         ops.extend(row(SCROLLED_AWAY, 500.0));
         tree.apply(ops, Duration::ZERO, &mut renderer);
         let (first, _) = tree.prepare(Duration::ZERO, &mut renderer);
-        assert!(draws(&first, SHOWN) && draws(&first, SCROLLED_AWAY));
+        assert!(draws(&first, SHOWN) && !draws(&first, SCROLLED_AWAY));
         let (second, _) = tree.prepare(Duration::ZERO, &mut renderer);
         assert!(draws(&second, SHOWN) && !draws(&second, SCROLLED_AWAY));
         tree.apply(row(SCROLLED_AWAY, 50.0), Duration::ZERO, &mut renderer);
@@ -628,6 +641,13 @@ mod culling_tests {
             &mut renderer,
         );
         [(); 2].map(|()| tree.prepare(Duration::ZERO, &mut renderer).0)
+    }
+
+    #[test]
+    fn glass_outside_a_clip_is_left_out_from_the_first_frame() {
+        let [first, second] = bare_glass(CARD.translate(Vector::new(0.0, CARD.size.height)));
+        assert_eq!(first.ops, second.ops);
+        assert!(!format!("{first}").contains("backdrop-blur"));
     }
 
     #[test]

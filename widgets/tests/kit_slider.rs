@@ -214,10 +214,9 @@ fn the_thumb_and_fill_spring_to_a_new_value_together() {
     app.advance_ms(16);
     assert!(app.is_animating());
     let midway = app.frame_snapshot();
-    assert!(!midway.contains("layer at 454,0"), "{midway}");
+    assert!(!midway.contains("layer at 454,5"), "{midway}");
     assert!(!midway.contains("layer at 0,0"), "{midway}");
     let settled = settled_frame(&mut app);
-    assert!(settled.contains("layer at 454,0"), "{settled}");
     assert!(settled.contains("layer at 454,5"), "{settled}");
     assert!(!app.is_animating());
 }

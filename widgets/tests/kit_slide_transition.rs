@@ -81,23 +81,23 @@ fn the_container_clips_to_the_incoming_panes_size() {
 }
 
 #[test]
-fn going_forward_the_new_pane_waits_a_container_width_to_the_right() {
+fn going_forward_the_new_pane_waits_out_of_sight_and_comes_in_from_the_right() {
     let mut app = TestApp::new(deck());
     click(&mut app, "Next");
-    assert_eq!(
-        offsets(&app, "Page 6", "Page 5"),
-        (Some(CONTAINER_WIDTH), Some(0.0))
-    );
+    assert_eq!(offsets(&app, "Page 6", "Page 5"), (None, Some(0.0)));
+    app.advance_ms(96);
+    let (incoming, _) = offsets(&app, "Page 6", "Page 5");
+    assert!(incoming.is_some_and(|incoming| (0.0..CONTAINER_WIDTH).contains(&incoming)));
 }
 
 #[test]
-fn going_back_the_new_pane_waits_a_container_width_to_the_left() {
+fn going_back_the_new_pane_waits_out_of_sight_and_comes_in_from_the_left() {
     let mut app = TestApp::new(deck());
     click(&mut app, "Back");
-    assert_eq!(
-        offsets(&app, "Page 4", "Page 5"),
-        (Some(-CONTAINER_WIDTH), Some(0.0))
-    );
+    assert_eq!(offsets(&app, "Page 4", "Page 5"), (None, Some(0.0)));
+    app.advance_ms(96);
+    let (incoming, _) = offsets(&app, "Page 4", "Page 5");
+    assert!(incoming.is_some_and(|incoming| (-CONTAINER_WIDTH..0.0).contains(&incoming)));
 }
 
 #[test]
@@ -161,10 +161,7 @@ fn interrupting_a_slide_hands_the_moving_pane_over_smoothly() {
         panic!("the incoming pane should be mid-slide");
     };
     click(&mut app, "Next");
-    assert_eq!(
-        offsets(&app, "Page 7", "Page 6"),
-        (Some(CONTAINER_WIDTH), Some(entering))
-    );
+    assert_eq!(offsets(&app, "Page 7", "Page 6"), (None, Some(entering)));
     app.settle();
     app.advance_ms(16);
     assert_eq!(offsets(&app, "Page 7", "Page 6"), (Some(0.0), None));
