@@ -2,6 +2,7 @@ use accessibility::{
     AccessibilityAction, AccessibilityAdapter, AccessibilityEvent, AccessibilityEvents, Toolkit,
 };
 use view::Ui;
+use windowing::Waker;
 
 /// Keeps screen readers in sync with the semantic tree and forwards their actions.
 pub(crate) struct AccessibilityBridge {
@@ -10,8 +11,8 @@ pub(crate) struct AccessibilityBridge {
 }
 
 impl AccessibilityBridge {
-    pub(crate) fn start(title: &str, ui: &mut Ui) -> Self {
-        let (mut adapter, events) = AccessibilityAdapter::new(title, Toolkit::default());
+    pub(crate) fn start(title: &str, ui: &mut Ui, wake: Waker) -> Self {
+        let (mut adapter, events) = AccessibilityAdapter::new(title, Toolkit::default(), wake);
         let focus = ui.focused_semantic_id();
         adapter.update(ui.semantic_tree(), focus);
         Self { adapter, events }

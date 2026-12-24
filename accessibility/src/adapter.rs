@@ -4,6 +4,7 @@ use semantics::{SemanticDiff, SemanticId, SemanticTree};
 
 use crate::{
     AccessibilityEvents, Toolkit, TreeExporter,
+    event::EventSender,
     handlers::{ActionForwarder, DeactivationNotifier, InitialTreeProvider},
     util::ownership::Ownership,
 };
@@ -23,10 +24,16 @@ pub struct AccessibilityAdapter {
 }
 
 impl AccessibilityAdapter {
-    /// Registers a window with AccessKit. `app_name` labels the root window when its
+    /// Registers a window with AccessKit. `wake` runs on AccessKit's thread whenever an event
+    /// waits, so an idle UI thread reads it. `app_name` labels the root window when its
     /// semantic node has no name; AT-SPI takes the application name from the executable.
-    pub fn new(app_name: &str, toolkit: Toolkit) -> (Self, AccessibilityEvents) {
+    pub fn new(
+        app_name: &str,
+        toolkit: Toolkit,
+        wake: impl Fn() + Send + Sync + 'static,
+    ) -> (Self, AccessibilityEvents) {
         let (event_sender, event_receiver) = crossbeam_channel::unbounded();
+        let event_sender = EventSender::new(event_sender, wake);
         let (full_tree_sender, full_tree_receiver) = crossbeam_channel::bounded(1);
         let (activation_sender, activation_receiver) = crossbeam_channel::unbounded();
         let adapter = accesskit_unix::Adapter::new(
@@ -127,7 +134,8 @@ mod tests {
     #[test]
     #[ignore = "needs a D-Bus session bus with AT-SPI"]
     fn adapter_registers_and_accepts_updates() {
-        let (mut adapter, events) = AccessibilityAdapter::new("crownui-test", Toolkit::default());
+        let (mut adapter, events) =
+            AccessibilityAdapter::new("crownui-test", Toolkit::default(), || {});
         let tree = SemanticTree::new();
         adapter.set_focus_in_window(true);
         adapter.update(&tree, None);

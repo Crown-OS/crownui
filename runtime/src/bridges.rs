@@ -31,6 +31,7 @@ impl Bridges {
             self.accessibility = Some(crate::accessibility_bridge::AccessibilityBridge::start(
                 &config.title,
                 ui,
+                waker(),
             ));
         }
         let _ = (config, ui, waker);

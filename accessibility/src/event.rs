@@ -1,4 +1,6 @@
-use crossbeam_channel::Receiver;
+use std::sync::Arc;
+
+use crossbeam_channel::{Receiver, Sender};
 use semantics::SemanticId;
 
 use crate::AccessibilityAction;
@@ -13,6 +15,31 @@ pub enum AccessibilityEvent {
     Deactivated,
     /// Assistive technology asked for `action` on the node.
     Action(SemanticId, AccessibilityAction),
+}
+
+/// AccessKit's end of the event channel: every event also wakes the UI thread.
+#[derive(Clone)]
+pub(crate) struct EventSender {
+    events: Sender<AccessibilityEvent>,
+    wake: Arc<dyn Fn() + Send + Sync>,
+}
+
+impl EventSender {
+    pub(crate) fn new(
+        events: Sender<AccessibilityEvent>,
+        wake: impl Fn() + Send + Sync + 'static,
+    ) -> Self {
+        Self {
+            events,
+            wake: Arc::new(wake),
+        }
+    }
+
+    pub(crate) fn send(&self, event: AccessibilityEvent) {
+        if self.events.send(event).is_ok() {
+            (self.wake)();
+        }
+    }
 }
 
 /// The UI thread's end of the adapter's event channel.
