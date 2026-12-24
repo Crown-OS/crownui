@@ -821,24 +821,33 @@ impl Ui {
         true
     }
 
-    fn is_disabled(&self, node: NodeId) -> bool {
-        self.cx
-            .tree
-            .get(node)
-            .is_some_and(|element| element.disabled)
+    /// Who hears a key press: the focused node and its ancestors up to the modal around it, or
+    /// the node that owns the keyboard. What was hidden or disabled while it had focus is skipped.
+    fn key_path(&self) -> Vec<NodeId> {
+        let Some(focused) = self.focused else {
+            return self.cx.tree.keyboard_root().into_iter().collect();
+        };
+        let ancestors: Vec<NodeId> = self.cx.tree.ancestors(focused).collect();
+        let is = |node: &NodeId, state: fn(&ElementNode) -> bool| {
+            self.cx.tree.get(*node).is_some_and(state)
+        };
+        let outermost_hidden = ancestors
+            .iter()
+            .rposition(|node| is(node, |element| !element.is_shown()));
+        let first = match outermost_hidden {
+            Some(index) => index + 1,
+            None => usize::from(is(&focused, |element| element.disabled)),
+        };
+        ancestors
+            .get(first)
+            .map(|node| self.cx.tree.event_path(*node))
+            .unwrap_or_default()
     }
 
-    /// Who hears a key press: the focused node and its ancestors, or the node that owns the
-    /// keyboard. A node that was disabled while it had focus is skipped.
-    fn key_path(&self) -> Vec<NodeId> {
-        match self.focused {
-            Some(node) => {
-                let skipped = usize::from(self.is_disabled(node));
-                let path = self.cx.tree.event_path(node);
-                path.into_iter().skip(skipped).collect()
-            }
-            None => self.cx.tree.keyboard_root().into_iter().collect(),
-        }
+    /// The focused node, unless it was hidden or disabled since.
+    fn typing_target(&self) -> Option<NodeId> {
+        self.focused
+            .filter(|focused| self.key_path().first() == Some(focused))
     }
 
     pub(crate) fn key_down(&mut self, event: &KeyboardEvent, synthetic: bool) {
@@ -859,7 +868,7 @@ impl Ui {
         let activates = matches!(event.key, Key::Named(NamedKey::Enter | NamedKey::Space))
             && event.modifiers.is_empty();
         if activates
-            && let Some(node) = self.focused
+            && let Some(node) = self.typing_target()
             && self
                 .cx
                 .tree
@@ -888,7 +897,7 @@ impl Ui {
     }
 
     pub(crate) fn text_input(&mut self, event: &TextInputEvent, synthetic: bool) {
-        let Some(node) = self.focused.filter(|node| !self.is_disabled(*node)) else {
+        let Some(node) = self.typing_target() else {
             return;
         };
         let mut dom_event = Dispatchable::TextInput(Event::new(event.clone(), synthetic));

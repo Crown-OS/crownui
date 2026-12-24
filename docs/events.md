@@ -153,7 +153,7 @@ for_each(rows, |row| row.id, move |cx, row| {
 | `repeat` | `bool` | Whether the key is held and auto-repeating. |
 | `modifiers` | `Modifiers` | Held modifier keys. |
 
-Key events go to the focused element and then bubble through its ancestors. When nothing has focus, they go to the root. So a handler on the root view hears every key that no focused element stopped, unless a dialog or a context menu is open: then keys stay inside it.
+Key events go to the focused element and then bubble through its ancestors. When nothing has focus, they go to the root. An element that is hidden or disabled while it has focus keeps the focus but hears no keys; they go to the nearest ancestor that is shown. So a handler on the root view hears every key that no focused element stopped, unless a dialog or a context menu is open: then keys stay inside it.
 
 ```rust
 use crownui::ext::{Key, NamedKey};
