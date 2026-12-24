@@ -5,7 +5,7 @@ use graphics::{BoundaryId, Composition, DrawList, Renderer};
 use rustc_hash::{FxHashMap, FxHashSet};
 use view::{NodeKey, RenderContent, RenderOp, Visual};
 
-use super::{Animated, Painted, VisualValues, compose, record};
+use super::{Animated, Nearby, Painted, VisualValues, compose, record};
 
 pub(crate) struct RenderNode {
     pub(crate) children: Vec<NodeKey>,
@@ -26,6 +26,8 @@ pub(crate) struct RenderNode {
     /// Where the node and its descendants drew when last composed, in its own coordinates;
     /// `None` once anything inside changed, or when a top-layer descendant draws elsewhere.
     pub(crate) subtree: Option<Painted>,
+    /// Set for a long list of which clips show a part; `None` once other children may show.
+    pub(crate) nearby: Option<Box<Nearby>>,
     /// When `subtree` was last set and last forgotten, on [`RenderTree::tick`].
     pub(crate) cached_at: u64,
     forgotten_at: u64,
@@ -48,6 +50,7 @@ impl RenderNode {
             painted: Painted::Nothing,
             active: false,
             subtree: None,
+            nearby: None,
             cached_at: 0,
             forgotten_at: 0,
         }
@@ -133,7 +136,9 @@ impl RenderTree {
                                 .collect()
                         });
                     children.extend(lingering);
-                    self.touch(key).children = children;
+                    let node = self.touch(key);
+                    node.children = children;
+                    node.nearby = None;
                 }
                 RenderOp::Remove(key, exit) => match exit {
                     Some((visual, transaction)) if self.nodes.contains_key(&key) => {
@@ -167,7 +172,12 @@ impl RenderTree {
                         || node.visual.hidden != visual.hidden
                         || node.visual.body_edge != visual.body_edge;
                     node.values.set(values, transaction, now);
+                    let reordered = node.visual.z_index != visual.z_index;
                     node.visual = visual;
+                    let parent = node.parent.filter(|_| reordered);
+                    if let Some(parent) = parent.and_then(|parent| self.nodes.get_mut(&parent)) {
+                        parent.nearby = None;
+                    }
                 }
                 RenderOp::Content(key, content) => {
                     let node = self.touch(key);
@@ -210,13 +220,20 @@ impl RenderTree {
     /// last composed.
     fn forget_subtree(&mut self, key: NodeKey) {
         self.tick += 1;
+        let mut child = None;
         let mut current = Some(key);
-        while let Some(node) = current.and_then(|key| self.nodes.get_mut(&key)) {
+        while let Some(key) = current {
+            let Some(node) = self.nodes.get_mut(&key) else {
+                break;
+            };
+            node.nearby
+                .take_if(|nearby| child.is_some_and(|child| !nearby.children.contains(&child)));
             if node.forgotten_at > node.cached_at {
                 break;
             }
             node.forgotten_at = self.tick;
             node.subtree = None;
+            child = Some(key);
             current = node.parent;
         }
     }
@@ -311,6 +328,7 @@ impl RenderTree {
             }
             if let Some(parent) = node.parent.and_then(|parent| self.nodes.get_mut(&parent)) {
                 parent.children.retain(|child| *child != current);
+                parent.nearby = None;
             }
             if let Some(parent) = node.parent {
                 self.forget_subtree(parent);

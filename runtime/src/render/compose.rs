@@ -3,15 +3,43 @@ use graphics::{BoundaryId, CompositeOp, Composition, LayerProps};
 use view::NodeKey;
 
 use super::{
-    Painted,
+    Nearby, Painted,
     tree::{RenderNode, RenderTree},
 };
+
+/// How many children are worth keeping a list of the ones near the viewport for.
+const LONG_LIST: usize = 32;
 
 /// A top-layer subtree waiting to paint after the rest of the tree, outside its ancestors' clips.
 struct TopLayer {
     key: NodeKey,
     parent_transform: Transform,
     parent_opacity: f32,
+}
+
+/// What a node's ancestors do to everything it draws.
+#[derive(Clone, Copy)]
+struct Inherited {
+    /// From the parent's content to the window, tilts aside.
+    transform: Transform,
+    /// Opacity of the ancestors, which a top-layer descendant takes with it.
+    opacity: f32,
+    /// Opacity the ancestors handed down instead of fading as one image.
+    carried_opacity: f32,
+    /// The part of the parent's content that ancestors' clips let through, in its coordinates;
+    /// `None` when unbounded.
+    visible: Option<Rect>,
+}
+
+impl Inherited {
+    fn from_window(transform: Transform, opacity: f32) -> Self {
+        Self {
+            transform,
+            opacity,
+            carried_opacity: 1.0,
+            visible: None,
+        }
+    }
 }
 
 struct Composer<'a> {
@@ -32,7 +60,7 @@ pub(crate) fn compose(tree: &mut RenderTree, clear_color: geometry::Color) -> Co
         top_layers: Vec::new(),
     };
     if let Some(root) = composer.tree.root {
-        composer.compose_node(root, Transform::IDENTITY, 1.0, 1.0, None);
+        composer.compose_top(root, Inherited::from_window(Transform::IDENTITY, 1.0));
     }
     let mut next = 0;
     while let Some(&TopLayer {
@@ -46,7 +74,10 @@ pub(crate) fn compose(tree: &mut RenderTree, clear_color: geometry::Color) -> Co
             opacity: parent_opacity,
             ..LayerProps::default()
         }));
-        composer.compose_node(key, parent_transform, parent_opacity, 1.0, None);
+        composer.compose_top(
+            key,
+            Inherited::from_window(parent_transform, parent_opacity),
+        );
         composer.ops.push(CompositeOp::PopLayer);
         next += 1;
     }
@@ -55,9 +86,11 @@ pub(crate) fn compose(tree: &mut RenderTree, clear_color: geometry::Color) -> Co
     Composition { clear_color, ops }
 }
 
-/// Where `node` sits in its parent: its frame, transform and transform origin, then its
+/// Where a node sits in its parent: its frame, transform and transform origin, then its
 /// perspective turn about that origin when it is not flat.
-fn placement(node: &RenderNode) -> (Transform, Option<Tilt>) {
+type Placement = (Transform, Option<Tilt>);
+
+fn placement(node: &RenderNode) -> Placement {
     let values = node.values.current();
     let frame = node.frame.current();
     let offset = Transform::translate(frame.origin.to_vector() + values.translate);
@@ -83,9 +116,17 @@ fn placement(node: &RenderNode) -> (Transform, Option<Tilt>) {
 }
 
 /// Where `painted`, in a node's own coordinates, lands in its parent's once placed.
-fn placed(painted: Painted, (transform, tilt): (Transform, Option<Tilt>)) -> Painted {
+fn placed(painted: Painted, (transform, tilt): Placement) -> Painted {
     let moved = painted.transformed(transform);
     tilt.map_or(moved, |tilt| moved.tilted(tilt))
+}
+
+/// Where `node` draws in its parent's coordinates when, unchanged since it was last composed, it
+/// draws nothing inside `visible`, the part of its parent's content that ancestors' clips let
+/// through: a row scrolled out of view.
+fn outside(node: &RenderNode, placement: Placement, visible: Rect) -> Option<Painted> {
+    let painted = placed(node.subtree?, placement);
+    (painted.clipped(visible) == Painted::Nothing).then_some(painted)
 }
 
 impl Composer<'_> {
@@ -113,59 +154,108 @@ impl Composer<'_> {
         false
     }
 
-    /// Where `child` draws in its parent's coordinates when, unchanged since it was last composed,
-    /// it draws nothing inside `visible`, the part of its parent's content an ancestor's clip lets
-    /// through: a row scrolled out of view.
-    fn outside(&self, child: NodeKey, visible: Rect) -> Option<Painted> {
-        let node = self.tree.nodes.get(&child)?;
-        let painted = placed(node.subtree?, placement(node));
-        (painted.clipped(visible) == Painted::Nothing).then_some(painted)
+    /// Composes the children of `key`; returns where they draw in its content's coordinates. The
+    /// lists of children are out of the tree meanwhile, as composing them borrows it.
+    fn compose_children(&mut self, key: NodeKey, parent: Inherited) -> Painted {
+        let Some(node) = self.tree.nodes.get_mut(&key) else {
+            return Painted::Nothing;
+        };
+        let nearby = node
+            .nearby
+            .take()
+            .filter(|nearby| parent.visible.is_some_and(|visible| nearby.covers(visible)));
+        if let Some(nearby) = nearby {
+            let mut painted = nearby.others;
+            for &child in &nearby.children {
+                painted = painted.union(self.compose_child(child, parent));
+            }
+            if let Some(node) = self.tree.nodes.get_mut(&key) {
+                node.nearby = Some(nearby);
+            }
+            return painted;
+        }
+        let children = std::mem::take(&mut node.children);
+        let z_index = |child: &NodeKey| {
+            self.tree
+                .nodes
+                .get(child)
+                .map_or(0, |child| child.visual.z_index)
+        };
+        let by_z_index = children.iter().any(|child| z_index(child) != 0).then(|| {
+            let mut sorted = children.clone();
+            sorted.sort_by_key(z_index);
+            sorted
+        });
+        let mut nearby = parent
+            .visible
+            .filter(|_| children.len() >= LONG_LIST)
+            .map(Nearby::around);
+        let mut painted = Painted::Nothing;
+        for &child in by_z_index.as_ref().unwrap_or(&children) {
+            let top_layers = self.top_layers.len();
+            let child_painted = self.compose_child(child, parent);
+            painted = painted.union(child_painted);
+            if let Some(nearby) = &mut nearby {
+                let alone = self.top_layers.len() == top_layers;
+                nearby.add(child, alone.then_some(child_painted));
+            }
+        }
+        if let Some(node) = self.tree.nodes.get_mut(&key) {
+            node.nearby = nearby
+                .filter(|nearby| nearby.children.len() < children.len())
+                .map(Box::new);
+            node.children = children;
+        }
+        painted
     }
 
-    /// The children of `key`, out of the tree while composing them borrows it.
-    fn take_children(&mut self, key: NodeKey) -> Vec<NodeKey> {
-        self.tree
-            .nodes
-            .get_mut(&key)
-            .map(|node| std::mem::take(&mut node.children))
-            .unwrap_or_default()
+    /// Composes `child` unless it shows nothing; returns where it draws in `parent`'s content
+    /// coordinates. A top-layer child waits for the rest of the tree.
+    fn compose_child(&mut self, child: NodeKey, parent: Inherited) -> Painted {
+        let Some(node) = self.tree.nodes.get(&child) else {
+            return Painted::Nothing;
+        };
+        if node.visual.top_layer {
+            self.top_layers.push(TopLayer {
+                key: child,
+                parent_transform: parent.transform,
+                parent_opacity: parent.opacity,
+            });
+            return Painted::Nothing;
+        }
+        let placement = placement(node);
+        parent
+            .visible
+            .and_then(|visible| outside(node, placement, visible))
+            .unwrap_or_else(|| self.compose_node(child, placement, parent))
     }
 
-    /// Composes `key`'s subtree, of which ancestors' clips let through `visible` (in its parent's
-    /// content coordinates, `None` when unbounded); returns where it draws in its parent's
-    /// coordinates.
-    fn compose_node(
-        &mut self,
-        key: NodeKey,
-        parent_transform: Transform,
-        parent_opacity: f32,
-        carried_opacity: f32,
-        visible: Option<Rect>,
-    ) -> Painted {
+    /// Composes a subtree that no list of children leads to.
+    fn compose_top(&mut self, key: NodeKey, window: Inherited) {
+        if let Some(node) = self.tree.nodes.get(&key) {
+            self.compose_node(key, placement(node), window);
+        }
+    }
+
+    /// Composes the subtree of `key`, which sits at `placement`; returns where it draws in its
+    /// parent's coordinates.
+    fn compose_node(&mut self, key: NodeKey, placement: Placement, parent: Inherited) -> Painted {
         let top_layers = self.top_layers.len();
-        let painted = self.compose_subtree(
-            key,
-            parent_transform,
-            parent_opacity,
-            carried_opacity,
-            visible,
-        );
+        let painted = self.compose_subtree(key, placement, parent);
         let Some(node) = self.tree.nodes.get_mut(&key) else {
             return Painted::Nothing;
         };
         node.subtree = (self.top_layers.len() == top_layers).then_some(painted);
         node.cached_at = self.tree.tick;
-        placed(painted, placement(node))
+        placed(painted, placement)
     }
 
     /// Composes `key`'s subtree; returns where it draws in its own coordinates.
     fn compose_subtree(
         &mut self,
         key: NodeKey,
-        parent_transform: Transform,
-        parent_opacity: f32,
-        carried_opacity: f32,
-        visible: Option<Rect>,
+        (placement, tilt): Placement,
+        parent: Inherited,
     ) -> Painted {
         let Some(node) = self.tree.nodes.get(&key) else {
             return Painted::Nothing;
@@ -178,9 +268,8 @@ impl Composer<'_> {
             return Painted::Nothing;
         }
         let size = node.frame.current().size;
-        let (placement, tilt) = placement(node);
         let opacity = values.opacity.min(1.0);
-        let effective = opacity * carried_opacity;
+        let effective = opacity * parent.carried_opacity;
         // A fading ancestor of a backdrop blur must not isolate it in an offscreen layer: the
         // blur would sample that empty layer and not the window behind. Such a node hands its
         // opacity down instead, so each layer below fades by itself and the blurred plate blends
@@ -229,56 +318,18 @@ impl Composer<'_> {
                     ..LayerProps::default()
                 }));
             }
-            let children_transform = scroll.then(placement).then(parent_transform);
-            let children_visible = children_visible(
-                visible.filter(|_| tilt.is_none()),
-                placement,
-                clip,
-                values.content_offset,
-            );
-            let children_opacity = opacity * parent_opacity;
-            let children = self.take_children(key);
-            let z_index = |child: &NodeKey| {
-                self.tree
-                    .nodes
-                    .get(child)
-                    .map_or(0, |child| child.visual.z_index)
+            let for_children = Inherited {
+                transform: scroll.then(placement).then(parent.transform),
+                opacity: opacity * parent.opacity,
+                carried_opacity: if hands_down { effective } else { 1.0 },
+                visible: children_visible(
+                    parent.visible.filter(|_| tilt.is_none()),
+                    placement,
+                    clip,
+                    values.content_offset,
+                ),
             };
-            let by_z_index = children.iter().any(|child| z_index(child) != 0).then(|| {
-                let mut sorted = children.clone();
-                sorted.sort_by_key(z_index);
-                sorted
-            });
-            let mut children_painted = Painted::Nothing;
-            for &child in by_z_index.as_ref().unwrap_or(&children) {
-                if self
-                    .tree
-                    .nodes
-                    .get(&child)
-                    .is_some_and(|child| child.visual.top_layer)
-                {
-                    self.top_layers.push(TopLayer {
-                        key: child,
-                        parent_transform: children_transform,
-                        parent_opacity: children_opacity,
-                    });
-                } else if let Some(skipped) =
-                    children_visible.and_then(|visible| self.outside(child, visible))
-                {
-                    children_painted = children_painted.union(skipped);
-                } else {
-                    children_painted = children_painted.union(self.compose_node(
-                        child,
-                        children_transform,
-                        children_opacity,
-                        if hands_down { effective } else { 1.0 },
-                        children_visible,
-                    ));
-                }
-            }
-            if let Some(node) = self.tree.nodes.get_mut(&key) {
-                node.children = children;
-            }
+            let children_painted = self.compose_children(key, for_children);
             let mut children_painted = children_painted.transformed(scroll);
             if let Some((rect, radii)) = clip {
                 if let Some(index) = clip_layer {
@@ -583,7 +634,7 @@ mod culling_tests {
     fn a_blurred_backdrop_without_a_fill_stays_in_later_frames() {
         let [first, second] = bare_glass(Rect::from_xywh(10.0, 10.0, 50.0, 50.0));
         assert_eq!(layer_of(&first, PLATE).backdrop_blur, Some(8.0));
-        assert_eq!(first, second);
+        assert_eq!(first.ops, second.ops);
     }
 
     #[test]

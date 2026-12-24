@@ -152,7 +152,7 @@ button("Open")
 
 Each frame of that spring changes one layer transform. The button's text and background are not recorded again.
 
-Compose also skips work it knows is invisible. A subtree that has not changed since the last frame and painted outside the visible part of its clipping ancestor, such as a row scrolled out of view, is left out of the composition. A rounded clip costs Impeller an offscreen layer, so compose drops it when the children stay clear of the corners, and uses a plain rectangle when they only overflow the edges.
+Compose also skips work it knows is invisible. A subtree that has not changed since the last frame and painted outside the visible part of its clipping ancestor, such as a row scrolled out of view, is left out of the composition. Of a long list, compose only visits the children near the viewport, until another child changes or the list scrolls by more than a viewport. A rounded clip costs Impeller an offscreen layer, so compose drops it when the children stay clear of the corners, and uses a plain rectangle when they only overflow the edges.
 
 ## Surface state
 
