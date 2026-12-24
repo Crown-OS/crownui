@@ -241,6 +241,7 @@ impl ElementTree {
             self.nodes
                 .get(ancestor)
                 .and_then(|element| element.transition)
+                .filter(|curve| !curve.repeats())
         });
         let root_exits = self
             .nodes

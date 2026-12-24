@@ -146,7 +146,7 @@ impl ElementTree {
                     let animate = if newly_created || snap_frames {
                         None
                     } else {
-                        transaction
+                        transaction.filter(|transaction| !transaction.curve.repeats())
                     };
                     ops.push(RenderOp::Frame(key, rect, animate));
                     element.sent.frame = Some(rect);

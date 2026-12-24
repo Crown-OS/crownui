@@ -126,7 +126,7 @@ canvas(|_rt, size, list| {
     .transition(Curve::linear(1000).repeating())
 ```
 
-The node enters at 0 degrees and animates to 360, and the repeating curve starts over every second. A spring settles by nature, so `repeating()` returns a spring unchanged.
+The node enters at 0 degrees and animates to 360, and the repeating curve starts over every second. A spring settles by nature, so `repeating()` returns a spring unchanged. Only styles repeat: when layout moves such a node, it jumps to its new place, and its exit plays once with the default spring.
 
 ## Interruptions keep their velocity
 
