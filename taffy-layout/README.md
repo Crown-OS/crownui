@@ -29,3 +29,6 @@ assert_eq!(engine.layout(root).rect.size, Size::new(200.0, 100.0));
 - Taffy's pixel rounding is off: results stay fractional so the framework can snap to device
   pixels at the real scale factor (`layouting::snap_to_pixels`).
 - An infinite available size lays the root out at its max-content size.
+- The engine holds its own node tree instead of `taffy::TaffyTree`, which keeps nine sizes per node.
+  A node here keeps every size that the current pass asked for, so the cost of rows and columns
+  nested in turn is not exponential in the depth.
