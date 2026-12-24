@@ -74,6 +74,7 @@ Also from `Runtime`. App code rarely calls these. Components and tests do.
 - `is_scope_alive` (`fn(&self, ScopeId) -> bool`): Whether a scope has not been disposed.
 - `parent_scope` (`fn(&self, ScopeId) -> Option<ScopeId>`): The parent of a scope.
 - `set_error_boundary` (`fn(&mut self, ScopeId, impl FnMut(&mut Runtime, &ObserverPanic) + 'static)`): Makes a scope receive panics from observers inside it. `error_boundary(..)` is built on this.
+- `structural_effect` (`fn(&mut self, impl FnMut(&mut Runtime) + 'static) -> EffectId`): An effect that runs before the others and pauses the flush, so scopes it gives up are disposed first. `show`, `keyed` and `for_each` are built on it.
 - `drop_pending` (`fn(&mut self)`): Forgets every waiting observer. The view layer uses it to break a rebuild cycle.
 - `take_panics` (`fn(&mut self) -> Vec<ObserverPanic>`): Returns the observer panics no error boundary handled since the last call.
 - `flush` (`fn(&mut self) -> Result<FlushStats, FlushError>`): Runs dirty observers until everything is consistent. The view calls it for you after each event.

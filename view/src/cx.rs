@@ -870,7 +870,7 @@ impl Cx {
                 tracing::error!("{error}");
             }
             let commands = self.commands.update(&mut self.runtime, std::mem::take);
-            if commands.is_empty() {
+            if commands.is_empty() && !self.runtime.has_pending() {
                 return;
             }
             for command in commands {

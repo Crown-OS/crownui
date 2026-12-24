@@ -264,3 +264,25 @@ fn a_memo_read_after_a_write_is_already_current() {
     assert_eq!(quadrupled.get(&mut runtime), 20);
     assert_eq!(runtime.flush().map(|stats| stats.observers_run), Ok(0));
 }
+
+#[test]
+fn the_flush_pauses_after_structural_effects_so_scopes_can_be_disposed() {
+    let mut runtime = Runtime::new();
+    let selected = runtime.signal(Some(1));
+    let branch = runtime.create_scope();
+    runtime.with_scope(branch, |rt| {
+        rt.effect(move |rt| assert!(selected.get(rt).is_some()));
+    });
+    let is_mounted = runtime.store(true);
+    runtime.structural_effect(move |rt| {
+        let some = selected.with(rt, Option::is_some);
+        is_mounted.update(rt, |mounted| *mounted = some);
+    });
+    selected.set(&mut runtime, None);
+    assert_eq!(runtime.flush().map(|stats| stats.observers_run), Ok(1));
+    assert!(runtime.has_pending());
+    assert!(!is_mounted.with(&runtime, |mounted| *mounted));
+    runtime.dispose_scope(branch);
+    assert_eq!(runtime.flush().map(|stats| stats.observers_run), Ok(0));
+    assert_eq!(runtime.take_panics(), Vec::new());
+}

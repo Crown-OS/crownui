@@ -108,7 +108,7 @@ impl Cx {
     ) {
         let commands = self.commands;
         let mut primed = false;
-        self.effect(move |runtime| {
+        self.structural_effect(move |runtime| {
             watch(runtime);
             if std::mem::replace(&mut primed, true) {
                 commands.update(runtime, |queue| queue.push(Command::Rebuild(node)));

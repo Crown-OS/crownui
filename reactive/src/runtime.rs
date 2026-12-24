@@ -19,6 +19,9 @@ const MAX_FLUSH_PASSES: usize = 64;
 /// Nothing reads an effect, so effects run once every memo of the pass has settled.
 const EFFECT_HEIGHT: u32 = u32::MAX;
 
+/// Structural effects run after the memos and before the other effects, outer scopes first.
+const STRUCTURE_HEIGHT: u32 = 1 << 31;
+
 type Compute = Box<dyn FnMut(&mut Runtime) -> bool>;
 
 struct SignalSlot {
@@ -212,19 +215,32 @@ impl Runtime {
                 }
             }
         });
-        let observer = self.insert_observer(wrapped, Some(output));
+        let observer = self.insert_observer(wrapped, Some(output), 1);
         self.run_observer(observer);
         Memo::from_id(output)
     }
 
     /// Creates an effect and runs it once, now.
-    pub fn effect(&mut self, mut run: impl FnMut(&mut Self) + 'static) -> EffectId {
+    pub fn effect(&mut self, run: impl FnMut(&mut Self) + 'static) -> EffectId {
+        self.effect_at(EFFECT_HEIGHT, run)
+    }
+
+    /// Creates an effect that decides which scopes stay mounted, and runs it once, now. Later it
+    /// runs before the other effects, and the flush pauses after it: the caller then disposes the
+    /// scopes it gave up before any effect inside them runs on state they were not built for.
+    pub fn structural_effect(&mut self, run: impl FnMut(&mut Self) + 'static) -> EffectId {
+        let scopes = std::iter::successors(Some(self.current_scope), |id| self.parent_scope(*id));
+        self.effect_at(STRUCTURE_HEIGHT + scopes.count() as u32, run)
+    }
+
+    fn effect_at(&mut self, height: u32, mut run: impl FnMut(&mut Self) + 'static) -> EffectId {
         let observer = self.insert_observer(
             Box::new(move |runtime: &mut Runtime| {
                 run(runtime);
                 false
             }),
             None,
+            height,
         );
         self.run_observer(observer);
         EffectId(observer)
@@ -327,14 +343,15 @@ impl Runtime {
         self.scopes.len()
     }
 
-    /// Runs dirty observers until everything is consistent.
+    /// Runs dirty observers until everything is consistent, or until the structural effects of one
+    /// scope depth have run and others still wait ([`has_pending`](Self::has_pending)).
     pub fn flush(&mut self) -> Result<FlushStats, FlushError> {
         if self.flushing {
             return Ok(FlushStats::default());
         }
         self.flushing = true;
         let mut stats = FlushStats::default();
-        let result = loop {
+        let result = 'passes: loop {
             let pending = std::mem::take(&mut self.next_pass);
             for observer in pending {
                 self.enqueue(observer);
@@ -351,7 +368,13 @@ impl Runtime {
             }
             while let Some(observer) = self.pop_dirty(EFFECT_HEIGHT) {
                 stats.observers_run += 1;
+                let height = self.observers.get(observer).map_or(0, |slot| slot.height);
                 self.run_dirty(observer);
+                let is_structural = (STRUCTURE_HEIGHT..EFFECT_HEIGHT).contains(&height);
+                let next = self.dirty.peek().map(|Reverse((height, _))| *height);
+                if is_structural && next.is_some_and(|next| next != height) {
+                    break 'passes Ok(stats);
+                }
             }
         };
         self.flushing = false;
@@ -475,13 +498,18 @@ impl Runtime {
         id
     }
 
-    fn insert_observer(&mut self, compute: Compute, output: Option<SignalId>) -> ObserverId {
+    fn insert_observer(
+        &mut self,
+        compute: Compute,
+        output: Option<SignalId>,
+        height: u32,
+    ) -> ObserverId {
         let scope = self.current_scope;
         let id = self.observers.insert(ObserverSlot {
             compute: Some(compute),
             sources: SmallVec::new(),
             output,
-            height: if output.is_some() { 1 } else { EFFECT_HEIGHT },
+            height,
             scope,
             queued: false,
             quarantined: false,

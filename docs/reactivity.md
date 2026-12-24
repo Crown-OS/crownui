@@ -211,6 +211,8 @@ Clicking the button makes the bound text panic. The boundary replaces it with "R
 
 `Cx` derefs to `Runtime`, which is why `cx.signal(0)` and `count.get(cx)` work. Properties go through the runtime too. A property built from a signal, a memo or `bind(..)` becomes an effect. The effect computes the value once at mount and returns it as the initial style. On every later run, it pushes a command such as `Command::Style(node, prop)` or `Command::Text(node, text)` into a store.
 
+The effects behind `show`, `keyed`, `for_each` and the lazy lists are structural. They run after the memos and before every other effect, outer views first, and the flush pauses after each depth so the `Ui` can rebuild. A branch that has to go is therefore unmounted before its bindings run again: a binding inside `show(selected_is_some, ..)` may rely on the selection being there. Memos are the exception. A memo created inside a branch runs before the branch is unmounted, so it must handle the state that hides it.
+
 Effects never touch the element tree directly. After each flush, the `Ui` drains the command store and applies the commands to the tree, which marks the affected nodes for layout or rendering. Applying commands can write signals again, for example a size observer, so the `Ui` repeats flush and apply until no command is left.
 
 This is how a signal write turns into a small set of render ops. The write marks the effects that read it. Each effect queues one command for one node. That node, and only that node, is queued for the next frame. See [Frame pipeline](frame-pipeline.md).
