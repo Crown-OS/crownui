@@ -73,10 +73,13 @@ impl NodeRecognizers {
     }
 }
 
-/// Per-pointer dispatch state.
+/// One pointer's press, from its first button down until that button is released.
 #[derive(Default)]
 pub(crate) struct PointerTrack {
+    button: Option<PointerButton>,
     members: SmallVec<[GestureMember; 4]>,
+    /// The clickable node shown as pressed.
+    pressed: Option<NodeId>,
 }
 
 /// Turns the UI's time into the time base of pointer events, which count from a different moment:
@@ -102,7 +105,6 @@ pub(crate) struct Dispatcher {
     pub(crate) pointers: HashMap<PointerId, PointerTrack>,
     press_clock: PressClock,
     pub(crate) hovered: Vec<NodeId>,
-    pub(crate) pressed: Option<NodeId>,
     pub(crate) last_pointer: Point,
     pub(crate) modifiers: Modifiers,
 }
@@ -362,7 +364,30 @@ impl Ui {
         }
     }
 
+    /// Whether `event` is about another button than the one that started the pointer's press.
+    fn is_chorded(&self, event: &PointerEvent) -> bool {
+        self.dispatcher
+            .pointers
+            .get(&event.pointer_id)
+            .is_some_and(|track| event.button.is_some() && track.button != event.button)
+    }
+
+    /// Shows `node` as released unless another pointer still presses it.
+    fn release_pressed(&mut self, node: Option<NodeId>) {
+        let held = |track: &PointerTrack| track.pressed == node;
+        if let Some(node) = node
+            && !self.dispatcher.pointers.values().any(held)
+        {
+            self.set_interaction(node, |state| state.pressed = false);
+        }
+    }
+
+    /// The pointer left the window. A press it still holds is over: its release goes elsewhere,
+    /// as when the compositor starts moving the window.
     pub(crate) fn pointer_leave(&mut self, pointer: &PointerEvent) {
+        if self.dispatcher.pointers.contains_key(&pointer.pointer_id) {
+            self.pointer_cancel(pointer);
+        }
         for node in std::mem::take(&mut self.dispatcher.hovered) {
             self.set_interaction(node, |state| state.hovered = false);
             let mut event =
@@ -399,6 +424,15 @@ impl Ui {
         self.dispatcher.modifiers = event.modifiers;
         let path = self.hit_test(event.position);
         let pointer = event.pointer_id;
+        if self.is_chorded(event) {
+            let mut dom_event =
+                Dispatchable::Pointer(ListenerKind::PointerDown, Event::new(*event, false));
+            self.dispatch_along(&path, &mut dom_event);
+            return;
+        }
+        if self.dispatcher.pointers.contains_key(&pointer) {
+            self.pointer_cancel(event);
+        }
         let mut members: SmallVec<[GestureMember; 4]> = SmallVec::new();
         let mut votes = Vec::new();
         for node in &path {
@@ -431,9 +465,12 @@ impl Ui {
             }
         }
         let closed = self.dispatcher.arena.close(pointer);
-        self.dispatcher
-            .pointers
-            .insert(pointer, PointerTrack { members });
+        let track = PointerTrack {
+            button: event.button,
+            members,
+            pressed: None,
+        };
+        self.dispatcher.pointers.insert(pointer, track);
         for (member, vote) in votes {
             self.vote(pointer, member, vote);
         }
@@ -446,7 +483,9 @@ impl Ui {
         });
         if let Some(node) = pressed {
             self.set_interaction(node, |state| state.pressed = true);
-            self.dispatcher.pressed = Some(node);
+            if let Some(track) = self.dispatcher.pointers.get_mut(&pointer) {
+                track.pressed = Some(node);
+            }
         }
         let mut dom_event =
             Dispatchable::Pointer(ListenerKind::PointerDown, Event::new(*event, false));
@@ -500,24 +539,29 @@ impl Ui {
 
     pub(crate) fn pointer_up(&mut self, event: &PointerEvent) {
         self.dispatcher.modifiers = event.modifiers;
+        if !self.is_chorded(event) {
+            self.release_pointer(event);
+        }
+        let path = self.hit_test(event.position);
+        let mut dom_event =
+            Dispatchable::Pointer(ListenerKind::PointerUp, Event::new(*event, false));
+        self.dispatch_along(&path, &mut dom_event);
+    }
+
+    /// Settles the pointer's gestures now that the button that started them is up.
+    fn release_pointer(&mut self, event: &PointerEvent) {
         let pointer = event.pointer_id;
         let members = self
             .dispatcher
             .pointers
-            .remove(&pointer)
-            .map(|track| track.members)
+            .get(&pointer)
+            .map(|track| track.members.clone())
             .unwrap_or_default();
-        self.dispatcher.pointers.insert(
-            pointer,
-            PointerTrack {
-                members: members.clone(),
-            },
-        );
-        for member in &members {
+        for member in members {
             if let Some(vote) =
-                self.with_recognizer(*member, |recognizer| recognizer.pointer_up(event))
+                self.with_recognizer(member, |recognizer| recognizer.pointer_up(event))
             {
-                self.vote(pointer, *member, vote);
+                self.vote(pointer, member, vote);
             }
         }
         let swept = self.dispatcher.arena.sweep(pointer);
@@ -525,14 +569,8 @@ impl Ui {
         self.drain_winners(pointer);
         let released = self.dispatcher.arena.release(pointer);
         self.apply_decisions(released);
-        self.dispatcher.pointers.remove(&pointer);
-        if let Some(node) = self.dispatcher.pressed.take() {
-            self.set_interaction(node, |state| state.pressed = false);
-        }
-        let path = self.hit_test(event.position);
-        let mut dom_event =
-            Dispatchable::Pointer(ListenerKind::PointerUp, Event::new(*event, false));
-        self.dispatch_along(&path, &mut dom_event);
+        let track = self.dispatcher.pointers.remove(&pointer);
+        self.release_pressed(track.and_then(|track| track.pressed));
     }
 
     pub(crate) fn pointer_cancel(&mut self, event: &PointerEvent) {
@@ -541,12 +579,10 @@ impl Ui {
             for member in track.members {
                 self.with_recognizer(member, |recognizer| recognizer.pointer_cancel());
             }
+            self.release_pressed(track.pressed);
         }
         let released = self.dispatcher.arena.release(pointer);
         self.apply_decisions(released);
-        if let Some(node) = self.dispatcher.pressed.take() {
-            self.set_interaction(node, |state| state.pressed = false);
-        }
         let path = self.hit_test(event.position);
         let mut dom_event =
             Dispatchable::Pointer(ListenerKind::PointerCancel, Event::new(*event, false));
@@ -854,9 +890,6 @@ impl Ui {
         for node in removed {
             self.dispatcher.recognizers.remove(node);
             self.dispatcher.hovered.retain(|hovered| hovered != node);
-            if self.dispatcher.pressed == Some(*node) {
-                self.dispatcher.pressed = None;
-            }
             if self.focused == Some(*node) {
                 self.focused = None;
                 let _ = self.focus_manager.blur();

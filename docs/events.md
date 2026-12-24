@@ -455,6 +455,8 @@ The click count grows when the next press comes within 400 ms and 10 px of the p
 
 Disabled elements do not join the arena, and gesture events on them are dropped.
 
+The button that goes down first owns the press. Another button pressed meanwhile sends its `pointerdown` and `pointerup`, but starts no gesture. When the pointer leaves the window during a press, for example because the compositor began to move the window, the press ends with `pointercancel` and no click.
+
 ## Testing events
 
 `crowntest` drives the same dispatch path. `app.click(role(Role::Button).name("Save"))`, `app.press_key("Ctrl+S")`, `app.type_text("hello")`, `app.scroll(query, dy)` and `app.drag(query, x, y)` all inject synthetic events, so `is_synthetic` is true in your handlers. See [testing](testing.md).
