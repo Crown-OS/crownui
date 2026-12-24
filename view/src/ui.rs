@@ -458,6 +458,7 @@ impl Ui {
             self.focusables_dirty = true;
             self.patch_semantic_bounds(&scrolled);
         }
+        self.refresh_hover();
     }
 
     fn layout_pass<L: LayoutEngine, T: TextSystem>(

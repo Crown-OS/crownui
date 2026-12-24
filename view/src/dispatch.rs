@@ -133,6 +133,8 @@ pub(crate) struct Dispatcher {
     press_clock: PressClock,
     pub(crate) hovered: Vec<NodeId>,
     pub(crate) last_pointer: Point,
+    /// The user scrolled with the pointer since it was last tested.
+    scrolled_under_pointer: bool,
     pub(crate) modifiers: Modifiers,
     /// The scroll container the fingers on the touchpad are moving.
     finger_scrolls: Option<NodeId>,
@@ -433,7 +435,23 @@ impl Ui {
         }
     }
 
+    /// Hovers what a wheel, a swipe or its fling moved under the resting pointer. A scroll that
+    /// follows the keyboard hovers nothing: lists that select the hovered row would jump to it.
+    pub(crate) fn refresh_hover(&mut self) {
+        let scrolled = std::mem::take(&mut self.dispatcher.scrolled_under_pointer);
+        if !scrolled || self.dispatcher.hovered.is_empty() {
+            return;
+        }
+        let position = self.dispatcher.last_pointer;
+        let pointer = PointerEvent {
+            modifiers: self.dispatcher.modifiers,
+            ..PointerEvent::mouse(position)
+        };
+        self.update_hover(position, &pointer);
+    }
+
     pub(crate) fn update_hover(&mut self, position: Point, pointer: &PointerEvent) {
+        self.dispatcher.last_pointer = position;
         let path = self.hit_test(position);
         let previous = std::mem::take(&mut self.dispatcher.hovered);
         for node in previous.iter().filter(|node| !path.contains(node)) {
@@ -542,7 +560,6 @@ impl Ui {
     }
 
     pub(crate) fn pointer_move(&mut self, event: &PointerEvent) {
-        self.dispatcher.last_pointer = event.position;
         self.dispatcher.modifiers = event.modifiers;
         self.update_hover(event.position, event);
         let pointer = event.pointer_id;
@@ -725,7 +742,7 @@ impl Ui {
             }
             self.momentum.track(event.timestamp, delta);
         }
-        self.scroll_container_by(node, delta, synthetic);
+        self.dispatcher.scrolled_under_pointer |= self.scroll_container_by(node, delta, synthetic);
     }
 
     /// Moves a fling on by the frame at `now`.
@@ -733,7 +750,9 @@ impl Ui {
         let Some((node, delta)) = self.momentum.step(now) else {
             return;
         };
-        if !self.scroll_container_by(node, delta, false) {
+        if self.scroll_container_by(node, delta, false) {
+            self.dispatcher.scrolled_under_pointer = true;
+        } else {
             self.momentum.stop_fling();
         }
     }
