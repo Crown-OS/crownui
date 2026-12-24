@@ -85,6 +85,9 @@ impl RenderInbox {
                 self.dirty = true;
             }
         }
+        if self.paused && self.has_presented {
+            tree.discard_unseen(renderer);
+        }
         ControlFlow::Continue(())
     }
 }
@@ -92,13 +95,15 @@ impl RenderInbox {
 #[cfg(test)]
 mod tests {
     use geometry::TRANSPARENT;
-    use graphics::RecordingRenderer;
+    use graphics::{ImageId, RecordingRenderer};
+    use view::{ImageUpload, NodeKey, RenderContent, RenderOp};
     use windowing::{
         SurfaceGeometry,
         dpi::{LogicalSize, ScaleFactor},
     };
 
     use super::*;
+    use crate::RenderBatch;
 
     #[test]
     fn a_hidden_window_draws_once_to_map_then_waits_for_visibility() {
@@ -129,6 +134,45 @@ mod tests {
             let _ = inbox.receive(Paused(false), &mut tree, &mut renderer, Duration::ZERO);
             assert!(inbox.wants_frame(&tree));
         }
+    }
+
+    #[test]
+    fn a_hidden_window_keeps_only_what_its_next_frame_draws() {
+        let mut inbox = RenderInbox {
+            has_viewport: true,
+            has_presented: true,
+            paused: true,
+            ..RenderInbox::default()
+        };
+        let mut tree = RenderTree::default();
+        let mut renderer = RecordingRenderer::default();
+        let root = NodeKey(1);
+        for update in 0..50_u64 {
+            let image = ImageId(update);
+            let batch = RenderBatch {
+                ops: vec![
+                    RenderOp::SetRoot(root),
+                    RenderOp::Content(root, RenderContent::Image(image)),
+                ],
+                text_uploads: Vec::new(),
+                text_releases: Vec::new(),
+                images: vec![ImageUpload {
+                    id: image,
+                    width: 1,
+                    height: 1,
+                    rgba: vec![0; 4],
+                }],
+                image_releases: update.checked_sub(1).map(ImageId).into_iter().collect(),
+                surface: None,
+            };
+            let _ = inbox.receive(
+                RenderMessage::Batch(Box::new(batch)),
+                &mut tree,
+                &mut renderer,
+                Duration::ZERO,
+            );
+        }
+        assert_eq!(renderer.image_count(), 1);
     }
 
     #[test]

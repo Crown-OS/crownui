@@ -281,6 +281,22 @@ impl RenderTree {
         });
     }
 
+    /// Frees what no node draws anymore and what is only waiting for its exit animation, for a
+    /// window nobody sees: it prepares no frame that would do it.
+    pub(crate) fn discard_unseen<R: Renderer>(&mut self, renderer: &mut R) {
+        let exiting: Vec<NodeKey> = self
+            .active
+            .iter()
+            .copied()
+            .filter(|key| self.nodes.get(key).is_some_and(|node| node.exiting))
+            .collect();
+        for key in exiting {
+            self.remove_subtree(key, renderer);
+        }
+        self.active.retain(|key| self.nodes.contains_key(key));
+        self.flush_releases(renderer);
+    }
+
     fn remove_subtree<R: Renderer>(&mut self, key: NodeKey, renderer: &mut R) {
         let mut stack = vec![key];
         while let Some(current) = stack.pop() {
