@@ -16,6 +16,9 @@ use crate::{
 
 const MAX_FLUSH_PASSES: usize = 64;
 
+/// Nothing reads an effect, so effects run once every memo of the pass has settled.
+const EFFECT_HEIGHT: u32 = u32::MAX;
+
 type Compute = Box<dyn FnMut(&mut Runtime) -> bool>;
 
 struct SignalSlot {
@@ -51,7 +54,7 @@ pub struct Runtime {
     root: ScopeId,
     current_scope: ScopeId,
     tracking: Option<SmallVec<[SignalId; 4]>>,
-    running_observer: Option<ObserverId>,
+    running: SmallVec<[ObserverId; 4]>,
     dirty: BinaryHeap<Reverse<(u32, u64)>>,
     next_pass: Vec<ObserverId>,
     flushing: bool,
@@ -84,7 +87,7 @@ impl Runtime {
             root,
             current_scope: root,
             tracking: None,
-            running_observer: None,
+            running: SmallVec::new(),
             dirty: BinaryHeap::new(),
             next_pass: Vec::new(),
             flushing: false,
@@ -340,25 +343,60 @@ impl Runtime {
                     passes: MAX_FLUSH_PASSES,
                 });
             }
-            while let Some(Reverse((_, key))) = self.dirty.pop() {
-                let observer = observer_from_key(key);
-                let Some(slot) = self.observers.get_mut(observer) else {
-                    continue;
-                };
-                slot.queued = false;
+            while let Some(observer) = self.pop_dirty(EFFECT_HEIGHT) {
                 stats.observers_run += 1;
-                if self.run_observer(observer)
-                    && let Some(output) = self.observers.get(observer).and_then(|slot| slot.output)
-                {
-                    self.notify(output, true);
-                }
+                self.run_dirty(observer);
             }
         };
         self.flushing = false;
         result
     }
 
+    /// Takes the lowest dirty observer, if it is no higher than `limit`.
+    fn pop_dirty(&mut self, limit: u32) -> Option<ObserverId> {
+        while let Some(&Reverse((height, key))) = self.dirty.peek() {
+            if height > limit {
+                return None;
+            }
+            self.dirty.pop();
+            let observer = observer_from_key(key);
+            let Some(slot) = self.observers.get_mut(observer) else {
+                continue;
+            };
+            if slot.height > height {
+                self.dirty.push(Reverse((slot.height, key)));
+                continue;
+            }
+            slot.queued = false;
+            return Some(observer);
+        }
+        None
+    }
+
+    fn run_dirty(&mut self, observer: ObserverId) {
+        if self.run_observer(observer)
+            && let Some(output) = self.observers.get(observer).and_then(|slot| slot.output)
+        {
+            self.notify(output, true);
+        }
+    }
+
+    /// Runs the dirty memos `signal` may derive from, so nothing reads a stale memo.
+    fn settle(&mut self, signal: SignalId) {
+        let height = self.signals.get(signal).map_or(0, |slot| slot.height);
+        if !matches!(self.dirty.peek(), Some(Reverse((lowest, _))) if *lowest <= height) {
+            return;
+        }
+        for reader in self.running.clone() {
+            self.lift(reader, height + 1);
+        }
+        while let Some(observer) = self.pop_dirty(height) {
+            self.run_dirty(observer);
+        }
+    }
+
     pub(crate) fn track(&mut self, signal: SignalId) {
+        self.settle(signal);
         if let Some(sources) = self.tracking.as_mut()
             && !sources.contains(&signal)
         {
@@ -437,7 +475,7 @@ impl Runtime {
             compute: Some(compute),
             sources: SmallVec::new(),
             output,
-            height: 1,
+            height: if output.is_some() { 1 } else { EFFECT_HEIGHT },
             scope,
             queued: false,
             quarantined: false,
@@ -465,7 +503,7 @@ impl Runtime {
             return;
         };
         let subscribers = slot.subscribers.clone();
-        let from_running_effect = self.running_observer.is_some() && !from_memo;
+        let from_running_effect = !self.running.is_empty() && !from_memo;
         for observer in subscribers {
             if from_running_effect {
                 if !self.next_pass.contains(&observer) {
@@ -490,13 +528,13 @@ impl Runtime {
         };
         let scope = slot.scope;
         let saved_tracking = self.tracking.replace(SmallVec::new());
-        let saved_observer = self.running_observer.replace(observer);
+        self.running.push(observer);
         let saved_scope = std::mem::replace(&mut self.current_scope, scope);
 
         let outcome = catch_unwind(AssertUnwindSafe(|| compute(self)));
 
         self.current_scope = saved_scope;
-        self.running_observer = saved_observer;
+        self.running.pop();
         let sources = std::mem::replace(&mut self.tracking, saved_tracking).unwrap_or_default();
 
         let Some(slot) = self.observers.get_mut(observer) else {
@@ -546,11 +584,44 @@ impl Runtime {
             return;
         };
         slot.sources = sources;
-        slot.height = height;
-        if let Some(output) = slot.output
-            && let Some(output_slot) = self.signals.get_mut(output)
+        if let Some(output) = slot.output {
+            slot.height = height;
+            self.move_output(output, height);
+        }
+    }
+
+    /// Moves a running memo up to `height`, so nothing that reads it runs before it is done.
+    fn lift(&mut self, observer: ObserverId, height: u32) {
+        if let Some(slot) = self.observers.get_mut(observer)
+            && let Some(output) = slot.output
+            && slot.height < height
         {
-            output_slot.height = height;
+            slot.height = height;
+            self.move_output(output, height);
+        }
+    }
+
+    /// Puts a memo's output at `height` and lifts every memo that reads it above that.
+    fn move_output(&mut self, output: SignalId, height: u32) {
+        let mut moved = vec![(output, height)];
+        while let Some((output, height)) = moved.pop() {
+            let Some(slot) = self.signals.get_mut(output) else {
+                continue;
+            };
+            let previous = std::mem::replace(&mut slot.height, height);
+            let deepest_possible = self.observers.len() as u32;
+            if height <= previous || height > deepest_possible {
+                continue;
+            }
+            for reader in &slot.subscribers {
+                if let Some(reader) = self.observers.get_mut(*reader)
+                    && let Some(output) = reader.output
+                    && reader.height <= height
+                {
+                    reader.height = height + 1;
+                    moved.push((output, height + 1));
+                }
+            }
         }
     }
 

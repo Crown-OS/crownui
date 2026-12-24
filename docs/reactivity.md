@@ -70,7 +70,7 @@ Writes do not run observers right away. `set` and `update` change the value and 
 
 ### Height order
 
-Every signal and observer has a height. A plain signal has height 0. An observer's height is one more than the highest source it read, and a memo's output signal takes its observer's height. Dirty observers wait in a min-heap keyed by height, so the flush always runs the lowest dirty observer first.
+Every signal and memo has a height. A plain signal has height 0. A memo's height is one more than the highest source it read. When a memo starts to read something deeper, it moves up, and so does every memo that reads it. Dirty observers wait in a min-heap keyed by height, so the flush always runs the lowest dirty memo first. Effects run after all dirty memos.
 
 That ordering makes the flush glitch free. An observer never runs while one of its inputs is still stale, because every input has a lower height and runs first. Here is a diamond:
 
@@ -97,7 +97,9 @@ fn main() -> Result<(), FlushError> {
 }
 ```
 
-`full` has height 1, `length` height 2 and the effect height 3. After `first` changes, the flush runs `full`, then `length`, then the effect once. The effect never sees the new name with the old length.
+`full` has height 1 and `length` height 2. After `first` changes, the flush runs `full`, then `length`, then the effect once. The effect never sees the new name with the old length.
+
+Reading a memo first runs the dirty memos below it. So an event handler that writes a signal and then reads a memo of it gets the new value, before any flush. A memo that reads a deeper dirty memo for the first time gets the new value too. An effect that writes a signal is the exception: memos of that signal update in the next pass.
 
 ### Memo equality cutoff
 

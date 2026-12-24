@@ -215,3 +215,52 @@ fn untracked_reads_do_not_subscribe() {
     assert!(runtime.flush().is_ok());
     assert_eq!(runs.with(&runtime, |runs| *runs), 1);
 }
+
+#[test]
+fn an_effect_waits_for_a_memo_that_moved_deeper() {
+    let mut runtime = Runtime::new();
+    let items = runtime.signal(vec![1, 2, 3]);
+    let filtered = runtime.signal(false);
+    let positive = runtime.memo(move |rt| {
+        items.with(rt, |items| {
+            items
+                .iter()
+                .copied()
+                .filter(|item| *item > 0)
+                .collect::<Vec<_>>()
+        })
+    });
+    let positive_count = runtime.memo(move |rt| positive.with(rt, Vec::len));
+    let count = runtime.memo(move |rt| {
+        if filtered.get(rt) {
+            positive_count.get(rt)
+        } else {
+            items.with(rt, Vec::len)
+        }
+    });
+    let last = runtime.memo(move |rt| {
+        let last = count.get(rt) - 1;
+        items.with(rt, |items| items[last])
+    });
+    runtime.effect(move |rt| {
+        let last = count.get(rt) - 1;
+        items.with(rt, |items| assert!(items[last] > 0));
+    });
+    filtered.set(&mut runtime, true);
+    assert!(runtime.flush().is_ok());
+    items.set(&mut runtime, vec![7]);
+    assert!(runtime.flush().is_ok());
+    assert_eq!(runtime.take_panics(), Vec::new());
+    assert_eq!(last.get(&mut runtime), 7);
+}
+
+#[test]
+fn a_memo_read_after_a_write_is_already_current() {
+    let mut runtime = Runtime::new();
+    let count = runtime.signal(1);
+    let doubled = runtime.memo(move |rt| count.get(rt) * 2);
+    let quadrupled = runtime.memo(move |rt| doubled.get(rt) * 2);
+    count.set(&mut runtime, 5);
+    assert_eq!(quadrupled.get(&mut runtime), 20);
+    assert_eq!(runtime.flush().map(|stats| stats.observers_run), Ok(0));
+}
