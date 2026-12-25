@@ -4,7 +4,7 @@ use reactive::ScopeId;
 
 use crate::Cx;
 
-type FrameCallback = Box<dyn FnOnce(&mut Cx, Duration)>;
+pub(crate) type FrameCallback = Box<dyn FnOnce(&mut Cx, Duration)>;
 
 /// Callbacks waiting for the next animation frame, each with the scope that asked.
 #[derive(Default)]
@@ -33,12 +33,22 @@ impl Cx {
     pub(crate) fn run_animation_frames(&mut self, now: Duration) {
         let queued = std::mem::take(&mut self.animation_frames.queued);
         for (scope, callback) in queued {
-            if self.is_scope_alive(scope) {
-                let previous = self.set_current_scope(scope);
-                callback(self, now);
-                self.set_current_scope(previous);
-            }
+            self.run_frame_callback(scope, callback, now);
         }
         self.apply_pending();
+    }
+
+    /// Runs `callback` in `scope`, or drops it when the scope is gone.
+    pub(crate) fn run_frame_callback(
+        &mut self,
+        scope: ScopeId,
+        callback: FrameCallback,
+        now: Duration,
+    ) {
+        if self.is_scope_alive(scope) {
+            let previous = self.set_current_scope(scope);
+            callback(self, now);
+            self.set_current_scope(previous);
+        }
     }
 }

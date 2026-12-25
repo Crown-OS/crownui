@@ -328,6 +328,8 @@ pub fn view::Cx::register_tool(&mut self, view::AppTool)
 impl view::Cx
 pub fn view::Cx::request_animation_frame(&mut self, impl core::ops::function::FnOnce(&mut view::Cx, core::time::Duration) + 'static)
 impl view::Cx
+pub fn view::Cx::request_animation_frame_after(&mut self, core::time::Duration, impl core::ops::function::FnOnce(&mut view::Cx, core::time::Duration) + 'static)
+impl view::Cx
 pub fn view::Cx::spawn<T: core::marker::Send + 'static>(&mut self, impl core::future::future::Future<Output = T> + core::marker::Send + 'static, impl core::ops::function::FnOnce(&mut view::Cx, T) + 'static) -> view::TaskId
 impl core::ops::deref::Deref for view::Cx
 pub type view::Cx::Target = reactive::runtime::Runtime
@@ -696,11 +698,13 @@ pub fn view::Ui::layer_height_request(&self) -> core::option::Option<windowing::
 pub fn view::Ui::layout<L: layouting::engine::LayoutEngine, T: graphics::text::TextSystem>(&mut self, &mut view::LayoutState<L>, &mut view::TextCache<T>)
 pub fn view::Ui::needs_frame(&self) -> bool
 pub fn view::Ui::new(impl view::View) -> Self
+pub fn view::Ui::next_delayed_frame(&self) -> core::option::Option<core::time::Duration>
 pub fn view::Ui::node_count(&self) -> usize
 pub fn view::Ui::pending_tasks(&self) -> usize
 pub fn view::Ui::perform(&mut self, semantics::node::SemanticId, &semantics::action::UiAction) -> core::result::Result<(), view::ActionError>
 pub fn view::Ui::poll_long_press(&mut self, core::time::Duration) -> bool
 pub fn view::Ui::run_animation_frames(&mut self, core::time::Duration)
+pub fn view::Ui::run_delayed_frames(&mut self, core::time::Duration)
 pub fn view::Ui::semantic_tree(&mut self) -> &semantics::tree::SemanticTree
 pub fn view::Ui::set_color_scheme(&mut self, view::ColorScheme)
 pub fn view::Ui::set_composited_materials(&mut self, bool)

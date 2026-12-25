@@ -395,7 +395,9 @@ impl Ui {
         self.cx.app_icons.take_requests()
     }
 
-    /// Whether a component asked for an animation frame (see [`Cx::request_animation_frame`]).
+    /// Whether a component asked for the next animation frame (see
+    /// [`Cx::request_animation_frame`]). Callbacks that wait for a delay do not count: see
+    /// [`Self::next_delayed_frame`].
     pub fn wants_animation_frame(&self) -> bool {
         !self.cx.animation_frames.is_empty() || self.momentum.is_flinging()
     }
@@ -404,6 +406,19 @@ impl Ui {
     pub fn run_animation_frames(&mut self, now: Duration) {
         self.cx.run_animation_frames(now);
         self.step_fling(now);
+    }
+
+    /// When to call [`Self::run_delayed_frames`] next: the end of the shortest delay a callback
+    /// waits for (see [`Cx::request_animation_frame_after`]), or zero, at once, while one has not
+    /// started. `None` when nothing waits.
+    pub fn next_delayed_frame(&self) -> Option<Duration> {
+        self.cx.next_delayed_frame()
+    }
+
+    /// Runs the callbacks whose delay is over at `now`, and starts the delays asked for since the
+    /// last call.
+    pub fn run_delayed_frames(&mut self, now: Duration) {
+        self.cx.run_delayed_frames(now);
     }
 
     /// Whether the app asked to keep the system from idling (see [`Cx::set_idle_inhibited`]).

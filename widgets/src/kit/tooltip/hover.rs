@@ -1,10 +1,8 @@
-use std::time::Duration;
-
-use reactive::{ScopeId, Signal, Store};
+use reactive::{ScopeId, Signal};
 use view::{Cx, NodeId};
 
 use super::metrics::{BUBBLE_HEIGHT, DELAY, EDGE_MARGIN, GAP};
-use crate::util::scoped_frame::request_frame_in;
+use crate::util::{delays::Delays, scoped_frame::request_frame_in};
 
 /// Where the anchor sits in the window when the tooltip is revealed.
 #[derive(Debug, Clone, Copy, Default, PartialEq)]
@@ -34,7 +32,7 @@ impl AnchorFrame {
 pub(super) struct HoverReveal {
     pub(super) visible: Signal<bool>,
     pub(super) frame: Signal<AnchorFrame>,
-    generation: Store<u64>,
+    delay: Delays,
     anchor: NodeId,
     scope: ScopeId,
 }
@@ -44,7 +42,7 @@ impl HoverReveal {
         let reveal = Self {
             visible: cx.signal(false),
             frame: cx.signal(AnchorFrame::default()),
-            generation: cx.store(0),
+            delay: Delays::new(cx),
             anchor,
             scope: cx.current_scope(),
         };
@@ -56,33 +54,15 @@ impl HoverReveal {
 
     /// Shows the tooltip once the pointer has rested for the delay, unless it leaves first.
     pub(super) fn arm(self, cx: &mut Cx) {
-        let ticket = self.generation.update(cx, |generation| {
-            *generation += 1;
-            *generation
-        });
-        self.wait(cx, ticket, None);
+        self.delay.restart(cx, DELAY, move |cx, _| self.reveal(cx));
     }
 
     /// Hides the tooltip and cancels a pending reveal.
     pub(super) fn disarm(self, cx: &mut Cx) {
-        self.generation.update(cx, |generation| *generation += 1);
+        self.delay.cancel(cx);
         if self.visible.with_untracked(cx, |visible| *visible) {
             self.visible.set(cx, false);
         }
-    }
-
-    fn wait(self, cx: &mut Cx, ticket: u64, started: Option<Duration>) {
-        request_frame_in(cx, self.scope, move |cx, now| {
-            if self.generation.with(cx, |current| *current != ticket) {
-                return;
-            }
-            let started = started.unwrap_or(now);
-            if now.saturating_sub(started) >= DELAY {
-                self.reveal(cx);
-            } else {
-                self.wait(cx, ticket, Some(started));
-            }
-        });
     }
 
     /// Shows the tooltip now.

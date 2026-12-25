@@ -1,9 +1,9 @@
 use std::time::Duration;
 
-use reactive::{ScopeId, Signal};
+use reactive::Signal;
 use view::{Cx, Listener, NodeId};
 
-use crate::util::scoped_frame::request_frame_in;
+use crate::util::delays::Delays;
 
 /// How long the scrollbar stays after the last scroll.
 const LINGER: Duration = Duration::from_millis(900);
@@ -17,10 +17,7 @@ pub(super) struct Activity {
     /// Where along its track the thumb was when it was grabbed.
     pub(super) grab: Signal<f32>,
     recent: Signal<bool>,
-    /// Counts scroll events, so the linger timer can tell a newer one arrived.
-    scrolls: Signal<u64>,
-    timer_running: Signal<bool>,
-    scope: ScopeId,
+    linger: Delays,
 }
 
 impl Activity {
@@ -30,9 +27,7 @@ impl Activity {
             dragging: cx.signal(false),
             grab: cx.signal(0.0),
             recent: cx.signal(false),
-            scrolls: cx.signal(0),
-            timer_running: cx.signal(false),
-            scope: cx.current_scope(),
+            linger: Delays::new(cx),
         }
     }
 
@@ -59,32 +54,10 @@ impl Activity {
 
     /// Records a scroll: the bars show, and hide again `LINGER` after the last one.
     pub(super) fn scrolled(self, cx: &mut Cx) {
-        let count = self.scrolls.get(cx);
-        self.scrolls.set(cx, count + 1);
         if !self.recent.get(cx) {
             self.recent.set(cx, true);
         }
-        if !self.timer_running.get(cx) {
-            self.timer_running.set(cx, true);
-            self.linger(cx, None, count + 1);
-        }
-    }
-
-    /// Waits frame by frame; restarts the wait whenever another scroll was counted.
-    fn linger(self, cx: &mut Cx, began: Option<Duration>, seen: u64) {
-        request_frame_in(cx, self.scope, move |cx, now| {
-            let scrolls = self.scrolls.with_untracked(cx, |count| *count);
-            let (began, seen) = if scrolls != seen {
-                (now, scrolls)
-            } else {
-                (began.unwrap_or(now), seen)
-            };
-            if now.saturating_sub(began) >= LINGER {
-                self.recent.set(cx, false);
-                self.timer_running.set(cx, false);
-            } else {
-                self.linger(cx, Some(began), seen);
-            }
-        });
+        self.linger
+            .restart(cx, LINGER, move |cx, _| self.recent.set(cx, false));
     }
 }
