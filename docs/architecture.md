@@ -10,8 +10,8 @@ CrownUI is a Cargo workspace of small crates. Each crate sits in one layer, and 
 [layers]
 base = ["geometry"]
 foundations = ["input", "reactive", "motion", "inspect", "crownconfig", "audio"]
-contracts = ["windowing", "graphics", "layouting", "semantics", "gesture"]
-implementations = ["impeller", "taffy-layout", "accessibility", "mcp"]
+contracts = ["windowing", "graphics", "layouting", "semantics", "gesture", "media"]
+implementations = ["impeller", "taffy-layout", "accessibility", "mcp", "camera"]
 core = ["view", "runtime"]
 components = ["widgets"]
 public = ["crownui", "crowntest", "crownmcp", "crowndev", "capture"]
@@ -45,10 +45,12 @@ A crate may depend on any crate in a lower layer. It may not depend on a crate i
 | contracts | `layouting` | `LayoutStyle` in CSS flexbox and grid terms, and the `LayoutEngine` trait. |
 | contracts | `semantics` | The `SemanticTree`, `Role`, `UiAction` and queries. |
 | contracts | `gesture` | Gesture recognizers, the gesture arena and focus. |
+| contracts | `media` | `VideoFrame`, a decoded RGBA frame on the audio clock. Off by default. |
 | implementations | `impeller` | The default renderer on Flutter's Impeller, with Vulkan and GLES. |
 | implementations | `taffy-layout` | The default `LayoutEngine`, built on taffy. |
 | implementations | `accessibility` | The bridge from the semantic tree to AccessKit and AT-SPI. |
 | implementations | `mcp` | The in-app MCP server that agents talk to. |
+| implementations | `camera` | Camera capture over PipeWire, decoded to RGBA. Off by default. |
 | core | `view` | `Element`, `Kind`, modifiers, `Cx`, the element tree and the `Ui` pipeline. |
 | core | `runtime` | `Runner`, the render thread, `RenderTree`, `AppConfig` and `InlineApp`. |
 | components | `widgets` | Primitive widgets such as `text`, `button` and `scroll_view`, and the themed `widgets::kit`. |
