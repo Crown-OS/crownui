@@ -67,7 +67,7 @@ Codes arrive in three ways.
 | `CUI0401` | `runtime` | The renderer rejected an image upload, usually because the byte length is wrong. | Pass exactly `width * height * 4` bytes of straight-alpha RGBA8. |
 | `CUI0402` | `runtime` | The renderer failed to start on the window. | Check the GPU driver. Run with `CROWNUI_RENDERER=gles` to skip Vulkan and use OpenGL ES. |
 | `CUI0403` | `runtime` | The window surface was lost. | The compositor closed the connection or destroyed the surface. Check the compositor log. |
-| `CUI0404` | `runtime` | One frame failed to render. | Read the backend error that follows the code. |
+| `CUI0404` | `runtime` | A frame failed to render. It is tried again after 250 ms, and each more failure in a row doubles the delay, up to 2 s. The log has the 1st, 2nd, 4th, 8th failure and so on. | Read the backend error that follows the code. `failures_in_a_row` tells how often it happened. |
 | `CUI0405` | `runtime` | The render thread stopped. `run` returns `RunError::Platform`. | Look for the `CUI0402` to `CUI0404` line logged before it. |
 | `CUI0406` | `runtime` | The platform created a window without a surface. `run` returns `RunError::Platform`. | This is a platform bug. Report it with the compositor name and version. |
 | `CUI0407` | `runtime` | The async executor failed to start. `cx.spawn` still returns a `TaskId`, but its futures wait in a queue and never run. | Read the I/O error in the log line. It is usually a thread limit. |

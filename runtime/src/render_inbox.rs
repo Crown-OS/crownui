@@ -1,6 +1,9 @@
-use std::{ops::ControlFlow, time::Duration};
+use std::{
+    ops::ControlFlow,
+    time::{Duration, Instant},
+};
 
-use crossbeam_channel::{Receiver, TryRecvError};
+use crossbeam_channel::{Receiver, RecvTimeoutError, TryRecvError};
 use graphics::Renderer;
 use windowing::SurfaceState;
 
@@ -43,6 +46,24 @@ impl RenderInbox {
                 Ok(message) => self.receive(message, tree, renderer, now)?,
                 Err(TryRecvError::Empty) => return ControlFlow::Continue(()),
                 Err(TryRecvError::Disconnected) => return ControlFlow::Break(()),
+            }
+        }
+    }
+
+    /// Applies messages as they arrive until `deadline`; breaks when [`Self::drain`] would.
+    pub(crate) fn drain_until<R: Renderer>(
+        &mut self,
+        deadline: Instant,
+        receiver: &Receiver<RenderMessage<R::TextLayout>>,
+        tree: &mut RenderTree,
+        renderer: &mut R,
+        epoch: Instant,
+    ) -> ControlFlow<()> {
+        loop {
+            match receiver.recv_deadline(deadline) {
+                Ok(message) => self.receive(message, tree, renderer, epoch.elapsed())?,
+                Err(RecvTimeoutError::Timeout) => return ControlFlow::Continue(()),
+                Err(RecvTimeoutError::Disconnected) => return ControlFlow::Break(()),
             }
         }
     }
@@ -139,6 +160,23 @@ mod tests {
             let _ = inbox.receive(Paused(false), &mut tree, &mut renderer, Duration::ZERO);
             assert!(inbox.wants_frame(&tree));
         }
+    }
+
+    #[test]
+    fn a_wait_applies_the_messages_that_arrive_and_ends_at_a_shutdown() {
+        let mut inbox = RenderInbox::default();
+        let mut tree = RenderTree::default();
+        let mut renderer = RecordingRenderer::default();
+        let (sender, receiver) = crossbeam_channel::unbounded();
+        let start = Instant::now();
+        let mut wait =
+            |limit| inbox.drain_until(start + limit, &receiver, &mut tree, &mut renderer, start);
+        let _ = sender.send(RenderMessage::AnimationFrames(true));
+        assert!(wait(Duration::ZERO).is_continue());
+        let _ = sender.send(RenderMessage::Paused(true));
+        let _ = sender.send(RenderMessage::Shutdown);
+        assert!(wait(Duration::from_secs(60)).is_break());
+        assert!(inbox.ui_waits_for_frames && inbox.paused);
     }
 
     #[test]
