@@ -1,4 +1,7 @@
-use std::{collections::HashMap, hash::Hash};
+use std::{
+    collections::HashMap,
+    hash::{DefaultHasher, Hash, Hasher},
+};
 
 use reactive::{ScopeId, Signal};
 use semantics::Role;
@@ -23,8 +26,10 @@ impl Cx {
         self.rebuild_dynamic(node);
     }
 
+    /// Mounts the row of `item` with its key, so the row's semantic id stays with the item.
     pub(crate) fn mount_row<T: 'static, V: View>(
         &mut self,
+        item_key: &impl Hash,
         item: T,
         row: &mut impl FnMut(&mut Cx, Signal<T>) -> V,
     ) -> (ScopeId, NodeId, Signal<T>) {
@@ -33,6 +38,11 @@ impl Cx {
         let item_signal = self.signal(item);
         let root = row(self, item_signal).build(self);
         self.set_current_scope(previous);
+        if let Some(element) = self.tree.get_mut(root) {
+            let mut hasher = DefaultHasher::new();
+            item_key.hash(&mut hasher);
+            element.key = Some(hasher.finish());
+        }
         (scope, root, item_signal)
     }
 
@@ -296,20 +306,7 @@ where
                         existing
                     }
                     None => {
-                        let (scope, root, item_signal) = {
-                            let scope = cx.create_scope();
-                            let previous = cx.set_current_scope(scope);
-                            let item_signal = cx.signal(item);
-                            let root = row(cx, item_signal).build(cx);
-                            cx.set_current_scope(previous);
-                            (scope, root, item_signal)
-                        };
-                        if let Some(element) = cx.tree.get_mut(root) {
-                            use std::hash::Hasher;
-                            let mut hasher = std::collections::hash_map::DefaultHasher::new();
-                            item_key.hash(&mut hasher);
-                            element.key = Some(hasher.finish());
-                        }
+                        let (scope, root, item_signal) = cx.mount_row(&item_key, item, &mut row);
                         Row {
                             scope,
                             root,

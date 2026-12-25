@@ -178,16 +178,13 @@ fn inbox(messages: Signal<Vec<Message>>) -> impl View {
         messages,
         |message: &Message| message.id,
         44.0,
-        |cx, message| {
-            let id = message.with_untracked(cx, |message| message.id);
-            vstack(message_row(message)).key(id)
-        },
+        |_, message| message_row(message),
     )
     .flex_1()
 }
 ```
 
-Rows keep their state while they stay in the window, and an edited item updates only its row. `lazy_vstack` does not key its rows, so the `.key(id)` keeps each row's semantic id stable while rows mount and unmount around it. `.key` is a method of `Element`, and `message_row` returns `impl View`, so the row is wrapped in a `vstack` to carry the key.
+Rows keep their state while they stay in the window, and an edited item updates only its row. `lazy_vstack` keys each row by the item's key, as `for_each` does, so a row's semantic id stays the same while rows mount and unmount around it.
 
 `lazy_vstack` is a thin wrapper around `lazy_for_each` from the `view` crate, which takes a viewport you feed yourself. The `crownui` prelude does not export `lazy_for_each`. Use `lazy_vstack`.
 

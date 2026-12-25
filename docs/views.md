@@ -211,7 +211,7 @@ hstack((avatar(user), text(name))).key(user_id)
 
 CrownUI uses the key in two places. It hashes it into the element's semantic id, which accessibility tools, MCP agents and `crowntest` use to find the same node again after the tree changes. It also shows it in the component path in logs, as `[#hash]` in place of the position.
 
-Without a key, the semantic id comes from the element's position among its siblings. A static tree never moves its children, so most elements need no key. `for_each` sets the item's key on each row, and `lazy_list` sets the index. `lazy_vstack` sets nothing, so give its row roots a `.key(id)`.
+Without a key, the semantic id comes from the element's position among its siblings. A static tree never moves its children, so most elements need no key. `for_each` and `lazy_vstack` set the item's key on each row, and `lazy_list` sets the index.
 
 Keys do not decide whether a node is reused. CrownUI does not diff trees. `for_each` reuses rows through the key function you pass to it, not through `.key`.
 
