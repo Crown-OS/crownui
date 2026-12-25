@@ -615,6 +615,17 @@ fn a_pasted_clipboard_inserts_at_the_caret() {
     assert_eq!(echoed(&mut app), "value=[abcd]");
 }
 
+#[test]
+fn a_pasted_unicode_line_separator_is_dropped() {
+    let mut app = app("", |field| field);
+    app.focus(field());
+    deliver(
+        &mut app,
+        WindowEvent::ClipboardText("a\u{2028}b\u{2029}c".into()),
+    );
+    assert_eq!(echoed(&mut app), "value=[abc]");
+}
+
 fn completing(initial: &'static str, completion: &'static str) -> TestApp {
     TestApp::new(component(move |cx| {
         provide_theme(cx, Theme::dark());
