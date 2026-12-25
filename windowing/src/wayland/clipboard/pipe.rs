@@ -6,12 +6,14 @@ use std::{
 
 use sctk::{
     data_device_manager::{ReadPipe, WritePipe},
-    reexports::calloop::PostAction,
+    reexports::calloop::{LoopHandle, PostAction},
 };
 
 use crate::wayland::event_loop::WaylandPlatform;
 
-const READ_CHUNK_BYTES: usize = 16 * 1024;
+/// What a Linux pipe holds by default. Each turn of the loop reads once: a second read waits when
+/// the writer is slow, because the pipe is blocking.
+const READ_CHUNK_BYTES: usize = 64 * 1024;
 
 impl WaylandPlatform {
     /// Reads `pipe` to its end without blocking the loop, then hands the bytes to `done`.
@@ -21,31 +23,39 @@ impl WaylandPlatform {
         pipe: ReadPipe,
         done: impl FnOnce(&mut Self, Vec<u8>) + 'static,
     ) -> bool {
-        let mut contents = Vec::new();
-        let mut done = Some(done);
-        let inserted = self.loop_handle.insert_source(pipe, move |_, file, state| {
-            let mut chunk = [0; READ_CHUNK_BYTES];
-            let mut reader: &File = file;
-            match reader.read(&mut chunk) {
-                Err(error)
-                    if matches!(error.kind(), ErrorKind::Interrupted | ErrorKind::WouldBlock) =>
-                {
-                    PostAction::Continue
-                }
-                Ok(0) | Err(_) => {
-                    if let Some(done) = done.take() {
-                        done(state, std::mem::take(&mut contents));
-                    }
-                    PostAction::Remove
-                }
-                Ok(read) => {
-                    contents.extend_from_slice(&chunk[..read]);
-                    PostAction::Continue
-                }
-            }
-        });
-        inserted.is_ok()
+        read_to_end(&self.loop_handle, pipe, done)
     }
+}
+
+fn read_to_end<State>(
+    loop_handle: &LoopHandle<'static, State>,
+    pipe: ReadPipe,
+    done: impl FnOnce(&mut State, Vec<u8>) + 'static,
+) -> bool {
+    let mut contents = Vec::new();
+    let mut done = Some(done);
+    let inserted = loop_handle.insert_source(pipe, move |_, file, state| {
+        let mut chunk = [0; READ_CHUNK_BYTES];
+        let mut reader: &File = file;
+        match reader.read(&mut chunk) {
+            Err(error)
+                if matches!(error.kind(), ErrorKind::Interrupted | ErrorKind::WouldBlock) =>
+            {
+                PostAction::Continue
+            }
+            Ok(0) | Err(_) => {
+                if let Some(done) = done.take() {
+                    done(state, std::mem::take(&mut contents));
+                }
+                PostAction::Remove
+            }
+            Ok(read) => {
+                contents.extend_from_slice(&chunk[..read]);
+                PostAction::Continue
+            }
+        }
+    });
+    inserted.is_ok()
 }
 
 /// Writes `bytes` into `pipe` from a short-lived thread, so a slow reader never stalls the loop.
@@ -54,4 +64,79 @@ pub(crate) fn write_in_background(pipe: WritePipe, bytes: Vec<u8>) {
     let _ = std::thread::Builder::new()
         .name("clipboard-writer".to_owned())
         .spawn(move || file.write_all(&bytes));
+}
+
+#[cfg(test)]
+mod tests {
+    use std::{
+        io::PipeWriter,
+        sync::mpsc,
+        thread,
+        time::{Duration, Instant},
+    };
+
+    use sctk::reexports::calloop::EventLoop;
+
+    use super::*;
+
+    const PROMPTLY: Duration = Duration::from_secs(2);
+
+    type Pasted = Option<Vec<u8>>;
+
+    /// A loop that reads a pipe, and the end that the clipboard's owner writes into.
+    fn paste() -> anyhow::Result<(EventLoop<'static, Pasted>, PipeWriter)> {
+        let (reader, writer) = std::io::pipe()?;
+        let event_loop = EventLoop::try_new()?;
+        let reading = read_to_end(
+            &event_loop.handle(),
+            OwnedFd::from(reader).into(),
+            |pasted: &mut Pasted, text| *pasted = Some(text),
+        );
+        assert!(reading);
+        Ok((event_loop, writer))
+    }
+
+    #[test]
+    fn a_turn_of_the_loop_takes_what_the_pipe_holds() -> anyhow::Result<()> {
+        let text = vec![b'a'; 32 * 1024 * 1024];
+        let (mut event_loop, mut writer) = paste()?;
+        let owned = text.clone();
+        thread::spawn(move || writer.write_all(&owned));
+
+        let mut pasted = None;
+        let mut turns = 0;
+        while pasted.is_none() {
+            event_loop.dispatch(PROMPTLY, &mut pasted)?;
+            turns += 1;
+        }
+        assert!(pasted == Some(text));
+        assert!(turns < 600, "{turns} turns");
+        Ok(())
+    }
+
+    #[test]
+    fn a_slow_owner_does_not_block_the_loop() -> anyhow::Result<()> {
+        let (mut event_loop, mut writer) = paste()?;
+        let (resume, resumed) = mpsc::channel();
+        thread::spawn(move || {
+            writer.write_all(b"slow ")?;
+            let _ = resumed.recv_timeout(PROMPTLY);
+            writer.write_all(b"text")
+        });
+
+        let mut pasted = None;
+        let started = Instant::now();
+        for _ in 0..5 {
+            event_loop.dispatch(Duration::from_millis(10), &mut pasted)?;
+        }
+        assert!(started.elapsed() < PROMPTLY);
+        assert_eq!(pasted, None);
+
+        resume.send(())?;
+        while pasted.is_none() {
+            event_loop.dispatch(PROMPTLY, &mut pasted)?;
+        }
+        assert_eq!(pasted, Some(b"slow text".to_vec()));
+        Ok(())
+    }
 }
