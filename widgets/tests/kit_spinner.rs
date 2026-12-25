@@ -3,7 +3,7 @@ use view::{Styled, View, component};
 use widgets::{
     hstack,
     kit::{Theme, provide_theme, spinner},
-    text,
+    scroll_view, text, vstack,
 };
 
 fn row() -> impl View {
@@ -36,6 +36,23 @@ fn the_head_keeps_turning_and_the_spinner_never_settles() {
         app.is_animating(),
         "an indeterminate spinner must not settle"
     );
+}
+
+#[test]
+fn a_spinner_scrolled_out_of_view_asks_for_no_frames() {
+    let mut app = TestApp::new(component(|cx| {
+        provide_theme(cx, Theme::dark());
+        scroll_view(vstack((
+            vstack(()).w(10.0).h(3000.0).shrink(0.0),
+            spinner(),
+        )))
+        .w(300.0)
+        .h(300.0)
+    }));
+    app.advance_ms(2000);
+    assert!(!app.is_animating());
+    app.scroll(role(Role::ProgressBar), 3000.0);
+    assert!(app.is_animating());
 }
 
 #[test]

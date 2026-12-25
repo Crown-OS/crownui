@@ -1,4 +1,4 @@
-use geometry::{CornerRadii, Rect, Size, Vector};
+use geometry::{CornerRadii, Insets, Rect, Size, Vector};
 use graphics::{DrawCommand, DrawList};
 
 use super::{VisualValues, tree::RenderNode};
@@ -11,6 +11,16 @@ fn grow_radii(radii: CornerRadii, amount: f32) -> CornerRadii {
         bottom_right: (radii.bottom_right + amount).max(0.0),
         bottom_left: (radii.bottom_left + amount).max(0.0),
     }
+}
+
+/// Everything the box of a node covers, also where its colors are transparent for now.
+pub(crate) fn box_bounds(values: &VisualValues, size: Size) -> Rect {
+    let bounds = Rect::new(geometry::Point::ZERO, size);
+    let ring = bounds.inset(Insets::uniform(-values.ring_width));
+    let shadow = bounds
+        .translate(values.shadow_offset)
+        .inset(Insets::uniform(-values.shadow_blur));
+    ring.union(shadow)
 }
 
 /// Records a node's own box and content in node-local coordinates.
@@ -44,7 +54,7 @@ pub(crate) fn record_node(
     }
     if values.border_width > 0.0 && values.border_color.a > 0.0 {
         let half = values.border_width / 2.0;
-        let inset = bounds.inset(geometry::Insets::uniform(half));
+        let inset = bounds.inset(Insets::uniform(half));
         list.stroke(
             inset,
             grow_radii(values.radii, -half),
