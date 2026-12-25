@@ -93,6 +93,7 @@ it.
 | `accessibility` | yes | Screen reader support through AT-SPI. |
 | `static` | no | Links libimpeller statically. |
 | `audio` | no | Microphone capture over PipeWire, as `crownui::audio` and `kit::use_microphone`. |
+| `video` | no | Camera capture over PipeWire, as `crownui::camera`, `kit::use_camera` and `kit::camera_preview`. Turns on `audio`. The build needs the TurboJPEG 3 library (`libjpeg-turbo` on Arch Linux). |
 
 `crownui::run` and `crownui::run_windows` exist only with both `wayland` and `impeller` on.
 
@@ -136,8 +137,8 @@ fn main() -> Result<(), crownui::RunError> {
 
 ## Run the examples
 
-The repository has five examples. Clone it next to the four sibling repositories it depends on by
-path:
+Clone the repository next to the four sibling repositories it depends on by path, then run an
+example:
 
 ```bash
 mkdir crownos && cd crownos
@@ -157,8 +158,16 @@ cargo run -p crownui --example counter
 | `gallery` | Buttons, toggles and a text field in styled sections with dark mode variants. |
 | `glass_card` | A canvas gradient behind a backdrop blur card that expands with a spring. |
 | `kit_gallery` | The themed CrownOS widgets following the desktop theme. |
+| `per_output` | A label on each monitor, in a layer surface that opens and closes with the monitor. |
+| `camera` | A live preview of the default camera. Needs the `video` feature. |
 
-`rust-toolchain.toml` pins the toolchain, so rustup installs Rust 1.97 on the first build.
+The `camera` example needs its feature on the command line:
+
+```bash
+cargo run -p crownui --example camera --features video
+```
+
+`rust-toolchain.toml` pins the toolchain, so rustup installs the right version on the first build.
 
 ## Next steps
 
