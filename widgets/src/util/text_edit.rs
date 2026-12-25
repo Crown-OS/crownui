@@ -2,6 +2,10 @@ use std::ops::Range;
 
 use unicode_segmentation::{GraphemeCursor, UnicodeSegmentation};
 
+// Both break a line, but `char::is_control` does not match them.
+const LINE_SEPARATOR: char = '\u{2028}';
+const PARAGRAPH_SEPARATOR: char = '\u{2029}';
+
 /// The last cluster boundary of `text` at or before `index`.
 fn boundary_at_or_before(text: &str, index: usize) -> usize {
     let index = text.floor_char_boundary(index);
@@ -176,7 +180,9 @@ pub(crate) fn word_range_at(text: &str, index: usize) -> Range<usize> {
 
 pub(crate) fn single_line(text: &str) -> String {
     text.chars()
-        .filter(|character| !character.is_control())
+        .filter(|character| {
+            !character.is_control() && !matches!(*character, LINE_SEPARATOR | PARAGRAPH_SEPARATOR)
+        })
         .collect()
 }
 
@@ -317,7 +323,7 @@ mod tests {
 
     #[test]
     fn pasted_line_breaks_are_dropped() {
-        assert_eq!(single_line("a\nb\tc"), "abc");
+        assert_eq!(single_line("a\nb\tc\u{2028}d\u{2029}e"), "abcde");
     }
 
     #[test]
