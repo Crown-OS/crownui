@@ -94,7 +94,7 @@ Agents and tests hold on to ids between calls, so an id must not change when unr
 
 The root window is always `SemanticId(0)`. Ids are recomputed only below a node whose children changed.
 
-Keys make ids survive reordering. `for_each` keys each row by the item's key, `lazy_index` keys rows by index, and `.key(value)` sets a key by hand:
+Keys make ids survive reordering. `for_each` and `lazy_for_each` key each row by the item's key, `lazy_index` keys rows by index, and `.key(value)` sets a key by hand:
 
 ```rust
 for_each(contacts, |contact: &Contact| contact.id, |cx, contact| {
