@@ -731,18 +731,21 @@ impl Ui {
             .map(|element| element.semantic_id)
     }
 
-    /// Performs a test, agent or accessibility action on a semantic node.
+    /// Performs a test, agent or accessibility action on a semantic node. The window node has no
+    /// element of its own, so an action on it goes to the root view.
     pub fn perform(&mut self, id: SemanticId, action: &UiAction) -> Result<(), ActionError> {
         if self.semantics_dirty {
             self.refresh_semantics();
         }
-        let node = self
-            .cx
-            .tree
-            .iter()
-            .find(|(_, element)| element.semantic_id == id)
-            .map(|(node, _)| node)
-            .ok_or(ActionError::UnknownNode(id.0))?;
+        let tree = &self.cx.tree;
+        let node = if self.semantics.root() == Some(id) {
+            tree.root()
+        } else {
+            tree.iter()
+                .find(|(_, element)| element.semantic_id == id)
+                .map(|(node, _)| node)
+        }
+        .ok_or(ActionError::UnknownNode(id.0))?;
         let path = self.cx.tree.path(node);
         let element = self
             .cx

@@ -92,7 +92,7 @@ Agents and tests hold on to ids between calls, so an id must not change when unr
 2. the element's key, or its position among its siblings when it has none,
 3. the element's kind name, such as `button` or `text`.
 
-The root window is always `SemanticId(0)`. Ids are recomputed only below a node whose children changed.
+The root window is always `SemanticId(0)`. It has no element of its own, so an action on it goes to the root view. Ids are recomputed only below a node whose children changed.
 
 Keys make ids survive reordering. `for_each` keys each row by the item's key, `lazy_index` keys rows by index, and `.key(value)` sets a key by hand:
 

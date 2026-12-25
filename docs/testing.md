@@ -94,7 +94,7 @@ app.scroll(role(Role::ScrollView), 400.0);
 app.drag(role(Role::Slider).name("Volume"), 240.0, 32.0);
 ```
 
-- `type_text` and `press_key` go to the focused node, so click or focus a field first. `press_key` takes shortcuts like `"Enter"`, `"Space"`, `"Ctrl+S"` or a single letter.
+- `type_text` and `press_key` go to the focused node, so click or focus a field first. When nothing has focus, `press_key` goes to the root view. It takes shortcuts like `"Enter"`, `"Space"`, `"Ctrl+S"` or a single letter.
 - `hold_modifiers(Modifiers { ctrl_key: true, ..Modifiers::NONE })` holds a modifier for the clicks that follow.
 - An action on a disabled node panics with `CUI0106`. To test that a control stays disabled, read `app.find(..).states.disabled` instead of clicking it.
 - `type_text` refuses secure fields with `CUI0105`, the same rule agents follow. To fill a password field, focus it and send one `press_key` per character.
