@@ -139,7 +139,7 @@ pub trait Platform: Sized + 'static {
     /// Offers `text` as the clipboard contents.
     fn set_clipboard_text(&mut self, text: String);
     /// Asks for the clipboard's text; it arrives as [`WindowEvent::ClipboardText`] at the
-    /// focused window, empty when the clipboard holds no text.
+    /// focused window, empty when the clipboard holds no text or its owner does not answer.
     fn request_clipboard_text(&mut self);
     /// Offers the same content in several MIME types (e.g. `text/uri-list` and
     /// `text/plain;charset=utf-8`) as the clipboard contents.

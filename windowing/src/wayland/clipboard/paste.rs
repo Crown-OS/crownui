@@ -31,7 +31,7 @@ impl WaylandPlatform {
                 offer.receive(mime.to_owned()).ok()
             });
         let reading = pipe.is_some_and(|pipe| {
-            self.read_pipe(pipe, move |state, bytes| {
+            self.read_pipe(pipe, move |state, bytes, _| {
                 state.push_window_event(window_id, WindowEvent::ClipboardText(utf8_text(bytes)));
             })
         });
@@ -72,7 +72,7 @@ impl WaylandPlatform {
                 Some((mime_type, pipe))
             });
         let reading = pending.is_some_and(|(mime_type, pipe)| {
-            self.read_pipe(pipe, move |state, data| {
+            self.read_pipe(pipe, move |state, data, _| {
                 let data = Some(ClipboardData { mime_type, data });
                 state.push_window_event(window_id, WindowEvent::ClipboardRead { request, data });
             })
