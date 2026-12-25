@@ -1,10 +1,11 @@
 use std::{collections::HashMap, fmt::Write};
 
-use geometry::Size;
+use geometry::{Point, Size};
 
 use crate::{
     BoundaryId, CompositeOp, Composition, CreateRenderer, DrawCommand, DrawList, GraphicsBackend,
-    GraphicsError, ImageId, Renderer, StreamFrame, TextLayout, TextLayoutId, TextStyle, TextSystem,
+    GraphicsError, ImageId, Renderer, StreamFrame, TextHit, TextLayout, TextLayoutId, TextStyle,
+    TextSystem,
 };
 
 /// A backend with no GPU: frames are kept as text for snapshots and previews.
@@ -24,6 +25,7 @@ pub struct RecordingTextLayout {
     min_width: f32,
     max_width: f32,
     line_height: f32,
+    character_width: f32,
 }
 
 /// Keeps every boundary list and the last composition.
@@ -79,6 +81,22 @@ impl TextLayout for RecordingTextLayout {
 
     fn first_baseline(&self) -> f32 {
         self.line_height * 0.8
+    }
+
+    fn hit_test(&self, text: &str, position: Point) -> TextHit {
+        let characters = position.x.max(0.0) / self.character_width;
+        let last = text.char_indices().next_back();
+        let (start, character) = text
+            .char_indices()
+            .nth(characters as usize)
+            .or(last)
+            .unwrap_or((0, '\0'));
+        let end = (start + character.len_utf8()).min(text.len());
+        let is_past_the_last = characters as usize >= text.chars().count();
+        TextHit {
+            cluster: start..end,
+            trailing: is_past_the_last || characters.fract() >= 0.5,
+        }
     }
 
     fn memory_bytes(&self) -> usize {
@@ -150,6 +168,7 @@ impl TextSystem for RecordingTextSystem {
             min_width: longest_word,
             max_width: max_width_unbroken,
             line_height,
+            character_width,
         }
     }
 }

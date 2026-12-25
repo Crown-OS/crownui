@@ -33,7 +33,10 @@ impl Kind for MenuRowKind {
         let state = move |runtime: &mut Runtime| {
             if disabled.get(runtime) {
                 RowState::Disabled
-            } else if tone == RowTone::Selected || interaction.is_hovered(runtime) {
+            } else if tone == RowTone::Selected
+                || interaction.is_hovered(runtime)
+                || interaction.is_focused(runtime)
+            {
                 RowState::Highlighted
             } else {
                 RowState::Idle
@@ -101,7 +104,7 @@ fn row(label: impl Into<String>, tone: RowTone) -> Element<MenuRowKind> {
 }
 
 /// A standard row: icon slot, label and a trailing shortcut hint. It lights up in the accent
-/// capsule under the pointer.
+/// capsule under the pointer and while it has keyboard focus.
 pub fn menu_item(label: impl Into<String>) -> Element<MenuRowKind> {
     row(label, RowTone::Normal)
 }

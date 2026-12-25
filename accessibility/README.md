@@ -11,8 +11,9 @@ Exposes the CrownUI `SemanticTree` to screen readers through
   AccessibilityAction)`: `Ui(UiAction)` for click, focus, hover, type-text and scroll (steps of
   `SCROLL_LINE_STEP` / `SCROLL_PAGE_STEP`), dedicated variants for increment, decrement, expand,
   collapse, blur, context menu and scroll-into-view.
-- `AccessibilityAdapter::new(app_name, toolkit)` registers the window and returns
-  `AccessibilityEvents`, which the UI thread drains each frame with `try_iter()`. On `Activated`,
+- `AccessibilityAdapter::new(app_name, toolkit, wake)` registers the window and returns
+  `AccessibilityEvents`, which the UI thread drains each frame with `try_iter()`. `wake` runs
+  whenever an event waits, so that an idle UI thread comes to read it. On `Activated`,
   call `update(&tree, focus)`; afterwards `update_if_active(&diff, &tree, focus)` per frame.
 
 Mapping: `Text` → `Label` (text in `value`, as AccessKit expects), `TextField`/`SearchField` →

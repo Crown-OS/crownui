@@ -44,7 +44,7 @@ Impeller's default antialiasing is MSAA. CrownUI draws its most common shapes wi
 
 `shaders/rounded_box.frag` covers rounded rectangles, strokes, unblurred shadows and the rounded clips of layers. It shades a slightly larger quad and computes coverage from the shape's signed distance divided by its screen-space gradient. A card rotated by 3 degrees or scaled by 1.04 on hover keeps a crisp one-pixel edge.
 
-`shaders/flattened_path.frag` covers unblurred paths at most 128 device pixels across, which is every icon. It flattens the path to within 0.1 device pixel at the current scale and shades its quad from the segments:
+`shaders/flattened_path.frag` covers unblurred paths at most 128 device pixels across, which is every icon. The shader visits every segment for every pixel, so a path with more segments than that is worth (256 at 128 pixels, about 1700 at 48) stays on multisampling. It flattens the path to within 0.1 device pixel at the current scale and shades its quad from the segments:
 
 - Fills use the non-zero rule.
 - Strokes keep butt, round and square caps, and join every segment round. At icon sizes a miter or bevel differs by under a pixel.
@@ -64,7 +64,7 @@ Runtime stages take no uniform arrays, so `util/shape_uniforms.rs` and `util/pat
 
 ## MSAA fallback
 
-Some drawing still relies on multisampling: blurred paints, paths larger than 128 device pixels, and rounded clips inside a canvas `DrawList`, which use the stencil buffer. Vulkan windows get 4x MSAA, fixed by Impeller. GLES windows and offscreen framebuffers ask for 8x and take what the driver offers, down to single sampling. When Impeller rejects one of the custom shaders, what it would have drawn falls back to MSAA too, so a driver bug degrades edges instead of dropping shapes.
+Some drawing still relies on multisampling: blurred paints, paths larger than 128 device pixels or with too many segments for the shader, and rounded clips inside a canvas `DrawList`, which use the stencil buffer. Vulkan windows get 4x MSAA, fixed by Impeller. GLES windows and offscreen framebuffers ask for 8x and take what the driver offers, down to single sampling. When Impeller rejects one of the custom shaders, what it would have drawn falls back to MSAA too, so a driver bug degrades edges instead of dropping shapes.
 
 ## Corner shapes and squircles
 

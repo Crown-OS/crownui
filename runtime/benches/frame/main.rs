@@ -2,6 +2,7 @@
 //! `cargo bench -p runtime --bench frame -- [--filter NAME] [--families wide,deep,mixed]
 //! [--sizes 256,1000,10000] [--iterations N] [--json PATH] [--baseline PATH]`, or `cargo xtask bench`.
 
+mod discarding_backend;
 mod fixture;
 mod instructions;
 mod measure;

@@ -72,6 +72,8 @@ vstack((
 
 Without `stop_propagation`, pressing Star would also open the card. This is the DOM model, so the same reasoning you use on the web applies here.
 
+An open dialog or context menu ends the walk: what happens inside it never reaches the page behind it. Your own overlay can do the same with `cx.set_modal`.
+
 Pointer enter and leave are the exception. They fire once on each element the pointer enters or leaves and do not bubble, like DOM `pointerenter` and `pointerleave`.
 
 ## Default actions
@@ -81,7 +83,7 @@ Some events have a built-in effect after the handlers run. `prevent_default` can
 | Event | Default action |
 |---|---|
 | `pointerdown` | Moves keyboard focus to the first focusable element under the pointer, or clears focus. |
-| `wheel` | Scrolls the nearest scroll container under the pointer. |
+| `wheel` | Scrolls the innermost scroll container under the pointer that can still move that way. |
 | `keydown` | Enter or Space clicks the focused element. Tab, Shift+Tab and the arrow keys move focus. |
 | close request | `cx.on_close_requested` handlers keep the window open with `prevent_default`. |
 
@@ -151,7 +153,7 @@ for_each(rows, |row| row.id, move |cx, row| {
 | `repeat` | `bool` | Whether the key is held and auto-repeating. |
 | `modifiers` | `Modifiers` | Held modifier keys. |
 
-Key events go to the focused element and then bubble through its ancestors. When nothing has focus, they go to the root. So a handler on the root view hears every key that no focused element stopped.
+Key events go to the focused element and then bubble through its ancestors. When nothing has focus, they go to the root. An element that is hidden or disabled while it has focus keeps the focus but hears no keys; they go to the nearest ancestor that is shown. So a handler on the root view hears every key that no focused element stopped, unless a dialog or a context menu is open: then keys stay inside it.
 
 ```rust
 use crownui::ext::{Key, NamedKey};
@@ -193,7 +195,7 @@ button("Save")
     .on_click(move |cx, _| document.save(cx))
 ```
 
-Warning: The shortcut works no matter where focus is. The window checks shortcuts before it dispatches `keydown`, so a key handler elsewhere does not see the key and cannot cancel it. A disabled element ignores its shortcut. `Keybind::matches` compares letters without case but compares modifiers exactly, so `Ctrl+S` does not fire for Ctrl+Shift+S. The sound recorder app binds Space to its record button and Escape to its stop button this way.
+Warning: The shortcut works no matter where focus is. The window checks shortcuts before it dispatches `keydown`, so a key handler elsewhere does not see the key and cannot cancel it. A disabled element ignores its shortcut, and so does everything behind an open dialog or context menu. `Keybind::matches` compares letters without case but compares modifiers exactly, so `Ctrl+S` does not fire for Ctrl+Shift+S. The sound recorder app binds Space to its record button and Escape to its stop button this way.
 
 ## Focus
 
@@ -209,7 +211,7 @@ A pointer press focuses the first focusable element under the pointer, walking f
 
 ### Tab order
 
-Tab moves to the next focusable element and Shift+Tab to the previous one, wrapping at either end. The order follows position on screen: top to bottom, then left to right, measured from each element's window rectangle. Hidden elements are skipped. The arrow keys move focus spatially to the nearest focusable element in that direction. Focus keys do nothing while Ctrl, Alt or Meta is held.
+Tab moves to the next focusable element and Shift+Tab to the previous one, wrapping at either end. The order follows position on screen: top to bottom, then left to right, measured from each element's window rectangle. Everything inside a hidden or `display_none` element is skipped. The arrow keys move focus spatially to the nearest focusable element in that direction. Focus keys do nothing while Ctrl, Alt or Meta is held.
 
 Enter or Space on a focused element with an `on_click` listener clicks it.
 
@@ -233,7 +235,7 @@ button("Continue")
 
 ### Focus from code
 
-`cx.request_focus(node)` moves focus to a node after the current event. Outside an event, for example while a component mounts, it applies by the end of the frame. To focus a field as it appears, wrap it in a small `View` that builds it and asks for focus:
+`cx.request_focus(node)` moves focus to a node after the current event. Outside an event, for example while a component mounts, it applies by the end of the frame. It scrolls the node into view; `cx.request_focus_without_scrolling(node)` does not. To focus a field as it appears, wrap it in a small `View` that builds it and asks for focus:
 
 ```rust
 struct Autofocus<V>(V);
@@ -429,6 +431,8 @@ vstack(text("Drag me"))
     })
 ```
 
+Every drag that started ends with `on_drag_end`. A drag the platform interrupts, for example because the pointer left the window or `cx.start_drag` took it over, ends with a velocity of zero.
+
 The velocity is a least squares fit over the last 100 ms of samples, so a quick flick reads as fast even if the final event was slow.
 
 These are pointer gestures inside the window. Dragging data to another app is a different system. See [clipboard and drag](clipboard-and-drag.md).
@@ -455,6 +459,8 @@ The click count grows when the next press comes within 400 ms and 10 px of the p
 
 Disabled elements do not join the arena, and gesture events on them are dropped.
 
+The button that goes down first owns the press. Another button pressed meanwhile sends its `pointerdown` and `pointerup`, but starts no gesture. When the pointer leaves the window during a press, for example because the compositor began to move the window, the press ends with `pointercancel` and no click.
+
 ## Testing events
 
 `crowntest` drives the same dispatch path. `app.click(role(Role::Button).name("Save"))`, `app.press_key("Ctrl+S")`, `app.type_text("hello")`, `app.scroll(query, dy)` and `app.drag(query, x, y)` all inject synthetic events, so `is_synthetic` is true in your handlers. See [testing](testing.md).
@@ -467,7 +473,7 @@ Handlers get `&mut Cx` instead of capturing state. All state lives in one runtim
 
 The gesture arena comes from Flutter. The browser model fires `click` after any press and release, so web apps add their own thresholds to tell drags from clicks. The arena makes that decision once, in the framework, with the same slop and timing for every element. Its cost is that a click is only known at release, because until then the same press still turns into a drag or a long press. Clicks do not wait for a possible second click, though. The first click fires at once, and the second fires `on_double_click` and then `on_click` with `count` 2. An element that does different things on single and double click sees the single click action first, so check `event.count` or make the single click action harmless.
 
-Focus order comes from geometry, not from the tree. That keeps Tab order right when a layout reorders children visually, and it removes `tabindex`. The cost is that you cannot hand-pick an order that disagrees with the screen. Dialogs that need a trapped order, such as the kit dialog, call `cx.request_focus` themselves.
+Focus order comes from geometry, not from the tree. That keeps Tab order right when a layout reorders children visually, and it removes `tabindex`. The cost is that you cannot hand-pick an order that disagrees with the screen. Views that must keep events and the keyboard to themselves, such as the kit dialog, call `cx.set_modal`.
 
 Shortcuts run before key dispatch so a focused text field cannot swallow them. That is right for app commands such as Save. For keys a text field needs, such as Space, scope the shortcut to an element that is only mounted when typing is not possible, or handle the key in `on_key_down` instead.
 

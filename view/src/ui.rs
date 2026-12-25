@@ -1,4 +1,4 @@
-use std::{any::Any, collections::HashMap, time::Duration};
+use std::{any::Any, collections::BTreeSet, time::Duration};
 
 use geometry::{Rect, Size};
 use gesture::FocusManager;
@@ -59,18 +59,22 @@ pub struct Ui {
     pub(crate) drop_hover: DropHover,
     pub(crate) focus_manager: FocusManager<NodeId>,
     pub(crate) focused: Option<NodeId>,
+    /// What to focus when the window regains focus, and whether it shows a focus ring.
+    focus_on_return: Option<(NodeId, bool)>,
+    /// The next layout scrolls the focused node into view.
+    pub(crate) reveals_focus: bool,
     pub(crate) semantics_dirty: bool,
     /// The semantic tree has been built at least once, so moved nodes can patch it in place.
     semantics_built: bool,
     /// The focus manager's Tab order is stale.
-    focusables_dirty: bool,
+    pub(crate) focusables_dirty: bool,
     pub(crate) layout_needed: bool,
     viewport: Size,
     /// The viewport changed since the last frame, so the frames it moves land without animating.
     viewport_resized: bool,
     semantics: SemanticTree,
-    semantic_index: HashMap<SemanticId, NodeId>,
-    pending_diff: Option<SemanticDiff>,
+    /// Semantic nodes that changed, appeared or went away since the diff was last taken.
+    changed_semantics: BTreeSet<SemanticId>,
     removed_for_render: Vec<(NodeKey, Option<(crate::style::Visual, motion::Transaction)>)>,
     sent_cursor: Option<CursorIcon>,
     sent_material: Option<(Option<Material>, Vec<MaterialShape>)>,
@@ -100,6 +104,8 @@ impl Ui {
             drop_hover: DropHover::default(),
             focus_manager: FocusManager::default(),
             focused: None,
+            focus_on_return: None,
+            reveals_focus: false,
             semantics_dirty: true,
             semantics_built: false,
             focusables_dirty: true,
@@ -107,8 +113,7 @@ impl Ui {
             viewport: Size::ZERO,
             viewport_resized: false,
             semantics: SemanticTree::new(),
-            semantic_index: HashMap::new(),
-            pending_diff: None,
+            changed_semantics: BTreeSet::new(),
             removed_for_render: Vec::new(),
             sent_cursor: None,
             sent_material: None,
@@ -280,13 +285,42 @@ impl Ui {
             WindowEvent::AppIconLifted { app_id, lifted } => self
                 .cx
                 .notify_app_icons(AppIconEvent::Lifted(app_id, *lifted)),
-            WindowEvent::Focused(false) => self.set_focus(None, false),
+            WindowEvent::Focused(false) => self.window_focus_lost(),
+            WindowEvent::Focused(true) => self.window_focus_gained(),
             WindowEvent::CloseRequested => self.cx.ask_to_close(),
             WindowEvent::Visibility { .. }
             | WindowEvent::Resized(_)
             | WindowEvent::ScaleFactorChanged(_)
-            | WindowEvent::RedrawRequested
-            | WindowEvent::Focused(true) => {}
+            | WindowEvent::RedrawRequested => {}
+        }
+    }
+
+    fn window_focus_lost(&mut self) {
+        let Some(node) = self.focused else {
+            return;
+        };
+        let by_keyboard = self
+            .cx
+            .tree
+            .get(node)
+            .is_some_and(|element| element.interaction.focus_visible);
+        self.focus_on_return = Some((node, by_keyboard));
+        self.set_focus(None, false);
+    }
+
+    /// Focuses what had focus when the window lost it, as `document.activeElement` survives
+    /// switching windows, unless something else took focus since.
+    fn window_focus_gained(&mut self) {
+        let Some((node, by_keyboard)) = self.focus_on_return.take() else {
+            return;
+        };
+        let focusable = self
+            .cx
+            .tree
+            .get(node)
+            .is_some_and(crate::node::ElementNode::is_focusable);
+        if self.focused.is_none() && focusable {
+            self.set_focus(Some(node), by_keyboard);
         }
     }
 
@@ -392,6 +426,7 @@ impl Ui {
         self.layout_needed
             || self.cx.has_pending()
             || self.cx.focus_request.is_some()
+            || self.reveals_focus
             || self.cx.keyboard_interactivity != self.sent_keyboard
             || self.cx.tree.has_dirty()
     }
@@ -403,6 +438,11 @@ impl Ui {
         layout: &mut LayoutState<L>,
         text: &mut TextCache<T>,
     ) {
+        let scrolled = std::mem::take(&mut self.cx.tree.observed_outside_layout);
+        if !scrolled.is_empty() {
+            self.update_observed_rects(&scrolled);
+            self.cx.apply_pending();
+        }
         for _ in 0..LAYOUT_PASSES {
             if !self.layout_needed && !self.cx.tree.has_layout_work() {
                 break;
@@ -410,11 +450,15 @@ impl Ui {
             self.layout_pass(layout, text);
         }
         self.apply_focus_request();
+        if std::mem::take(&mut self.reveals_focus) {
+            self.reveal_focused();
+        }
         let scrolled = std::mem::take(&mut self.cx.tree.moved_outside_layout);
         if !scrolled.is_empty() {
             self.focusables_dirty = true;
             self.patch_semantic_bounds(&scrolled);
         }
+        self.refresh_hover();
     }
 
     fn layout_pass<L: LayoutEngine, T: TextSystem>(
@@ -456,16 +500,7 @@ impl Ui {
                 signal.set(&mut self.cx, size);
             }
         }
-        for &node in &outcome.moved {
-            let moved = self.cx.tree.get(node).and_then(|element| {
-                element
-                    .rect_signal
-                    .map(|signal| (signal, element.geometry.window_rect))
-            });
-            if let Some((signal, rect)) = moved {
-                signal.set(&mut self.cx, rect);
-            }
-        }
+        self.update_observed_rects(&outcome.moved);
         self.cx.apply_pending();
         self.apply_focus_request();
         if !removed.is_empty() {
@@ -478,33 +513,38 @@ impl Ui {
         self.layout_needed = self.cx.tree.has_layout_work();
     }
 
+    fn update_observed_rects(&mut self, moved: &[NodeId]) {
+        for &node in moved {
+            let observed = self.cx.tree.get(node).and_then(|element| {
+                element
+                    .rect_signal
+                    .map(|signal| (signal, element.geometry.window_rect))
+            });
+            if let Some((signal, rect)) = observed {
+                signal.set(&mut self.cx, rect);
+            }
+        }
+    }
+
     /// Moves the semantic nodes of `moved` elements without rebuilding the tree.
     fn patch_semantic_bounds(&mut self, moved: &[NodeId]) {
         if !self.semantics_built || self.semantics_dirty {
             return;
         }
         let viewport = Rect::new(geometry::Point::ZERO, self.viewport);
-        let mut changed = false;
         for id in moved {
             let Some(element) = self.cx.tree.get(*id) else {
                 continue;
             };
             let bounds = element.geometry.window_rect;
             let offscreen = viewport.intersection(bounds).is_none();
-            if let Some(node) = self
+            if self
                 .semantics
                 .update_bounds(element.semantic_id, bounds, offscreen)
+                .is_some()
             {
-                self.pending_diff
-                    .get_or_insert_with(SemanticDiff::default)
-                    .updated
-                    .push(node.clone());
-                changed = true;
+                self.changed_semantics.insert(element.semantic_id);
             }
-        }
-        if changed && let Some(diff) = &mut self.pending_diff {
-            diff.root = self.semantics.root();
-            diff.revision = self.semantics.revision();
         }
     }
 
@@ -524,23 +564,7 @@ impl Ui {
         if std::mem::take(&mut self.cx.semantics_changed) {
             self.mark_semantics_dirty();
         }
-        let reparented: Vec<NodeId> = self
-            .cx
-            .tree
-            .queues
-            .render
-            .iter()
-            .copied()
-            .filter(|id| {
-                self.cx
-                    .tree
-                    .get(*id)
-                    .is_some_and(|element| element.dirty.children)
-            })
-            .collect();
-        for node in reparented {
-            self.cx.assign_semantic_ids_below(node);
-        }
+        self.assign_new_semantic_ids();
         let (material, shapes) = self.cx.tree.material_shapes();
         let material_edge = self.material_edge(material.as_ref(), &shapes);
         if self.material_edge != material_edge {
@@ -611,22 +635,38 @@ impl Ui {
         }
     }
 
+    /// Gives ids to what was mounted or moved since the last frame. A new element has the id of
+    /// the window until then, so a tree built before this would hold the window inside itself.
+    fn assign_new_semantic_ids(&mut self) {
+        let reparented: Vec<NodeId> = self
+            .cx
+            .tree
+            .queues
+            .render
+            .iter()
+            .copied()
+            .filter(|id| {
+                self.cx
+                    .tree
+                    .get(*id)
+                    .is_some_and(|element| element.dirty.children)
+            })
+            .collect();
+        for node in reparented {
+            self.cx.assign_semantic_ids_below(node);
+        }
+    }
+
     fn refresh_semantics(&mut self) {
+        self.assign_new_semantic_ids();
         self.semantics_dirty = false;
         self.semantics_built = true;
         self.counters.semantics_rebuilds += 1;
         let viewport = Rect::new(geometry::Point::ZERO, self.viewport);
         let diff =
             semantics_build::rebuild(&self.cx.tree, &mut self.semantics, self.focused, viewport);
-        self.semantic_index = self
-            .cx
-            .tree
-            .iter()
-            .map(|(id, element)| (element.semantic_id, id))
-            .collect();
-        if !diff.updated.is_empty() || !diff.removed.is_empty() {
-            self.pending_diff = Some(diff);
-        }
+        let updated = diff.updated.iter().map(|node| node.id);
+        self.changed_semantics.extend(updated.chain(diff.removed));
     }
 
     /// Rebuilds the focus manager's Tab order when nodes moved, appeared or went away.
@@ -635,14 +675,17 @@ impl Ui {
             return;
         }
         self.focusables_dirty = false;
-        let focusables: Vec<(NodeId, Rect)> = self
-            .cx
-            .tree
-            .iter()
-            .filter(|(_, element)| element.is_focusable() && !element.visual.hidden)
-            .map(|(id, element)| (id, element.geometry.window_rect))
-            .collect();
-        let mut ordered = focusables;
+        let mut ordered: Vec<(NodeId, Rect)> = Vec::new();
+        let mut unvisited: Vec<NodeId> = self.cx.tree.keyboard_root().into_iter().collect();
+        while let Some(id) = unvisited.pop() {
+            let Some(element) = self.cx.tree.get(id).filter(|element| element.is_shown()) else {
+                continue;
+            };
+            if element.is_focusable() {
+                ordered.push((id, element.geometry.window_rect));
+            }
+            unvisited.extend(element.children.iter().rev().copied());
+        }
         ordered.sort_by(|(_, a), (_, b)| {
             a.min_y()
                 .total_cmp(&b.min_y())
@@ -664,7 +707,21 @@ impl Ui {
         if self.semantics_dirty {
             self.refresh_semantics();
         }
-        self.pending_diff.take()
+        if self.changed_semantics.is_empty() {
+            return None;
+        }
+        let mut diff = SemanticDiff {
+            root: self.semantics.root(),
+            revision: self.semantics.revision(),
+            ..SemanticDiff::default()
+        };
+        for id in std::mem::take(&mut self.changed_semantics) {
+            match self.semantics.get(id) {
+                Some(node) => diff.updated.push(node.clone()),
+                None => diff.removed.push(id),
+            }
+        }
+        Some(diff)
     }
 
     /// The focused element's semantic id.
@@ -679,9 +736,12 @@ impl Ui {
         if self.semantics_dirty {
             self.refresh_semantics();
         }
-        let node = *self
-            .semantic_index
-            .get(&id)
+        let node = self
+            .cx
+            .tree
+            .iter()
+            .find(|(_, element)| element.semantic_id == id)
+            .map(|(node, _)| node)
             .ok_or(ActionError::UnknownNode(id.0))?;
         let path = self.cx.tree.path(node);
         let element = self
@@ -718,18 +778,18 @@ impl Ui {
                 let pointer = input::PointerEvent::mouse(center);
                 self.update_hover(center, &pointer);
             }
-            UiAction::Focus => self.set_focus(Some(node), true),
+            UiAction::Focus => self.focus_and_reveal(Some(node)),
             UiAction::TypeText { text } => {
                 if secure {
                     return Err(ActionError::Secure(path));
                 }
-                self.set_focus(Some(node), true);
+                self.focus_and_reveal(Some(node));
                 self.text_input(&input::TextInputEvent::Commit(text.clone()), true);
             }
             UiAction::PressKey { keybind } => self.press(*keybind),
             UiAction::Scroll { delta } => {
-                let ancestors: Vec<NodeId> = self.cx.tree.ancestors(node).collect();
-                self.scroll_nearest(&ancestors, *delta, true);
+                let path = self.cx.tree.event_path(node);
+                self.scroll_nearest(&path, *delta, true);
             }
             UiAction::Drag { to } => {
                 let start = input::PointerEvent::mouse(center);
@@ -846,11 +906,6 @@ impl Ui {
             semantics::Role::TextField | semantics::Role::SearchField
         )
         .then_some((element.geometry.window_rect, element.semantics.secure))
-    }
-
-    /// Whether a pointer is down (long presses need polling).
-    pub fn has_active_pointers(&self) -> bool {
-        !self.dispatcher.pointers.is_empty()
     }
 
     /// Number of mounted elements.

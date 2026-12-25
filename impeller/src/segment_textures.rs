@@ -8,7 +8,10 @@ use geometry::Point;
 use graphics::{Path, PathCommand};
 use impellers::Context;
 
-use crate::util::{flatten::Flattening, segment_texture::SegmentTexture};
+use crate::util::{
+    flatten::{Flattening, has_more_pieces_than},
+    segment_texture::SegmentTexture,
+};
 
 /// Textures kept before the cache starts over: icons redraw from a few hundred paths at most.
 const MAX_CACHED_PATHS: usize = 256;
@@ -25,14 +28,20 @@ impl SegmentTextures {
         context: &Context,
         path: &Path,
         flattening: Flattening,
+        max_segments: usize,
     ) -> Option<&SegmentTexture> {
+        if has_more_pieces_than(path, max_segments) {
+            return None;
+        }
         let key = cache_key(path, flattening);
         if !self.0.contains_key(&key) {
             if self.0.len() >= MAX_CACHED_PATHS {
                 self.0.clear();
             }
-            self.0
-                .insert(key, SegmentTexture::upload(context, path, flattening)?);
+            self.0.insert(
+                key,
+                SegmentTexture::upload(context, path, flattening, max_segments)?,
+            );
         }
         self.0.get(&key)
     }

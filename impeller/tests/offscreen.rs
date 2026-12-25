@@ -536,3 +536,45 @@ fn a_transform_moved_as_an_image_lands_where_the_drawn_one_does_inside_a_tilt() 
         );
     }
 }
+
+/// Two waves of a red line, 100 pixels wide and high, drawn as `segments` straight lines.
+fn wave(segments: usize) -> DrawList {
+    let line = (0..=segments).fold(Path::new(), |path, step| {
+        let progress = step as f32 / segments as f32;
+        let height = (progress * 2.0 * std::f32::consts::TAU).sin();
+        let point = Point::new(100.0 * progress, 50.0 + 50.0 * height);
+        if step == 0 {
+            path.move_to(point)
+        } else {
+            path.line_to(point)
+        }
+    });
+    let mut list = DrawList::new();
+    list.push(DrawCommand::StrokePath(
+        line,
+        Stroke::rounded(4.0),
+        Paint::solid(rgb(0xff0000)),
+    ));
+    list
+}
+
+#[test]
+fn only_a_line_with_too_many_segments_for_the_shader_uses_msaa() {
+    let offscreen = Offscreen {
+        width: 128,
+        height: 128,
+        scale: 1.0,
+    };
+    let mut renderer = renderer(&offscreen, CornerShape::Round);
+    for (segments, uses_msaa) in [(100, false), (1000, true)] {
+        let pixels = draw(&mut renderer, &wave(segments), &card_frame());
+        assert_pixel(&pixels, 50, 50, RED);
+        assert_pixel(&pixels, 120, 120, OPAQUE_WHITE);
+        let levels = coverage_levels(&pixels, (0, 0), (110, 110));
+        assert_eq!(
+            levels <= MSAA_LEVELS,
+            uses_msaa,
+            "{segments} segments give {levels} coverage levels"
+        );
+    }
+}

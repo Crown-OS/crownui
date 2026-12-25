@@ -57,6 +57,11 @@ impl Curve {
             spring @ Self::Spring(_) => spring,
         }
     }
+
+    /// Whether this curve plays over and over, never arriving at its target.
+    pub fn repeats(self) -> bool {
+        matches!(self, Self::Timing(timing) if timing.repeats)
+    }
 }
 
 impl From<Spring> for Curve {

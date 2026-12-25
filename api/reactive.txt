@@ -31,6 +31,7 @@ pub fn reactive::Runtime::create_scope(&mut self) -> reactive::ScopeId
 pub fn reactive::Runtime::current_scope(&self) -> reactive::ScopeId
 pub fn reactive::Runtime::dispose_effect(&mut self, reactive::EffectId)
 pub fn reactive::Runtime::dispose_scope(&mut self, reactive::ScopeId)
+pub fn reactive::Runtime::drop_pending(&mut self)
 pub fn reactive::Runtime::effect(&mut self, impl core::ops::function::FnMut(&mut Self) + 'static) -> reactive::EffectId
 pub fn reactive::Runtime::environment<T: 'static>(&self) -> core::option::Option<reactive::Signal<T>>
 pub fn reactive::Runtime::flush(&mut self) -> core::result::Result<reactive::FlushStats, reactive::FlushError>
@@ -49,6 +50,7 @@ pub fn reactive::Runtime::set_error_boundary(&mut self, reactive::ScopeId, impl 
 pub fn reactive::Runtime::signal<T: 'static>(&mut self, T) -> reactive::Signal<T>
 pub fn reactive::Runtime::signal_count(&self) -> usize
 pub fn reactive::Runtime::store<T: 'static>(&mut self, T) -> reactive::Store<T>
+pub fn reactive::Runtime::structural_effect(&mut self, impl core::ops::function::FnMut(&mut Self) + 'static) -> reactive::EffectId
 pub fn reactive::Runtime::take_panics(&mut self) -> alloc::vec::Vec<reactive::ObserverPanic>
 pub fn reactive::Runtime::untrack<R>(&mut self, impl core::ops::function::FnOnce(&mut Self) -> R) -> R
 pub fn reactive::Runtime::with2<A: 'static, B: 'static, R>(&mut self, reactive::Signal<A>, reactive::Signal<B>, impl core::ops::function::FnOnce(&A, &B) -> R) -> R

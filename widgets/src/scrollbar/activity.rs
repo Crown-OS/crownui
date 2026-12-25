@@ -1,7 +1,9 @@
 use std::time::Duration;
 
-use reactive::Signal;
+use reactive::{ScopeId, Signal};
 use view::{Cx, Listener, NodeId};
+
+use crate::util::scoped_frame::request_frame_in;
 
 /// How long the scrollbar stays after the last scroll.
 const LINGER: Duration = Duration::from_millis(900);
@@ -18,6 +20,7 @@ pub(super) struct Activity {
     /// Counts scroll events, so the linger timer can tell a newer one arrived.
     scrolls: Signal<u64>,
     timer_running: Signal<bool>,
+    scope: ScopeId,
 }
 
 impl Activity {
@@ -29,6 +32,7 @@ impl Activity {
             recent: cx.signal(false),
             scrolls: cx.signal(0),
             timer_running: cx.signal(false),
+            scope: cx.current_scope(),
         }
     }
 
@@ -68,7 +72,7 @@ impl Activity {
 
     /// Waits frame by frame; restarts the wait whenever another scroll was counted.
     fn linger(self, cx: &mut Cx, began: Option<Duration>, seen: u64) {
-        cx.request_animation_frame(move |cx, now| {
+        request_frame_in(cx, self.scope, move |cx, now| {
             let scrolls = self.scrolls.with_untracked(cx, |count| *count);
             let (began, seen) = if scrolls != seen {
                 (now, scrolls)

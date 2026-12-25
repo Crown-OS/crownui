@@ -1,5 +1,6 @@
 mod chrome;
 mod content;
+mod drawn_text;
 mod editor;
 mod kind;
 mod metrics;

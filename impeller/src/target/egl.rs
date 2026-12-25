@@ -12,6 +12,7 @@ const VSYNC_SWAP_INTERVAL: egl::Int = 1;
 /// An EGL GLES3 context and window surface, current on the creating thread.
 pub(crate) struct EglWindow {
     display: egl::Display,
+    config: egl::Config,
     surface: egl::Surface,
     context: egl::Context,
 }
@@ -67,14 +68,7 @@ impl EglWindow {
             &[egl::CONTEXT_MAJOR_VERSION, 3, egl::NONE],
         )?;
         // SAFETY: the native window is a live wl_egl_window created for this display's surface.
-        let surface = match unsafe {
-            api.create_platform_window_surface(
-                display,
-                config,
-                native_window.ptr().cast_mut(),
-                &[egl::ATTRIB_NONE],
-            )
-        } {
+        let surface = match unsafe { create_surface(display, config, native_window) } {
             Ok(surface) => surface,
             Err(error) => {
                 let _ = api.destroy_context(display, context);
@@ -83,12 +77,30 @@ impl EglWindow {
         };
         let window = Self {
             display,
+            config,
             surface,
             context,
         };
         window.make_current()?;
         api.swap_interval(display, VSYNC_SWAP_INTERVAL)?;
         Ok(window)
+    }
+
+    /// Starts over with a surface as large as `native_window` is now.
+    ///
+    /// # Safety
+    /// `native_window` must be the live one this was made with.
+    pub(crate) unsafe fn reopen_surface(
+        &mut self,
+        native_window: &WlEglSurface,
+    ) -> Result<(), egl::Error> {
+        let api = &egl::API;
+        api.make_current(self.display, None, None, None)?;
+        let _ = api.destroy_surface(self.display, self.surface);
+        // SAFETY: the caller guarantees the native window is live, and its last surface is gone.
+        self.surface = unsafe { create_surface(self.display, self.config, native_window) }?;
+        self.make_current()?;
+        api.swap_interval(self.display, VSYNC_SWAP_INTERVAL)
     }
 
     pub(crate) fn make_current(&self) -> Result<(), egl::Error> {
@@ -111,6 +123,24 @@ impl Drop for EglWindow {
         let _ = api.make_current(self.display, None, None, None);
         let _ = api.destroy_surface(self.display, self.surface);
         let _ = api.destroy_context(self.display, self.context);
+    }
+}
+
+/// # Safety
+/// `native_window` must be a live `wl_egl_window` of `display` that no other surface uses.
+unsafe fn create_surface(
+    display: egl::Display,
+    config: egl::Config,
+    native_window: &WlEglSurface,
+) -> Result<egl::Surface, egl::Error> {
+    // SAFETY: the caller guarantees the native window is live and free.
+    unsafe {
+        egl::API.create_platform_window_surface(
+            display,
+            config,
+            native_window.ptr().cast_mut(),
+            &[egl::ATTRIB_NONE],
+        )
     }
 }
 

@@ -90,6 +90,15 @@ pub trait PlatformSurface: Send + 'static {
     /// Blocks until the requested frame callback fires; returns at once when none is pending.
     fn wait_for_frame(&mut self) -> Result<FrameTiming, SurfaceError>;
 
+    /// Like [`wait_for_frame`](Self::wait_for_frame), but gives up after `limit` with `None`; the
+    /// callback stays pending. Platforms whose waits never block keep the default.
+    fn wait_for_frame_within(
+        &mut self,
+        _limit: Duration,
+    ) -> Result<Option<FrameTiming>, SurfaceError> {
+        self.wait_for_frame().map(Some)
+    }
+
     /// Handles what the platform has sent without blocking, for frames that do not wait for
     /// the display.
     fn poll_frame(&mut self) -> Result<FrameTiming, SurfaceError> {

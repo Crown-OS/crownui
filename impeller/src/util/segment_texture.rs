@@ -9,7 +9,7 @@ use super::flatten::{Flattening, Segment, flatten};
 /// Texels `flattened_path.frag` reads per segment: its start, then its end.
 const TEXELS_PER_SEGMENT: usize = 2;
 /// Segments one texture row holds within 4096 texels, the widest texture Vulkan guarantees.
-const MAX_SEGMENTS: usize = 4096 / TEXELS_PER_SEGMENT;
+pub(crate) const MAX_SEGMENTS: usize = 4096 / TEXELS_PER_SEGMENT;
 const BYTES_PER_TEXEL: usize = 4;
 /// Coordinates are 15-bit fractions of the bounds, shifted left by one to leave room for the cap
 /// flag in the low bit of x.
@@ -26,10 +26,15 @@ pub(crate) struct SegmentTexture {
 
 impl SegmentTexture {
     /// Flattens and uploads `path` with `context` current; `None` when the path has no segments
-    /// or more than one row holds, or the upload fails.
-    pub(crate) fn upload(context: &Context, path: &Path, flattening: Flattening) -> Option<Self> {
+    /// or more than `max_segments`, or the upload fails.
+    pub(crate) fn upload(
+        context: &Context,
+        path: &Path,
+        flattening: Flattening,
+        max_segments: usize,
+    ) -> Option<Self> {
         let segments = flatten(path, flattening);
-        if segments.is_empty() || segments.len() > MAX_SEGMENTS {
+        if segments.is_empty() || segments.len() > max_segments {
             return None;
         }
         let bounds = path.bounds();

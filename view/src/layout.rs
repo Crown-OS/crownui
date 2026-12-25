@@ -8,7 +8,7 @@ use slotmap::SecondaryMap;
 
 use crate::{
     NodeId,
-    node::{ElementNode, NodeContent},
+    node::{ElementNode, HitTesting, NodeContent},
     style::TextOverrides,
     text_cache::{TextCache, TextMetrics},
     tree::{ElementTree, RemovedNode},
@@ -302,12 +302,16 @@ impl ElementTree {
                 } else {
                     None
                 };
-                let (layout_id, _) = text.acquire(&content.text, style, width);
+                let (layout_id, metrics) = text.acquire(&content.text, style, width);
+                content.drawn_size = metrics.size;
                 if content.layout == Some(layout_id) {
                     text.release(layout_id);
                 } else {
                     if let Some(previous) = content.layout.replace(layout_id) {
                         text.release(previous);
+                    }
+                    if let HitTesting::On(drawn) = &mut content.hit_testing {
+                        *drawn = text.drawn(layout_id);
                     }
                     element.dirty.content = true;
                     reshaped = true;
@@ -379,14 +383,20 @@ mod tests {
     use reactive::ScopeId;
 
     use super::*;
-    use crate::node::TextContent;
+    use crate::{
+        Cx,
+        node::TextContent,
+        style_prop::{Edges, StyleProp},
+    };
 
     fn label(text: &str, width: f32) -> ElementNode {
         let mut node = ElementNode::new(None, ScopeId::default(), "text");
         node.content = NodeContent::Text(TextContent {
             text: text.into(),
             layout: None,
+            drawn_size: Size::ZERO,
             measured: None,
+            hit_testing: HitTesting::Off,
         });
         node.resolved_text = Some(TextStyle::default());
         node.geometry.rect.size.width = width;
@@ -421,5 +431,33 @@ mod tests {
         keeps_its_size(&mut squeezed, &mut cache);
         retext(&mut squeezed, "5678");
         assert!(!keeps_its_size(&mut squeezed, &mut cache));
+    }
+
+    #[test]
+    fn a_text_in_a_box_of_fixed_size_wraps_again_when_its_padding_grows() {
+        let mut cx = Cx::new();
+        let mut node = label("one two three four five six", 0.0);
+        node.style.layout.width = layouting::Dimension::Length(300.0);
+        node.style.layout.height = layouting::Dimension::Length(200.0);
+        let id = cx.tree.insert(node);
+        cx.tree.set_root(id);
+        let mut state = LayoutState::new(taffy_layout::TaffyEngine::new());
+        let mut text = TextCache::new(RecordingTextSystem);
+        let mut drawn_lines = |cx: &mut Cx| {
+            cx.tree.layout(
+                &mut state,
+                &mut text,
+                Size::new(400.0, 300.0),
+                &[],
+                false,
+                1.0,
+            );
+            text.take_uploads()
+                .last()
+                .map(|(_, layout)| layout.lines().len())
+        };
+        assert_eq!(drawn_lines(&mut cx), Some(1));
+        cx.apply_style(id, &StyleProp::Padding(Edges::All, 100.0));
+        assert!(drawn_lines(&mut cx) > Some(1));
     }
 }

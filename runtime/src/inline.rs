@@ -131,10 +131,11 @@ impl<G: GraphicsBackend, L: LayoutEngine> InlineApp<G, L> {
             build_batch(&mut self.ui, &mut self.layout, &mut self.text, self.now);
         let (ops, surface, releases) = batch.upload(&mut self.renderer);
         if let Some(next) = surface {
-            if let Some(current) = &mut self.last_surface {
-                current.damage.clear();
-            }
+            let latest_damage = next.damage.clone();
             merge_surface_state(&mut self.last_surface, next);
+            if let Some(current) = &mut self.last_surface {
+                current.damage = latest_damage;
+            }
         }
         self.tree.apply(ops, self.now, &mut self.renderer);
         self.tree.release_when_unused(releases);

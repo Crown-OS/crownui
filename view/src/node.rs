@@ -1,5 +1,5 @@
 use geometry::{Rect, Size};
-use graphics::{DrawList, TextLayoutId};
+use graphics::{DrawList, TextLayout, TextLayoutId};
 use input::Keybind;
 use motion::Curve;
 use reactive::{ScopeId, Signal};
@@ -40,8 +40,21 @@ pub struct TextContent {
     pub text: String,
     /// The shaped layout drawn last, if any.
     pub layout: Option<TextLayoutId>,
+    /// The extent of `layout`'s lines.
+    pub(crate) drawn_size: Size,
     /// The unbroken metrics of the text last laid out.
     pub(crate) measured: Option<TextMetrics>,
+    /// The drawn layout, kept when [`Cx::hit_test_text`](crate::Cx::hit_test_text) needs it.
+    pub(crate) hit_testing: HitTesting,
+}
+
+/// Whether a text node keeps its drawn layout for hit tests.
+#[derive(Default)]
+pub(crate) enum HitTesting {
+    #[default]
+    Off,
+    /// The layout, once there is one.
+    On(Option<Box<dyn TextLayout>>),
 }
 
 /// A canvas's painter output and size feed.
@@ -240,6 +253,12 @@ impl ElementNode {
         self.listeners
             .iter()
             .any(|listener| listener.kind() == kind)
+    }
+
+    /// Whether the node itself takes part in the UI. Neither it nor its descendants do when it is
+    /// hidden or displays nothing.
+    pub(crate) fn is_shown(&self) -> bool {
+        !self.visual.hidden && self.style.layout.display != layouting::Display::None
     }
 
     /// Whether keyboard focus can land on this node.

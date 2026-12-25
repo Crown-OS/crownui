@@ -106,7 +106,7 @@ fn message_list(messages: Signal<Vec<Message>>) -> impl View {
 The three arguments:
 
 - `items` is the `Signal<Vec<T>>`. `T` must be `Clone + PartialEq`.
-- `key` is a function pointer, `fn(&T) -> K`. Pass a closure that captures nothing. Keys must be unique.
+- `key` is a function pointer, `fn(&T) -> K`. Pass a closure that captures nothing. Keys must be unique: of the rows that share a key, only the last keeps its state, and the others are built again on every change.
 - `row` builds a row from `(cx, Signal<T>)`. It runs once per new key.
 
 ### How rows update

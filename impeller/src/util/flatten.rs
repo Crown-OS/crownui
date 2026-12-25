@@ -31,6 +31,16 @@ pub(crate) struct Flattening {
     pub(crate) open_contours: OpenContours,
 }
 
+/// Whether the lines and curves of `path`, a segment each at least, already make more than `limit`;
+/// a long path is given up on without flattening it.
+pub(crate) fn has_more_pieces_than(path: &Path, limit: usize) -> bool {
+    path.commands
+        .iter()
+        .filter(|command| !matches!(command, PathCommand::MoveTo(_) | PathCommand::Close))
+        .nth(limit)
+        .is_some()
+}
+
 /// Cuts `path` into line segments in drawing order.
 pub(crate) fn flatten(path: &Path, flattening: Flattening) -> Vec<Segment> {
     let mut flattener = Flattener {
@@ -286,5 +296,17 @@ mod tests {
             segments.iter().filter(|segment| segment.start_cap).count(),
             2
         );
+    }
+
+    #[test]
+    fn only_lines_and_curves_count_as_pieces() {
+        let path = Path::new()
+            .move_to(Point::ZERO)
+            .line_to(Point::new(9.0, 0.0))
+            .quad_to(Point::new(9.0, 9.0), Point::new(0.0, 9.0))
+            .close();
+        assert!(has_more_pieces_than(&path, 1));
+        assert!(!has_more_pieces_than(&path, 2));
+        assert!(flatten(&path, stroke(0.1)).len() > 2);
     }
 }

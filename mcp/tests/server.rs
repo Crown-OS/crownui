@@ -1,10 +1,13 @@
 mod common;
 
-use std::os::unix::fs::PermissionsExt;
+use std::os::unix::{
+    fs::PermissionsExt,
+    net::{UnixListener, UnixStream},
+};
 
 use anyhow::{Context, Result};
 use common::{FakeApp, call, connect, is_error, json_of, sample_tree, text_of};
-use mcp::{SameUserGate, TokenGate};
+use mcp::{McpConfig, McpHandle, McpServer, SameUserGate, TokenGate};
 use rmcp::model::{ReadResourceRequestParams, ResourceContents};
 use serde_json::json;
 
@@ -214,5 +217,32 @@ async fn token_gate_admits_only_the_right_token_and_the_socket_is_private() -> R
     client.cancel().await?;
     app.stop()?;
     assert!(!socket.exists());
+    Ok(())
+}
+
+fn open_window(socket_dir: &tempfile::TempDir) -> Result<McpHandle> {
+    Ok(McpServer::start(
+        McpConfig::new("bar").socket_dir(socket_dir.path().join("crownui")),
+    )?)
+}
+
+#[test]
+fn a_window_stays_reachable_when_another_with_its_name_closes() -> Result<()> {
+    let socket_dir = tempfile::tempdir()?;
+    let (first, second) = (open_window(&socket_dir)?, open_window(&socket_dir)?);
+    let remaining = second.socket_path().to_owned();
+    drop(first);
+    UnixStream::connect(remaining).context("the second window lost its socket")?;
+    Ok(())
+}
+
+#[test]
+fn a_socket_nobody_serves_is_replaced() -> Result<()> {
+    let socket_dir = tempfile::tempdir()?;
+    let window = open_window(&socket_dir)?;
+    let path = window.socket_path().to_owned();
+    drop(window);
+    drop(UnixListener::bind(&path)?);
+    assert_eq!(open_window(&socket_dir)?.socket_path(), path);
     Ok(())
 }

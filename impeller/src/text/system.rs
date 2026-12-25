@@ -72,6 +72,7 @@ impl TextSystem for ImpellerTextSystem {
 
 #[cfg(test)]
 mod tests {
+    use geometry::Point;
     use graphics::{TextAlign, TextLayout};
 
     use super::*;
@@ -124,6 +125,40 @@ mod tests {
         assert_eq!(truncated.line_count(), 1);
         assert!(truncated.size().width <= 60.0);
         assert!((truncated.size().height - size.height).abs() < 1.0);
+    }
+
+    #[test]
+    fn a_point_hits_the_nearest_edge_between_characters() {
+        const FLOAT_AND_KERNING_NOISE: f32 = 1.0;
+        let mut text = ImpellerTextSystem::new();
+        for sample in ["illicit WWW", "192.168.1.1"] {
+            let mut edge = |end: usize| {
+                let shaped = text.layout(&sample[..end], &body_style(), None);
+                shaped.max_intrinsic_width()
+            };
+            let edges: Vec<f32> = (0..=sample.len()).map(&mut edge).collect();
+            let layout = text.layout(sample, &body_style(), None);
+            for x in 0..layout.size().width as usize {
+                let x = x as f32;
+                let caret = layout.hit_test(sample, Point::new(x, 5.0)).caret();
+                let nearest = edges
+                    .iter()
+                    .map(|edge| (edge - x).abs())
+                    .fold(f32::MAX, f32::min);
+                assert!(
+                    (edges[caret] - x).abs() <= nearest + FLOAT_AND_KERNING_NOISE,
+                    "{sample:?} at {x}: caret {caret}"
+                );
+            }
+        }
+    }
+
+    #[test]
+    fn unbroken_text_is_as_wide_as_its_trailing_spaces() {
+        let mut text = ImpellerTextSystem::new();
+        let mut width = |sample: &str| text.layout(sample, &body_style(), None).size().width;
+        assert!(width("one ") > width("one"));
+        assert!((width("one ") + width("two") - width("one two")).abs() < 1.0);
     }
 
     #[test]

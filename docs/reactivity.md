@@ -70,9 +70,9 @@ Writes do not run observers right away. `set` and `update` change the value and 
 
 ### Height order
 
-Every signal and observer has a height. A plain signal has height 0. An observer's height is one more than the highest source it read, and a memo's output signal takes its observer's height. Dirty observers wait in a min-heap keyed by height, so the flush always runs the lowest dirty observer first.
+Every signal and memo has a height. A plain signal has height 0. A memo's height is one more than the highest source it read. When a memo starts to read something deeper, it moves up, and so does every memo that reads it. Dirty observers wait in a min-heap keyed by height, so the flush always runs the lowest dirty memo first. Effects run after all dirty memos.
 
-That ordering makes the flush glitch free. An observer never runs while one of its inputs is still stale, because every input has a lower height and runs first. Here is a diamond:
+That ordering keeps effects glitch free. An effect never runs while one of its inputs is still stale, because every memo runs before it. Here is a diamond:
 
 ```rust
 use reactive::{FlushError, Runtime};
@@ -97,7 +97,9 @@ fn main() -> Result<(), FlushError> {
 }
 ```
 
-`full` has height 1, `length` height 2 and the effect height 3. After `first` changes, the flush runs `full`, then `length`, then the effect once. The effect never sees the new name with the old length.
+`full` has height 1 and `length` height 2. After `first` changes, the flush runs `full`, then `length`, then the effect once. The effect never sees the new name with the old length.
+
+Memos update in the flush, not on a read. An event handler that writes a signal and then reads a memo of it still gets the old value. A memo that starts to read a deeper dirty memo may also see its old value once. It runs again in the same flush, before any effect.
 
 ### Memo equality cutoff
 
@@ -154,7 +156,7 @@ n.set(&mut rt, 5);
 assert!(matches!(rt.flush(), Err(FlushError::Cycle { passes: 64 })));
 ```
 
-The view layer logs the error and keeps running, so a cycle shows up as a log line instead of a frozen window.
+The view layer logs the error and keeps running, so a cycle shows up as a log line instead of a frozen window. The same holds for a branch that writes, while it builds, the signal its own `show`, `keyed` or `for_each` reads. After 256 rebuilds in a row the view layer logs `CUI0002` and stops.
 
 ## Panics, quarantine and error boundaries
 
@@ -208,6 +210,8 @@ Clicking the button makes the bound text panic. The boundary replaces it with "R
 ## How the view layer uses the runtime
 
 `Cx` derefs to `Runtime`, which is why `cx.signal(0)` and `count.get(cx)` work. Properties go through the runtime too. A property built from a signal, a memo or `bind(..)` becomes an effect. The effect computes the value once at mount and returns it as the initial style. On every later run, it pushes a command such as `Command::Style(node, prop)` or `Command::Text(node, text)` into a store.
+
+The effects behind `show`, `keyed`, `for_each` and the lazy lists are structural. They run after the memos and before every other effect, outer views first, and the flush pauses after each depth so the `Ui` can rebuild. A branch that has to go is therefore unmounted before its bindings run again: a binding inside `show(selected_is_some, ..)` may rely on the selection being there. Memos are the exception. A memo created inside a branch runs before the branch is unmounted, so it must handle the state that hides it.
 
 Effects never touch the element tree directly. After each flush, the `Ui` drains the command store and applies the commands to the tree, which marks the affected nodes for layout or rendering. Applying commands can write signals again, for example a size observer, so the `Ui` repeats flush and apply until no command is left.
 

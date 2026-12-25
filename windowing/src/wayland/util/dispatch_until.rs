@@ -1,8 +1,9 @@
-use std::io::ErrorKind;
+use std::{io::ErrorKind, time::Instant};
 
 use rustix::{
     event::{PollFd, PollFlags, poll},
     io::Errno,
+    time::Timespec,
 };
 use sctk::reexports::client::{
     DispatchError, EventQueue,
@@ -13,38 +14,56 @@ use super::stop_signal::StopSignal;
 use crate::wayland::error::Error;
 
 /// Dispatches `queue` until `done` holds for `state`, blocking on the compositor's socket in
-/// between. Returns [`Error::Stopped`] as soon as `stop` is raised, also while it blocks.
+/// between. Returns [`Error::Stopped`] as soon as `stop` is raised, also while it blocks, and
+/// `false` when `deadline` passes first.
 pub(crate) fn dispatch_until<State>(
     queue: &mut EventQueue<State>,
     state: &mut State,
     stop: &StopSignal,
+    deadline: Option<Instant>,
     done: impl Fn(&State) -> bool,
-) -> Result<(), Error> {
+) -> Result<bool, Error> {
     loop {
         queue.dispatch_pending(state)?;
         if done(state) {
-            return Ok(());
+            return Ok(true);
         }
         queue.flush().map_err(DispatchError::from)?;
         let Some(read) = queue.prepare_read() else {
             continue;
         };
-        if stop_raised_before_events(&read, stop)? {
-            return Err(Error::Stopped);
+        match wait_for_events(&read, stop, deadline)? {
+            WaitEnd::Events => read_events(read)?,
+            WaitEnd::Stopped => return Err(Error::Stopped),
+            WaitEnd::Deadline => return Ok(false),
         }
-        read_events(read)?;
     }
 }
 
-fn stop_raised_before_events(read: &ReadEventsGuard, stop: &StopSignal) -> Result<bool, Error> {
+enum WaitEnd {
+    Events,
+    Stopped,
+    Deadline,
+}
+
+fn wait_for_events(
+    read: &ReadEventsGuard,
+    stop: &StopSignal,
+    deadline: Option<Instant>,
+) -> Result<WaitEnd, Error> {
     let socket = read.connection_fd();
     let mut fds = [
         PollFd::new(stop, PollFlags::IN),
         PollFd::new(&socket, PollFlags::IN | PollFlags::ERR | PollFlags::HUP),
     ];
     loop {
-        match poll(&mut fds, None) {
-            Ok(_) => return Ok(!fds[0].revents().is_empty()),
+        let timeout = deadline.and_then(|deadline| {
+            Timespec::try_from(deadline.saturating_duration_since(Instant::now())).ok()
+        });
+        match poll(&mut fds, timeout.as_ref()) {
+            Ok(0) => return Ok(WaitEnd::Deadline),
+            Ok(_) if fds[0].revents().is_empty() => return Ok(WaitEnd::Events),
+            Ok(_) => return Ok(WaitEnd::Stopped),
             Err(Errno::INTR) => continue,
             Err(errno) => return Err(Error::Poll(errno.into())),
         }
@@ -109,11 +128,11 @@ mod tests {
     fn wait_on_thread(
         mut queue: EventQueue<SyncDone>,
         stop: StopSignal,
-    ) -> mpsc::Receiver<Result<(), Error>> {
+    ) -> mpsc::Receiver<Result<bool, Error>> {
         let (result_sender, result) = mpsc::channel();
         thread::spawn(move || {
             let mut state = SyncDone::default();
-            let outcome = dispatch_until(&mut queue, &mut state, &stop, |state| state.0);
+            let outcome = dispatch_until(&mut queue, &mut state, &stop, None, |state| state.0);
             let _ = result_sender.send(outcome);
         });
         result
@@ -145,6 +164,24 @@ mod tests {
     }
 
     #[test]
+    fn a_deadline_ends_a_wait_the_compositor_never_answers() -> anyhow::Result<()> {
+        let (_compositor, _connection, mut queue) = silent_compositor()?;
+        let (stop, _raiser) = stop_signal()?;
+        let limit = Duration::from_millis(50);
+        let started = Instant::now();
+        let answered = dispatch_until(
+            &mut queue,
+            &mut SyncDone::default(),
+            &stop,
+            Some(started + limit),
+            |state| state.0,
+        )?;
+        assert!(!answered);
+        assert!((limit..PROMPTLY).contains(&started.elapsed()));
+        Ok(())
+    }
+
+    #[test]
     fn the_wait_returns_when_the_compositor_answers() -> anyhow::Result<()> {
         let (mut compositor, _connection, queue) = silent_compositor()?;
         let (stop, _raiser) = stop_signal()?;
@@ -157,7 +194,7 @@ mod tests {
             compositor.write_all(&word.to_ne_bytes())?;
         }
         let outcome = result.recv_timeout(PROMPTLY)?;
-        assert!(outcome.is_ok(), "{outcome:?}");
+        assert!(matches!(outcome, Ok(true)), "{outcome:?}");
         Ok(())
     }
 }

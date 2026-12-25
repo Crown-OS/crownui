@@ -4,7 +4,7 @@ use std::{
     time::{Duration, Instant},
 };
 
-use geometry::{CornerShape, TRANSPARENT};
+use geometry::{CornerShape, Rect, TRANSPARENT};
 use graphics::{
     CreateRenderer, GraphicsBackend, GraphicsError, RecordingBackend, RecordingRenderer,
     RecordingTextLayout, RecordingTextSystem,
@@ -14,10 +14,32 @@ use windowing::{
     dpi::{LogicalSize, ScaleFactor},
 };
 
-use super::{FAILED_FRAME_RETRY_DELAY, RenderMessage, RenderSettings, RenderThread};
+use super::{
+    FAILED_FRAME_RETRY_DELAY, RenderMessage, RenderSettings, RenderThread, merge_surface_state,
+};
 use crate::FramePacing;
 
 const PROMPTLY: Duration = Duration::from_secs(2);
+
+#[test]
+fn merged_states_damage_everything_when_one_of_them_does() {
+    let left = Rect::from_xywh(0.0, 0.0, 10.0, 10.0);
+    let right = Rect::from_xywh(20.0, 0.0, 10.0, 10.0);
+    let merged = |damages: [Vec<Rect>; 2]| {
+        let mut pending = None;
+        for damage in damages {
+            let state = SurfaceState {
+                damage,
+                ..SurfaceState::default()
+            };
+            merge_surface_state(&mut pending, state);
+        }
+        pending.map(|state| state.damage)
+    };
+    assert_eq!(merged([vec![left], vec![right]]), Some(vec![left, right]));
+    assert_eq!(merged([vec![left], Vec::new()]), Some(Vec::new()));
+    assert_eq!(merged([Vec::new(), vec![right]]), Some(Vec::new()));
+}
 
 /// A surface on a gone output: after `frames_before_output_loss` frames its frame callbacks
 /// never come, and only its stopper ends the wait.
@@ -123,6 +145,77 @@ fn dropping_a_render_thread_pacing_ui_animation_joins_promptly() {
         vec![viewport(), RenderMessage::AnimationFrames(true)]
     });
     assert!(took.is_some_and(|took| took < PROMPTLY), "{took:?}");
+}
+
+/// A surface on a screen that is off: after one frame the display wants no more of them.
+struct SurfaceOnSleepingScreen {
+    presented: bool,
+    stop: mpsc::Receiver<()>,
+    stopper: mpsc::Sender<()>,
+}
+
+impl PlatformSurface for SurfaceOnSleepingScreen {
+    fn pre_present_notify(&mut self) {
+        self.presented = true;
+    }
+
+    fn wait_for_frame(&mut self) -> Result<FrameTiming, SurfaceError> {
+        self.wait_for_frame_within(Duration::MAX)
+            .map(Option::unwrap_or_default)
+    }
+
+    fn wait_for_frame_within(
+        &mut self,
+        limit: Duration,
+    ) -> Result<Option<FrameTiming>, SurfaceError> {
+        if !self.presented {
+            return Ok(Some(FrameTiming::default()));
+        }
+        match self.stop.recv_timeout(limit) {
+            Err(mpsc::RecvTimeoutError::Timeout) => Ok(None),
+            _ => Err(SurfaceError::Stopped),
+        }
+    }
+
+    fn apply(&mut self, _: &SurfaceState) {}
+
+    fn take_frame_wait_stopper(&mut self) -> FrameWaitStopper {
+        let stopper = self.stopper.clone();
+        Box::new(move || {
+            let _ = stopper.send(());
+        })
+    }
+}
+
+#[test]
+fn messages_do_not_pile_up_while_the_screen_is_off() -> std::io::Result<()> {
+    let (stopper, stop) = mpsc::channel();
+    let surface = SurfaceOnSleepingScreen {
+        presented: false,
+        stop,
+        stopper,
+    };
+    let render = RenderThread::spawn::<RecordingBackend, _>(
+        surface,
+        crossbeam_channel::never(),
+        RenderSettings {
+            clear_color: TRANSPARENT,
+            corners: CornerShape::default(),
+            pacing: FramePacing::Display,
+        },
+        Instant::now(),
+        Box::new(|| {}),
+    )?;
+    render.send(viewport());
+    assert!(render.reports.recv_timeout(PROMPTLY).is_ok());
+    render.send(viewport());
+    thread::sleep(Duration::from_millis(100));
+    for _ in 0..50 {
+        render.send(viewport());
+    }
+    thread::sleep(2 * super::STALLED_DISPLAY_INTERVAL);
+    assert!(render.sender.is_empty());
+    Ok(())
 }
 
 /// A recording backend whose first frame fails.

@@ -215,3 +215,84 @@ fn untracked_reads_do_not_subscribe() {
     assert!(runtime.flush().is_ok());
     assert_eq!(runs.with(&runtime, |runs| *runs), 1);
 }
+
+#[test]
+fn an_effect_waits_for_a_memo_that_moved_deeper() {
+    let mut runtime = Runtime::new();
+    let items = runtime.signal(vec![1, 2, 3]);
+    let filtered = runtime.signal(false);
+    let positive = runtime.memo(move |rt| {
+        items.with(rt, |items| {
+            items
+                .iter()
+                .copied()
+                .filter(|item| *item > 0)
+                .collect::<Vec<_>>()
+        })
+    });
+    let positive_count = runtime.memo(move |rt| positive.with(rt, Vec::len));
+    let count = runtime.memo(move |rt| {
+        if filtered.get(rt) {
+            positive_count.get(rt)
+        } else {
+            items.with(rt, Vec::len)
+        }
+    });
+    let last = runtime.memo(move |rt| {
+        let last = count.get(rt) - 1;
+        items.with(rt, |items| items[last])
+    });
+    runtime.effect(move |rt| {
+        let last = count.get(rt) - 1;
+        items.with(rt, |items| assert!(items[last] > 0));
+    });
+    filtered.set(&mut runtime, true);
+    assert!(runtime.flush().is_ok());
+    items.set(&mut runtime, vec![7]);
+    assert!(runtime.flush().is_ok());
+    assert_eq!(runtime.take_panics(), Vec::new());
+    assert_eq!(last.get(&mut runtime), 7);
+}
+
+#[test]
+fn an_effect_created_before_the_flush_ends_on_the_value_of_a_memo_that_moves() {
+    let mut runtime = Runtime::new();
+    let is_moved = runtime.signal(false);
+    let deep = runtime.memo(|_| 10);
+    let moving = runtime.memo(move |rt| if is_moved.get(rt) { deep.get(rt) } else { 0 });
+    let result = runtime.memo(move |rt| moving.get(rt) + 1);
+    let first = runtime.memo(move |rt| is_moved.with(rt, |_| 0));
+    let second = runtime.memo(move |rt| first.get(rt));
+    let deeper = runtime.memo(move |rt| second.get(rt));
+    is_moved.set(&mut runtime, true);
+    let seen = runtime.store(Vec::new());
+    runtime.effect(move |rt| {
+        let value = result.get(rt);
+        deeper.get(rt);
+        seen.update(rt, |seen| seen.push(value));
+    });
+    assert!(runtime.flush().is_ok());
+    assert_eq!(seen.with(&runtime, |seen| seen.last().copied()), Some(11));
+}
+
+#[test]
+fn the_flush_pauses_after_structural_effects_so_scopes_can_be_disposed() {
+    let mut runtime = Runtime::new();
+    let selected = runtime.signal(Some(1));
+    let branch = runtime.create_scope();
+    runtime.with_scope(branch, |rt| {
+        rt.effect(move |rt| assert!(selected.get(rt).is_some()));
+    });
+    let is_mounted = runtime.store(true);
+    runtime.structural_effect(move |rt| {
+        let some = selected.with(rt, Option::is_some);
+        is_mounted.update(rt, |mounted| *mounted = some);
+    });
+    selected.set(&mut runtime, None);
+    assert_eq!(runtime.flush().map(|stats| stats.observers_run), Ok(1));
+    assert!(runtime.has_pending());
+    assert!(!is_mounted.with(&runtime, |mounted| *mounted));
+    runtime.dispose_scope(branch);
+    assert_eq!(runtime.flush().map(|stats| stats.observers_run), Ok(0));
+    assert_eq!(runtime.take_panics(), Vec::new());
+}

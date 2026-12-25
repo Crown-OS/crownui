@@ -12,9 +12,16 @@ use crate::{
     EffectId, FlushError, Memo, ObserverPanic, ScopeId, Signal, Store,
     handles::{ObserverId, SignalId},
     scope::{Cleanup, ScopeSlot},
+    util::live_list::push_live,
 };
 
 const MAX_FLUSH_PASSES: usize = 64;
+
+/// Nothing reads an effect, so effects run once every memo of the pass has settled.
+const EFFECT_HEIGHT: u32 = u32::MAX;
+
+/// Structural effects run after the memos and before the other effects, outer scopes first.
+const STRUCTURE_HEIGHT: u32 = 1 << 31;
 
 type Compute = Box<dyn FnMut(&mut Runtime) -> bool>;
 
@@ -31,6 +38,7 @@ struct ObserverSlot {
     height: u32,
     scope: ScopeId,
     queued: bool,
+    queued_for_next_pass: bool,
     quarantined: bool,
 }
 
@@ -114,8 +122,12 @@ impl Runtime {
             parent: Some(parent),
             ..ScopeSlot::default()
         });
-        if let Some(parent) = self.scopes.get_mut(parent) {
-            parent.children.push(child);
+        if let Some(slot) = self.scopes.get_mut(parent) {
+            let mut children = std::mem::take(&mut slot.children);
+            push_live(&mut children, child, |id| self.scopes.contains_key(id));
+            if let Some(slot) = self.scopes.get_mut(parent) {
+                slot.children = children;
+            }
         }
         child
     }
@@ -151,9 +163,6 @@ impl Runtime {
         let Some(slot) = self.scopes.remove(scope) else {
             return;
         };
-        if let Some(parent) = slot.parent.and_then(|parent| self.scopes.get_mut(parent)) {
-            parent.children.retain(|child| *child != scope);
-        }
         for child in slot.children {
             self.dispose_scope(child);
         }
@@ -209,19 +218,32 @@ impl Runtime {
                 }
             }
         });
-        let observer = self.insert_observer(wrapped, Some(output));
+        let observer = self.insert_observer(wrapped, Some(output), 1);
         self.run_observer(observer);
         Memo::from_id(output)
     }
 
     /// Creates an effect and runs it once, now.
-    pub fn effect(&mut self, mut run: impl FnMut(&mut Self) + 'static) -> EffectId {
+    pub fn effect(&mut self, run: impl FnMut(&mut Self) + 'static) -> EffectId {
+        self.effect_at(EFFECT_HEIGHT, run)
+    }
+
+    /// Creates an effect that decides which scopes stay mounted, and runs it once, now. Later it
+    /// runs before the other effects, and the flush pauses after it: the caller then disposes the
+    /// scopes it gave up before any effect inside them runs on state they were not built for.
+    pub fn structural_effect(&mut self, run: impl FnMut(&mut Self) + 'static) -> EffectId {
+        let scopes = std::iter::successors(Some(self.current_scope), |id| self.parent_scope(*id));
+        self.effect_at(STRUCTURE_HEIGHT + scopes.count() as u32, run)
+    }
+
+    fn effect_at(&mut self, height: u32, mut run: impl FnMut(&mut Self) + 'static) -> EffectId {
         let observer = self.insert_observer(
             Box::new(move |runtime: &mut Runtime| {
                 run(runtime);
                 false
             }),
             None,
+            height,
         );
         self.run_observer(observer);
         EffectId(observer)
@@ -299,6 +321,17 @@ impl Runtime {
         !self.dirty.is_empty() || !self.next_pass.is_empty()
     }
 
+    /// Forgets every waiting observer, to break a cycle; each runs again after the next write to
+    /// something it reads.
+    pub fn drop_pending(&mut self) {
+        self.dirty.clear();
+        self.next_pass.clear();
+        for observer in self.observers.values_mut() {
+            observer.queued = false;
+            observer.queued_for_next_pass = false;
+        }
+    }
+
     /// Number of live signals, memos and stores.
     pub fn signal_count(&self) -> usize {
         self.signals.len()
@@ -314,16 +347,20 @@ impl Runtime {
         self.scopes.len()
     }
 
-    /// Runs dirty observers until everything is consistent.
+    /// Runs dirty observers until everything is consistent, or until the structural effects of one
+    /// scope depth have run and others still wait ([`has_pending`](Self::has_pending)).
     pub fn flush(&mut self) -> Result<FlushStats, FlushError> {
         if self.flushing {
             return Ok(FlushStats::default());
         }
         self.flushing = true;
         let mut stats = FlushStats::default();
-        let result = loop {
+        let result = 'passes: loop {
             let pending = std::mem::take(&mut self.next_pass);
             for observer in pending {
+                if let Some(slot) = self.observers.get_mut(observer) {
+                    slot.queued_for_next_pass = false;
+                }
                 self.enqueue(observer);
             }
             if self.dirty.is_empty() {
@@ -331,31 +368,49 @@ impl Runtime {
             }
             stats.passes += 1;
             if stats.passes > MAX_FLUSH_PASSES {
-                self.dirty.clear();
-                self.next_pass.clear();
-                for observer in self.observers.values_mut() {
-                    observer.queued = false;
-                }
+                self.drop_pending();
                 break Err(FlushError::Cycle {
                     passes: MAX_FLUSH_PASSES,
                 });
             }
-            while let Some(Reverse((_, key))) = self.dirty.pop() {
-                let observer = observer_from_key(key);
-                let Some(slot) = self.observers.get_mut(observer) else {
-                    continue;
-                };
-                slot.queued = false;
+            while let Some(observer) = self.pop_dirty() {
                 stats.observers_run += 1;
-                if self.run_observer(observer)
-                    && let Some(output) = self.observers.get(observer).and_then(|slot| slot.output)
-                {
-                    self.notify(output, true);
+                let height = self.observers.get(observer).map_or(0, |slot| slot.height);
+                self.run_dirty(observer);
+                let is_structural = (STRUCTURE_HEIGHT..EFFECT_HEIGHT).contains(&height);
+                let next = self.dirty.peek().map(|Reverse((height, _))| *height);
+                if is_structural && next.is_some_and(|next| next != height) {
+                    break 'passes Ok(stats);
                 }
             }
         };
         self.flushing = false;
         result
+    }
+
+    /// Takes the lowest dirty observer. One that moved up since it was queued waits for its turn.
+    fn pop_dirty(&mut self) -> Option<ObserverId> {
+        while let Some(Reverse((height, key))) = self.dirty.pop() {
+            let observer = observer_from_key(key);
+            let Some(slot) = self.observers.get_mut(observer) else {
+                continue;
+            };
+            if slot.height > height {
+                self.dirty.push(Reverse((slot.height, key)));
+                continue;
+            }
+            slot.queued = false;
+            return Some(observer);
+        }
+        None
+    }
+
+    fn run_dirty(&mut self, observer: ObserverId) {
+        if self.run_observer(observer)
+            && let Some(output) = self.observers.get(observer).and_then(|slot| slot.output)
+        {
+            self.notify(output, true);
+        }
     }
 
     pub(crate) fn track(&mut self, signal: SignalId) {
@@ -431,15 +486,21 @@ impl Runtime {
         id
     }
 
-    fn insert_observer(&mut self, compute: Compute, output: Option<SignalId>) -> ObserverId {
+    fn insert_observer(
+        &mut self,
+        compute: Compute,
+        output: Option<SignalId>,
+        height: u32,
+    ) -> ObserverId {
         let scope = self.current_scope;
         let id = self.observers.insert(ObserverSlot {
             compute: Some(compute),
             sources: SmallVec::new(),
             output,
-            height: 1,
+            height,
             scope,
             queued: false,
+            queued_for_next_pass: false,
             quarantined: false,
         });
         if let Some(slot) = self.scopes.get_mut(scope) {
@@ -468,7 +529,9 @@ impl Runtime {
         let from_running_effect = self.running_observer.is_some() && !from_memo;
         for observer in subscribers {
             if from_running_effect {
-                if !self.next_pass.contains(&observer) {
+                if let Some(slot) = self.observers.get_mut(observer)
+                    && !std::mem::replace(&mut slot.queued_for_next_pass, true)
+                {
                     self.next_pass.push(observer);
                 }
             } else {
@@ -537,7 +600,9 @@ impl Runtime {
         for source in &sources {
             if let Some(slot) = self.signals.get_mut(*source) {
                 if !previous.contains(source) {
-                    slot.subscribers.push(observer);
+                    push_live(&mut slot.subscribers, observer, |id| {
+                        self.observers.contains_key(id)
+                    });
                 }
                 height = height.max(slot.height + 1);
             }
@@ -546,11 +611,33 @@ impl Runtime {
             return;
         };
         slot.sources = sources;
-        slot.height = height;
-        if let Some(output) = slot.output
-            && let Some(output_slot) = self.signals.get_mut(output)
-        {
-            output_slot.height = height;
+        if let Some(output) = slot.output {
+            slot.height = height;
+            self.move_output(output, height);
+        }
+    }
+
+    /// Puts a memo's output at `height` and lifts every memo that reads it above that.
+    fn move_output(&mut self, output: SignalId, height: u32) {
+        let mut moved = vec![(output, height)];
+        while let Some((output, height)) = moved.pop() {
+            let Some(slot) = self.signals.get_mut(output) else {
+                continue;
+            };
+            let previous = std::mem::replace(&mut slot.height, height);
+            let deepest_possible = self.observers.len() as u32;
+            if height <= previous || height > deepest_possible {
+                continue;
+            }
+            for reader in &slot.subscribers {
+                if let Some(reader) = self.observers.get_mut(*reader)
+                    && let Some(output) = reader.output
+                    && reader.height <= height
+                {
+                    reader.height = height + 1;
+                    moved.push((output, height + 1));
+                }
+            }
         }
     }
 
@@ -558,13 +645,6 @@ impl Runtime {
         let Some(slot) = self.observers.remove(observer) else {
             return;
         };
-        for source in slot.sources {
-            if let Some(signal) = self.signals.get_mut(source) {
-                signal
-                    .subscribers
-                    .retain(|subscriber| *subscriber != observer);
-            }
-        }
         if let Some(scope) = self.scopes.get_mut(slot.scope) {
             scope.observers.retain(|id| *id != observer);
         }

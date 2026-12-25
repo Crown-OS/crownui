@@ -1,3 +1,5 @@
+pub(super) use crate::util::anchored_popup::PANEL_PADDING;
+
 pub(super) const TRIGGER_WIDTH: f32 = 252.0;
 pub(super) const TRIGGER_HEIGHT: f32 = 34.0;
 pub(super) const TRIGGER_RADIUS: f32 = 16.0;
@@ -9,7 +11,6 @@ pub(super) const VALUE_TEXT_WIDTH: f32 =
     TRIGGER_WIDTH - TRIGGER_H_PADDING - CHEVRON_INSET - CHEVRON_BOX;
 pub(super) const BORDER_WIDTH: f32 = 1.0;
 pub(super) const PANEL_RADIUS: f32 = 18.0;
-pub(super) const PANEL_PADDING: f32 = 5.0;
 pub(super) const ROW_HEIGHT: f32 = 30.0;
 pub(super) const ROW_H_PADDING: f32 = 8.0;
 pub(super) const ROW_RADIUS: f32 = ROW_HEIGHT / 2.0;

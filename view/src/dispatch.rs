@@ -1,4 +1,4 @@
-use std::{collections::HashMap, time::Duration};
+use std::{collections::HashMap, ops::Range, time::Duration};
 
 use geometry::{Point, Size, Vector};
 use gesture::{
@@ -16,6 +16,7 @@ use crate::{
     NodeId,
     event::{ClickEvent, DragEvent, Event, FocusEvent, LongPressEvent, PinchEvent, ScrollEvent},
     handler::{Dispatchable, ListenerKind},
+    node::ElementNode,
     style_prop::StyleProp,
     ui::Ui,
 };
@@ -73,10 +74,54 @@ impl NodeRecognizers {
     }
 }
 
-/// Per-pointer dispatch state.
+/// One pointer's press, from its first button down until that button is released.
 #[derive(Default)]
 pub(crate) struct PointerTrack {
+    button: Option<PointerButton>,
     members: SmallVec<[GestureMember; 4]>,
+    /// The clickable node shown as pressed.
+    pressed: Option<NodeId>,
+}
+
+/// Turns the UI's time into the time base of pointer events, which count from a different moment:
+/// the latest press happened when the UI first polled after it.
+#[derive(Default)]
+pub(crate) struct PressClock {
+    pressed: Duration,
+    first_polled: Option<Duration>,
+}
+
+impl PressClock {
+    fn event_time(&mut self, now: Duration) -> Duration {
+        let first_polled = *self.first_polled.get_or_insert(now);
+        self.pressed + now.saturating_sub(first_polled)
+    }
+}
+
+/// Where `delta` scrolls `element` to, clamped to its content.
+fn scrolled_offset(element: &ElementNode, delta: Vector) -> Vector {
+    let geometry = element.geometry;
+    let max = Vector::new(
+        (geometry.content_size.width - geometry.rect.size.width).max(0.0),
+        (geometry.content_size.height - geometry.rect.size.height).max(0.0),
+    );
+    let current = element.style.visual.content_offset;
+    Vector::new(
+        (current.x + delta.x).clamp(0.0, max.x),
+        (current.y + delta.y).clamp(0.0, max.y),
+    )
+}
+
+/// The shortest scroll along one axis that shows as much of `target` in `view` as fits.
+fn distance_into_view(target: Range<f32>, view: Range<f32>) -> f32 {
+    let (from_start, from_end) = (target.start - view.start, target.end - view.end);
+    if from_start * from_end <= 0.0 {
+        0.0
+    } else if from_start.abs() < from_end.abs() {
+        from_start
+    } else {
+        from_end
+    }
 }
 
 /// Input routing state owned by [`Ui`].
@@ -85,19 +130,24 @@ pub(crate) struct Dispatcher {
     pub(crate) recognizers: HashMap<NodeId, NodeRecognizers>,
     pub(crate) arena: GestureArena<GestureMember>,
     pub(crate) pointers: HashMap<PointerId, PointerTrack>,
+    press_clock: PressClock,
     pub(crate) hovered: Vec<NodeId>,
-    pub(crate) pressed: Option<NodeId>,
     pub(crate) last_pointer: Point,
+    /// The user scrolled with the pointer since it was last tested.
+    scrolled_under_pointer: bool,
     pub(crate) modifiers: Modifiers,
+    /// The scroll container the fingers on the touchpad are moving.
+    finger_scrolls: Option<NodeId>,
 }
 
 impl Ui {
     /// The nodes under `point`, deepest first, counting the work.
     pub(crate) fn hit_test(&mut self, point: Point) -> Vec<NodeId> {
         self.counters.hit_tests += 1;
-        self.cx
-            .tree
-            .hit_test_counted(point, &mut self.counters.hit_visits)
+        let tree = &self.cx.tree;
+        let mut path = tree.hit_test_counted(point, &mut self.counters.hit_visits);
+        tree.stop_at_modal(&mut path);
+        path
     }
 
     fn ensure_recognizers(&mut self, node: NodeId) {
@@ -200,8 +250,16 @@ impl Ui {
             .get(node)
             .map(|element| element.geometry.window_rect.origin)
             .unwrap_or(Point::ZERO);
+        let last_pointer = self.dispatcher.last_pointer;
         let local = |position: Point| Point::new(position.x - origin.x, position.y - origin.y);
         for output in outputs {
+            let output = match output {
+                GestureOutput::Cancel if slot == RecognizerSlot::Drag => GestureOutput::DragEnd {
+                    position: last_pointer,
+                    velocity: Vector::ZERO,
+                },
+                output => output,
+            };
             let mut dispatchable = match output {
                 GestureOutput::Click { position, count } => {
                     let click = ClickEvent {
@@ -287,9 +345,10 @@ impl Ui {
         }
     }
 
-    /// Delivers `event` to `target` and its ancestors until a handler stops propagation.
+    /// Delivers `event` to `target` and its ancestors, up to the modal around it, until a handler
+    /// stops propagation.
     pub(crate) fn bubble(&mut self, target: NodeId, event: &mut Dispatchable) {
-        let path: Vec<NodeId> = self.cx.tree.ancestors(target).collect();
+        let path = self.cx.tree.event_path(target);
         self.dispatch_along(&path, event);
     }
 
@@ -346,7 +405,30 @@ impl Ui {
         }
     }
 
+    /// Whether `event` is about another button than the one that started the pointer's press.
+    fn is_chorded(&self, event: &PointerEvent) -> bool {
+        self.dispatcher
+            .pointers
+            .get(&event.pointer_id)
+            .is_some_and(|track| event.button.is_some() && track.button != event.button)
+    }
+
+    /// Shows `node` as released unless another pointer still presses it.
+    fn release_pressed(&mut self, node: Option<NodeId>) {
+        let held = |track: &PointerTrack| track.pressed == node;
+        if let Some(node) = node
+            && !self.dispatcher.pointers.values().any(held)
+        {
+            self.set_interaction(node, |state| state.pressed = false);
+        }
+    }
+
+    /// The pointer left the window. A press it still holds is over: its release goes elsewhere,
+    /// as when the compositor starts moving the window.
     pub(crate) fn pointer_leave(&mut self, pointer: &PointerEvent) {
+        if self.dispatcher.pointers.contains_key(&pointer.pointer_id) {
+            self.pointer_cancel(pointer);
+        }
         for node in std::mem::take(&mut self.dispatcher.hovered) {
             self.set_interaction(node, |state| state.hovered = false);
             let mut event =
@@ -355,7 +437,23 @@ impl Ui {
         }
     }
 
+    /// Hovers what a wheel, a swipe or its fling moved under the resting pointer. A scroll that
+    /// follows the keyboard hovers nothing: lists that select the hovered row would jump to it.
+    pub(crate) fn refresh_hover(&mut self) {
+        let scrolled = std::mem::take(&mut self.dispatcher.scrolled_under_pointer);
+        if !scrolled || self.dispatcher.hovered.is_empty() {
+            return;
+        }
+        let position = self.dispatcher.last_pointer;
+        let pointer = PointerEvent {
+            modifiers: self.dispatcher.modifiers,
+            ..PointerEvent::mouse(position)
+        };
+        self.update_hover(position, &pointer);
+    }
+
     pub(crate) fn update_hover(&mut self, position: Point, pointer: &PointerEvent) {
+        self.dispatcher.last_pointer = position;
         let path = self.hit_test(position);
         let previous = std::mem::take(&mut self.dispatcher.hovered);
         for node in previous.iter().filter(|node| !path.contains(node)) {
@@ -375,10 +473,23 @@ impl Ui {
 
     pub(crate) fn pointer_down(&mut self, event: &PointerEvent) {
         self.momentum.cancel();
+        self.dispatcher.press_clock = PressClock {
+            pressed: event.timestamp,
+            first_polled: None,
+        };
         self.dispatcher.last_pointer = event.position;
         self.dispatcher.modifiers = event.modifiers;
         let path = self.hit_test(event.position);
         let pointer = event.pointer_id;
+        if self.is_chorded(event) {
+            let mut dom_event =
+                Dispatchable::Pointer(ListenerKind::PointerDown, Event::new(*event, false));
+            self.dispatch_along(&path, &mut dom_event);
+            return;
+        }
+        if self.dispatcher.pointers.contains_key(&pointer) {
+            self.pointer_cancel(event);
+        }
         let mut members: SmallVec<[GestureMember; 4]> = SmallVec::new();
         let mut votes = Vec::new();
         for node in &path {
@@ -411,9 +522,12 @@ impl Ui {
             }
         }
         let closed = self.dispatcher.arena.close(pointer);
-        self.dispatcher
-            .pointers
-            .insert(pointer, PointerTrack { members });
+        let track = PointerTrack {
+            button: event.button,
+            members,
+            pressed: None,
+        };
+        self.dispatcher.pointers.insert(pointer, track);
         for (member, vote) in votes {
             self.vote(pointer, member, vote);
         }
@@ -426,7 +540,9 @@ impl Ui {
         });
         if let Some(node) = pressed {
             self.set_interaction(node, |state| state.pressed = true);
-            self.dispatcher.pressed = Some(node);
+            if let Some(track) = self.dispatcher.pointers.get_mut(&pointer) {
+                track.pressed = Some(node);
+            }
         }
         let mut dom_event =
             Dispatchable::Pointer(ListenerKind::PointerDown, Event::new(*event, false));
@@ -446,7 +562,6 @@ impl Ui {
     }
 
     pub(crate) fn pointer_move(&mut self, event: &PointerEvent) {
-        self.dispatcher.last_pointer = event.position;
         self.dispatcher.modifiers = event.modifiers;
         self.update_hover(event.position, event);
         let pointer = event.pointer_id;
@@ -480,34 +595,8 @@ impl Ui {
 
     pub(crate) fn pointer_up(&mut self, event: &PointerEvent) {
         self.dispatcher.modifiers = event.modifiers;
-        let pointer = event.pointer_id;
-        let members = self
-            .dispatcher
-            .pointers
-            .remove(&pointer)
-            .map(|track| track.members)
-            .unwrap_or_default();
-        self.dispatcher.pointers.insert(
-            pointer,
-            PointerTrack {
-                members: members.clone(),
-            },
-        );
-        for member in &members {
-            if let Some(vote) =
-                self.with_recognizer(*member, |recognizer| recognizer.pointer_up(event))
-            {
-                self.vote(pointer, *member, vote);
-            }
-        }
-        let swept = self.dispatcher.arena.sweep(pointer);
-        self.apply_decisions(swept);
-        self.drain_winners(pointer);
-        let released = self.dispatcher.arena.release(pointer);
-        self.apply_decisions(released);
-        self.dispatcher.pointers.remove(&pointer);
-        if let Some(node) = self.dispatcher.pressed.take() {
-            self.set_interaction(node, |state| state.pressed = false);
+        if !self.is_chorded(event) {
+            self.release_pointer(event);
         }
         let path = self.hit_test(event.position);
         let mut dom_event =
@@ -515,25 +604,72 @@ impl Ui {
         self.dispatch_along(&path, &mut dom_event);
     }
 
+    /// Settles the pointer's gestures now that the button that started them is up.
+    fn release_pointer(&mut self, event: &PointerEvent) {
+        let pointer = event.pointer_id;
+        let members = self
+            .dispatcher
+            .pointers
+            .get(&pointer)
+            .map(|track| track.members.clone())
+            .unwrap_or_default();
+        for member in members {
+            if let Some(vote) =
+                self.with_recognizer(member, |recognizer| recognizer.pointer_up(event))
+            {
+                self.vote(pointer, member, vote);
+            }
+        }
+        let swept = self.dispatcher.arena.sweep(pointer);
+        self.apply_decisions(swept);
+        self.drain_winners(pointer);
+        let released = self.dispatcher.arena.release(pointer);
+        self.apply_decisions(released);
+        let track = self.dispatcher.pointers.remove(&pointer);
+        self.release_pressed(track.and_then(|track| track.pressed));
+    }
+
     pub(crate) fn pointer_cancel(&mut self, event: &PointerEvent) {
         let pointer = event.pointer_id;
         if let Some(track) = self.dispatcher.pointers.remove(&pointer) {
             for member in track.members {
-                self.with_recognizer(member, |recognizer| recognizer.pointer_cancel());
+                let mut outputs = Vec::new();
+                self.with_recognizer(member, |recognizer| {
+                    recognizer.pointer_cancel();
+                    recognizer.drain_outputs(&mut outputs);
+                });
+                self.deliver_outputs(member, outputs);
             }
+            self.release_pressed(track.pressed);
         }
         let released = self.dispatcher.arena.release(pointer);
         self.apply_decisions(released);
-        if let Some(node) = self.dispatcher.pressed.take() {
-            self.set_interaction(node, |state| state.pressed = false);
-        }
         let path = self.hit_test(event.position);
         let mut dom_event =
             Dispatchable::Pointer(ListenerKind::PointerCancel, Event::new(*event, false));
         self.dispatch_along(&path, &mut dom_event);
     }
 
+    /// Fires the long presses that are due at `now`; whether a held pointer may still become one,
+    /// so the caller polls again soon.
+    pub fn poll_long_press(&mut self, now: Duration) -> bool {
+        let waiting = self
+            .dispatcher
+            .pointers
+            .values()
+            .flat_map(|track| &track.members)
+            .any(|(_, slot)| *slot == RecognizerSlot::LongPress);
+        if waiting {
+            self.poll_recognizers(now);
+        }
+        waiting
+    }
+
     pub(crate) fn poll_recognizers(&mut self, now: Duration) {
+        if self.dispatcher.pointers.is_empty() {
+            return;
+        }
+        let now = self.dispatcher.press_clock.event_time(now);
         let active: Vec<(PointerId, GestureMember)> = self
             .dispatcher
             .pointers
@@ -546,6 +682,7 @@ impl Ui {
             if let Some(vote) = self.with_recognizer(member, |recognizer| recognizer.poll(now)) {
                 self.vote(pointer, member, vote);
             }
+            self.drain_winners(pointer);
         }
     }
 
@@ -581,7 +718,7 @@ impl Ui {
         } else {
             self.momentum.cancel();
         }
-        let container = self.scroll_container(&path);
+        let container = self.wheel_target(&path, event);
         let delta = match (event.delta, container) {
             (WheelDelta::Pixels(pixels), _) => pixels,
             (WheelDelta::Lines(lines), Some(node)) => {
@@ -607,7 +744,7 @@ impl Ui {
             }
             self.momentum.track(event.timestamp, delta);
         }
-        self.scroll_container_by(node, delta, synthetic);
+        self.dispatcher.scrolled_under_pointer |= self.scroll_container_by(node, delta, synthetic);
     }
 
     /// Moves a fling on by the frame at `now`.
@@ -615,7 +752,9 @@ impl Ui {
         let Some((node, delta)) = self.momentum.step(now) else {
             return;
         };
-        if !self.scroll_container_by(node, delta, false) {
+        if self.scroll_container_by(node, delta, false) {
+            self.dispatcher.scrolled_under_pointer = true;
+        } else {
             self.momentum.stop_fling();
         }
     }
@@ -629,6 +768,38 @@ impl Ui {
         })
     }
 
+    /// The innermost scroll container of `path` that `event` can still move along its larger axis,
+    /// so a list that fits or reached its end lets the page around it scroll, and the little
+    /// sideways motion in a downward swipe does not catch on a horizontal strip. Fingers keep the
+    /// container they moved first until they lift.
+    fn wheel_target(&mut self, path: &[NodeId], event: &WheelEvent) -> Option<NodeId> {
+        let by_finger = event.source == AxisSource::Finger;
+        let held = self
+            .dispatcher
+            .finger_scrolls
+            .take()
+            .filter(|node| by_finger && path.contains(node));
+        let (WheelDelta::Pixels(delta) | WheelDelta::Lines(delta)) = event.delta;
+        let direction = if delta.x.abs() > delta.y.abs() {
+            Vector::new(delta.x, 0.0)
+        } else {
+            Vector::new(0.0, delta.y)
+        };
+        let movable = held.or_else(|| {
+            path.iter().copied().find(|node| {
+                self.cx.tree.get(*node).is_some_and(|element| {
+                    element.style.layout.overflow == Overflow::Scroll
+                        && scrolled_offset(element, direction)
+                            != element.style.visual.content_offset
+                })
+            })
+        });
+        if by_finger && !event.stop {
+            self.dispatcher.finger_scrolls = movable;
+        }
+        movable.or_else(|| self.scroll_container(path))
+    }
+
     pub(crate) fn scroll_nearest(&mut self, path: &[NodeId], delta: Vector, synthetic: bool) {
         if let Some(node) = self.scroll_container(path) {
             self.scroll_container_by(node, delta, synthetic);
@@ -640,23 +811,43 @@ impl Ui {
         let Some(element) = self.cx.tree.get(node) else {
             return false;
         };
-        let geometry = element.geometry;
-        let max = Vector::new(
-            (geometry.content_size.width - geometry.rect.size.width).max(0.0),
-            (geometry.content_size.height - geometry.rect.size.height).max(0.0),
-        );
-        let current = element.style.visual.content_offset;
-        let next = Vector::new(
-            (current.x + delta.x).clamp(0.0, max.x),
-            (current.y + delta.y).clamp(0.0, max.y),
-        );
-        if next == current {
+        let next = scrolled_offset(element, delta);
+        if next == element.style.visual.content_offset {
             return false;
         }
         self.cx.apply_style(node, &StyleProp::ContentOffset(next));
         let mut scroll = Dispatchable::Scroll(Event::new(ScrollEvent { offset: next }, synthetic));
         self.bubble(node, &mut scroll);
         true
+    }
+
+    /// Who hears a key press: the focused node and its ancestors up to the modal around it, or
+    /// the node that owns the keyboard. What was hidden or disabled while it had focus is skipped.
+    fn key_path(&self) -> Vec<NodeId> {
+        let Some(focused) = self.focused else {
+            return self.cx.tree.keyboard_root().into_iter().collect();
+        };
+        let ancestors: Vec<NodeId> = self.cx.tree.ancestors(focused).collect();
+        let is = |node: &NodeId, state: fn(&ElementNode) -> bool| {
+            self.cx.tree.get(*node).is_some_and(state)
+        };
+        let outermost_hidden = ancestors
+            .iter()
+            .rposition(|node| is(node, |element| !element.is_shown()));
+        let first = match outermost_hidden {
+            Some(index) => index + 1,
+            None => usize::from(is(&focused, |element| element.disabled)),
+        };
+        ancestors
+            .get(first)
+            .map(|node| self.cx.tree.event_path(*node))
+            .unwrap_or_default()
+    }
+
+    /// The focused node, unless it was hidden or disabled since.
+    fn typing_target(&self) -> Option<NodeId> {
+        self.focused
+            .filter(|focused| self.key_path().first() == Some(focused))
     }
 
     pub(crate) fn key_down(&mut self, event: &KeyboardEvent, synthetic: bool) {
@@ -667,10 +858,7 @@ impl Ui {
             self.click(node, synthetic);
             return;
         }
-        let path: Vec<NodeId> = match self.focused {
-            Some(node) => self.cx.tree.ancestors(node).collect(),
-            None => self.cx.tree.root().into_iter().collect(),
-        };
+        let path = self.key_path();
         let mut dom_event =
             Dispatchable::Key(ListenerKind::KeyDown, Event::new(event.clone(), synthetic));
         self.dispatch_along(&path, &mut dom_event);
@@ -680,7 +868,7 @@ impl Ui {
         let activates = matches!(event.key, Key::Named(NamedKey::Enter | NamedKey::Space))
             && event.modifiers.is_empty();
         if activates
-            && let Some(node) = self.focused
+            && let Some(node) = self.typing_target()
             && self
                 .cx
                 .tree
@@ -694,7 +882,7 @@ impl Ui {
         if let Some(change) = self.focus_manager.handle_key(event) {
             let target = self.focus_manager.focused();
             let _ = change;
-            self.set_focus(target, true);
+            self.focus_and_reveal(target);
         }
     }
 
@@ -702,17 +890,14 @@ impl Ui {
         if !synthetic {
             self.dispatcher.modifiers = event.modifiers;
         }
-        let path: Vec<NodeId> = match self.focused {
-            Some(node) => self.cx.tree.ancestors(node).collect(),
-            None => self.cx.tree.root().into_iter().collect(),
-        };
+        let path = self.key_path();
         let mut dom_event =
             Dispatchable::Key(ListenerKind::KeyUp, Event::new(event.clone(), synthetic));
         self.dispatch_along(&path, &mut dom_event);
     }
 
     pub(crate) fn text_input(&mut self, event: &TextInputEvent, synthetic: bool) {
-        let Some(node) = self.focused else {
+        let Some(node) = self.typing_target() else {
             return;
         };
         let mut dom_event = Dispatchable::TextInput(Event::new(event.clone(), synthetic));
@@ -802,10 +987,44 @@ impl Ui {
         self.mark_semantics_dirty();
     }
 
+    /// Moves keyboard focus to `target` and has the next layout scroll it into view: a node that
+    /// was just mounted has no place yet.
+    pub(crate) fn focus_and_reveal(&mut self, target: Option<NodeId>) {
+        self.set_focus(target, true);
+        self.reveals_focus = true;
+    }
+
+    /// Scrolls every container around the focused node, up to the modal around it, as little as
+    /// needed to show it.
+    pub(crate) fn reveal_focused(&mut self) {
+        let Some(focused) = self.focused else {
+            return;
+        };
+        let path = self.cx.tree.event_path(focused);
+        for ancestor in path.into_iter().skip(1) {
+            let (Some(target), Some(container)) =
+                (self.cx.tree.get(focused), self.cx.tree.get(ancestor))
+            else {
+                return;
+            };
+            if container.style.layout.overflow != Overflow::Scroll {
+                continue;
+            }
+            let (shown, view) = (target.geometry.window_rect, container.geometry.window_rect);
+            let delta = Vector::new(
+                distance_into_view(shown.min_x()..shown.max_x(), view.min_x()..view.max_x()),
+                distance_into_view(shown.min_y()..shown.max_y(), view.min_y()..view.max_y()),
+            );
+            self.scroll_container_by(ancestor, delta, false);
+        }
+    }
+
     pub(crate) fn apply_focus_request(&mut self) {
         let requested = self.cx.focus_request.take();
-        if let Some(node) = requested.filter(|node| self.cx.tree.get(*node).is_some()) {
-            self.set_focus(Some(node), true);
+        if let Some(request) = requested.filter(|asked| self.cx.tree.get(asked.node).is_some()) {
+            self.focusables_dirty = true;
+            self.set_focus(Some(request.node), true);
+            self.reveals_focus = request.scrolls;
         }
     }
 
@@ -814,13 +1033,11 @@ impl Ui {
         for node in removed {
             self.dispatcher.recognizers.remove(node);
             self.dispatcher.hovered.retain(|hovered| hovered != node);
-            if self.dispatcher.pressed == Some(*node) {
-                self.dispatcher.pressed = None;
-            }
             if self.focused == Some(*node) {
                 self.focused = None;
                 let _ = self.focus_manager.blur();
             }
         }
+        self.close_modals(removed);
     }
 }

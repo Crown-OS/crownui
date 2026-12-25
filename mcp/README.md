@@ -24,7 +24,8 @@ thread only through channels: requests carry a `Responder`; the UI thread answer
 Unanswered requests time out after 5 s.
 
 **Transport and access.** `<socket_dir>/<app_name>-<pid>.sock` (default dir
-`$XDG_RUNTIME_DIR/crownui`, mode 0700; socket 0600, removed on shutdown). Each connection's
+`$XDG_RUNTIME_DIR/crownui`, mode 0700; socket 0600, removed on shutdown). More windows with the same
+name in one process are `<app_name>-2`, `<app_name>-3` and so on. Each connection's
 `SO_PEERCRED` and optional token go to an `AccessGate` (`SameUserGate`, `TokenGate`, later the
 compositor's `crownos-agent-access-v1`). **Token handshake:** before the MCP stream a client may send
 one line `TOKEN <token>\n`; a stream starting with `{` carries no token. `mcp::connect` does this.

@@ -3,12 +3,13 @@ use std::{
     time::{Duration, Instant},
 };
 
-use crossbeam_channel::{Receiver, Sender};
+use crossbeam_channel::{Receiver, Sender, TryRecvError};
 use geometry::{Color, CornerShape};
 use graphics::{CreateRenderer, GraphicsBackend, Renderer};
 use view::StreamedFrame;
 use windowing::{
-    FrameWaitStopper, PlatformSurface, SurfaceError, SurfaceGeometry, SurfaceState, Waker,
+    FrameTiming, FrameWaitStopper, PlatformSurface, SurfaceError, SurfaceGeometry, SurfaceState,
+    Waker,
 };
 
 use crate::{
@@ -18,6 +19,9 @@ use crate::{
 
 /// Keeps a renderer that fails every frame from using a whole CPU core.
 const FAILED_FRAME_RETRY_DELAY: Duration = Duration::from_millis(250);
+
+/// How long the display may want no frame before the messages that came in meanwhile are applied.
+const STALLED_DISPLAY_INTERVAL: Duration = Duration::from_secs(1);
 
 /// Messages from the UI thread.
 pub(crate) enum RenderMessage<T> {
@@ -51,6 +55,16 @@ pub(crate) struct RenderSettings {
     pub(crate) pacing: FramePacing,
 }
 
+/// Wakes the UI thread when the render thread ends for any reason, so it sees
+/// [`TryRecvError::Disconnected`] from [`RenderThread::try_report`].
+struct WakeOnEnd(Waker);
+
+impl Drop for WakeOnEnd {
+    fn drop(&mut self) {
+        (self.0)();
+    }
+}
+
 /// The UI thread's handle to a running render thread.
 pub(crate) struct RenderThread<T> {
     sender: Sender<RenderMessage<T>>,
@@ -80,6 +94,7 @@ impl<T: Send + 'static> RenderThread<T> {
         let thread = std::thread::Builder::new()
             .name("crownui-render".into())
             .spawn(move || {
+                let waker = WakeOnEnd(waker);
                 render_loop::<G, S>(
                     surface,
                     RenderInputs {
@@ -89,7 +104,7 @@ impl<T: Send + 'static> RenderThread<T> {
                     report_sender,
                     settings,
                     epoch,
-                    waker,
+                    &waker.0,
                 )
             })?;
         Ok(Self {
@@ -100,9 +115,9 @@ impl<T: Send + 'static> RenderThread<T> {
         })
     }
 
-    /// Frame reports received since the last call.
-    pub(crate) fn reports(&self) -> impl Iterator<Item = RenderReport> + '_ {
-        self.reports.try_iter()
+    /// The next frame report, if one arrived; `Disconnected` once the render thread ended.
+    pub(crate) fn try_report(&self) -> Result<RenderReport, TryRecvError> {
+        self.reports.try_recv()
     }
 
     /// Sends a message; returns `false` when the render thread is gone.
@@ -137,7 +152,7 @@ fn render_loop<G, S>(
     reports: Sender<RenderReport>,
     settings: RenderSettings,
     epoch: Instant,
-    waker: Waker,
+    waker: &Waker,
 ) where
     G: GraphicsBackend + CreateRenderer<S>,
     S: PlatformSurface,
@@ -159,6 +174,9 @@ fn render_loop<G, S>(
     } = inputs;
     let mut streams = StreamInbox::default();
     loop {
+        if std::mem::take(&mut inbox.owes_wake) {
+            waker();
+        }
         let animating_ui = inbox.ui_waits_for_frames
             && inbox.has_viewport
             && !inbox.paused
@@ -167,8 +185,16 @@ fn render_loop<G, S>(
         // display wants a frame takes one wakeup per frame instead of two.
         let mut waited_for_display = None;
         if animating_ui {
-            match surface.wait_for_frame() {
-                Ok(timing) => waited_for_display = Some(timing),
+            let timing = wait_for_display(
+                &mut surface,
+                &mut inbox,
+                &receiver,
+                &mut tree,
+                &mut renderer,
+                epoch,
+            );
+            match timing {
+                Ok(timing) => waited_for_display = timing,
                 Err(error) => return report_wait_end(&error),
             }
         }
@@ -202,12 +228,20 @@ fn render_loop<G, S>(
             continue;
         }
         let timing = match (waited_for_display, settings.pacing) {
-            (Some(timing), _) => Ok(timing),
-            (None, FramePacing::Display) => surface.wait_for_frame(),
-            (None, FramePacing::Unpaced) => surface.poll_frame(),
+            (Some(timing), _) => Ok(Some(timing)),
+            (None, FramePacing::Display) => wait_for_display(
+                &mut surface,
+                &mut inbox,
+                &receiver,
+                &mut tree,
+                &mut renderer,
+                epoch,
+            ),
+            (None, FramePacing::Unpaced) => surface.poll_frame().map(Some),
         };
         let timing = match timing {
-            Ok(timing) => timing,
+            Ok(Some(timing)) => timing,
+            Ok(None) => continue,
             Err(error) => return report_wait_end(&error),
         };
         if inbox
@@ -246,6 +280,7 @@ fn render_loop<G, S>(
             refresh: timing.refresh,
         });
         if inbox.ui_waits_for_frames {
+            inbox.owes_wake = false;
             waker();
         }
         match rendered {
@@ -263,6 +298,35 @@ fn render_loop<G, S>(
     }
 }
 
+/// Waits until the display wants a frame. While it wants none, as with the screen off, the
+/// messages that arrive are applied, so they do not pile up; `None` once one of them paused the
+/// window, which then has no frame to wait for.
+fn wait_for_display<S: PlatformSurface, R: Renderer>(
+    surface: &mut S,
+    inbox: &mut RenderInbox,
+    receiver: &Receiver<RenderMessage<R::TextLayout>>,
+    tree: &mut RenderTree,
+    renderer: &mut R,
+    epoch: Instant,
+) -> Result<Option<FrameTiming>, SurfaceError> {
+    loop {
+        if let Some(timing) = surface.wait_for_frame_within(STALLED_DISPLAY_INTERVAL)? {
+            return Ok(Some(timing));
+        }
+        if inbox
+            .drain(receiver, tree, renderer, epoch.elapsed())
+            .is_break()
+        {
+            return Err(SurfaceError::Stopped);
+        }
+        tree.discard_unseen(renderer);
+        inbox.dirty = true;
+        if !inbox.wants_frame(tree) {
+            return Ok(None);
+        }
+    }
+}
+
 fn report_wait_end(error: &SurfaceError) {
     match error {
         SurfaceError::Stopped => tracing::debug!("render thread stopped while waiting for a frame"),
@@ -270,6 +334,8 @@ fn report_wait_end(error: &SurfaceError) {
     }
 }
 
+/// Adds `next` to the state waiting for the next frame. Empty damage means the whole surface, so
+/// merging it with some areas stays the whole surface.
 pub(crate) fn merge_surface_state(pending: &mut Option<SurfaceState>, next: SurfaceState) {
     match pending {
         None => *pending = Some(next),
@@ -277,7 +343,11 @@ pub(crate) fn merge_surface_state(pending: &mut Option<SurfaceState>, next: Surf
             if next.geometry.is_some() {
                 current.geometry = next.geometry;
             }
-            current.damage.extend(next.damage);
+            if next.damage.is_empty() {
+                current.damage.clear();
+            } else if !current.damage.is_empty() {
+                current.damage.extend(next.damage);
+            }
             if next.material.is_some() {
                 current.material = next.material;
             }

@@ -53,8 +53,6 @@ layer
         layer
           layer
             text "controls" at 0,0
-        layer
-          layer
   layer at 28,515
     fill 0,0 744x1 #23252aff
   layer at 28,532

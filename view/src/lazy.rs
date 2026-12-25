@@ -79,7 +79,11 @@ where
             viewport.size.with(runtime, |size| size.height);
         });
         let mut rows: HashMap<K, LazyRow<T>> = HashMap::new();
+        let mut repeated: Vec<LazyRow<T>> = Vec::new();
         let rebuild = Box::new(move |cx: &mut Cx, node: NodeId| {
+            for row in repeated.drain(..) {
+                cx.unmount_row(row.scope, row.root);
+            }
             let offset = viewport.offset.with_untracked(cx, |offset| *offset);
             let extent = viewport.size.with_untracked(cx, |size| size.height);
             let window: Vec<(usize, T)> = items.with_untracked(cx, |list| {
@@ -122,7 +126,7 @@ where
                     );
                 }
                 order.push(entry.root);
-                next_rows.insert(item_key, entry);
+                repeated.extend(next_rows.insert(item_key, entry));
             }
             for (_, stale) in rows.drain() {
                 cx.unmount_row(stale.scope, stale.root);

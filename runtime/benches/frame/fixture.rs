@@ -2,13 +2,13 @@ use std::sync::mpsc;
 
 use anyhow::{Context, Result};
 use geometry::{Point, Rect, Size};
-use graphics::RecordingBackend;
 use runtime::InlineApp;
 use semantics::Role;
 use taffy_layout::TaffyEngine;
 use view::component;
 use widgets::scroll_view;
 
+use crate::discarding_backend::DiscardingBackend;
 use crate::tree::{self, Family, Handles};
 
 const VIEWPORT: Size = Size::new(1280.0, 800.0);
@@ -17,7 +17,7 @@ const SEED: u64 = 0x5EED_CAFE;
 /// A mounted benchmark tree in a scroll view that fills the window, plus what the scenarios
 /// need to poke at it.
 pub(crate) struct Fixture {
-    pub(crate) app: InlineApp<RecordingBackend, TaffyEngine>,
+    pub(crate) app: InlineApp<DiscardingBackend, TaffyEngine>,
     pub(crate) handles: Handles,
     /// Centers of two buttons in view, to hover between.
     pub(crate) buttons: [Point; 2],
@@ -47,7 +47,7 @@ impl Fixture {
     }
 }
 
-fn visible_buttons(app: &mut InlineApp<RecordingBackend, TaffyEngine>) -> [Point; 2] {
+fn visible_buttons(app: &mut InlineApp<DiscardingBackend, TaffyEngine>) -> [Point; 2] {
     let window = Rect::new(Point::ZERO, VIEWPORT);
     let mut centers = app
         .ui()

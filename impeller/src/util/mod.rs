@@ -14,3 +14,4 @@ pub(crate) mod shape_shader;
 pub(crate) mod shape_uniforms;
 pub(crate) mod squircle;
 pub(crate) mod uniform_bytes;
+pub(crate) mod utf16;

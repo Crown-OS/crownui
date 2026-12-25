@@ -5,6 +5,7 @@ mod button;
 mod canvas;
 mod cover_image;
 mod divider;
+mod glyph;
 mod image;
 pub mod kit;
 mod lazy_list;

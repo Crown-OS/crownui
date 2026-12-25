@@ -21,8 +21,8 @@ assert_eq!(seen.with(&runtime, |log| log.clone()), vec![2, 10]);
 ```
 
 - **Scopes** own signals, observers, stores, cleanups and child scopes; `dispose_scope` frees all.
-- **Flush** is glitch-free: observers run in height order, memos stop propagation when their
-  value is unchanged, writes made by effects run in the next pass, and a pass cap reports cycles.
+- **Flush** is glitch-free: memos run in height order, then effects. Memos stop propagation when
+  their value is unchanged, writes made by effects run in the next pass, and a pass cap reports cycles.
 - **Environment**: `provide` puts a value on the current scope; `environment` finds the nearest.
 - **Panics** in observers are caught, the observer is quarantined, and the nearest error boundary
   scope receives the message.

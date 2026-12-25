@@ -21,6 +21,13 @@ fn rgba(y: u8, u: u8, v: u8) -> [u8; 4] {
     ]
 }
 
+/// Two neighbours that share one chroma sample. Pairs of a fixed size let the compiler turn the
+/// row loops into SIMD code.
+fn write_pair(pair: &mut [u8; 2 * BYTES_PER_PIXEL], [y0, y1]: [u8; 2], u: u8, v: u8) {
+    pair[..BYTES_PER_PIXEL].copy_from_slice(&rgba(y0, u, v));
+    pair[BYTES_PER_PIXEL..].copy_from_slice(&rgba(y1, u, v));
+}
+
 fn require(bytes: &[u8], expected: usize) -> Result<(), DecodeError> {
     if bytes.len() < expected {
         return Err(DecodeError::ShortFrame {
@@ -39,22 +46,21 @@ pub(super) fn yuyv_to_rgba(
     height: u32,
 ) -> Result<Vec<u8>, DecodeError> {
     let (width, height) = (width as usize, height as usize);
-    let stride = (stride as usize).max(width * 2);
-    require(bytes, stride * (height - 1) + width * 2)?;
+    let row_bytes = width.next_multiple_of(2) * 2;
+    let stride = (stride as usize).max(row_bytes);
+    require(bytes, stride * (height - 1) + row_bytes)?;
     let mut out = vec![0; width * height * BYTES_PER_PIXEL];
     for (source, target) in bytes
         .chunks(stride)
         .zip(out.chunks_exact_mut(width * BYTES_PER_PIXEL))
     {
-        for (quad, pair) in source[..width * 2]
-            .as_chunks::<4>()
-            .0
-            .iter()
-            .zip(target.as_chunks_mut::<{ 2 * BYTES_PER_PIXEL }>().0)
-        {
-            let (y0, u, y1, v) = (quad[0], quad[1], quad[2], quad[3]);
-            pair[..4].copy_from_slice(&rgba(y0, u, v));
-            pair[4..].copy_from_slice(&rgba(y1, u, v));
+        let quads = source[..row_bytes].as_chunks::<4>().0;
+        let (pairs, last_column) = target.as_chunks_mut();
+        for (pair, &[y0, u, y1, v]) in pairs.iter_mut().zip(quads) {
+            write_pair(pair, [y0, y1], u, v);
+        }
+        if let Some(&[y, u, _, v]) = quads.get(width / 2) {
+            last_column.copy_from_slice(&rgba(y, u, v));
         }
     }
     Ok(out)
@@ -68,29 +74,24 @@ pub(super) fn nv12_to_rgba(
     height: u32,
 ) -> Result<Vec<u8>, DecodeError> {
     let (width, height) = (width as usize, height as usize);
-    let stride = (stride as usize).max(width);
+    let row_bytes = width.next_multiple_of(2);
+    let stride = (stride as usize).max(row_bytes);
     let chroma_offset = stride * height;
     require(
         bytes,
-        chroma_offset + stride * (height.div_ceil(2) - 1) + width,
+        chroma_offset + stride * (height.div_ceil(2) - 1) + row_bytes,
     )?;
     let (luma, chroma) = bytes.split_at(chroma_offset);
     let mut out = vec![0; width * height * BYTES_PER_PIXEL];
     for (row, target) in out.chunks_exact_mut(width * BYTES_PER_PIXEL).enumerate() {
-        let luma_row = &luma[row * stride..row * stride + width];
-        let chroma_row = &chroma[(row / 2) * stride..];
-        for (column, pixel) in target
-            .as_chunks_mut::<BYTES_PER_PIXEL>()
-            .0
-            .iter_mut()
-            .enumerate()
-        {
-            let pair = column & !1;
-            pixel.copy_from_slice(&rgba(
-                luma_row[column],
-                chroma_row[pair],
-                chroma_row[pair + 1],
-            ));
+        let (luma_pairs, last_luma) = luma[row * stride..][..width].as_chunks::<2>();
+        let chroma_pairs = chroma[(row / 2) * stride..][..row_bytes].as_chunks::<2>().0;
+        let (pairs, last_column) = target.as_chunks_mut();
+        for ((pair, &luma), &[u, v]) in pairs.iter_mut().zip(luma_pairs).zip(chroma_pairs) {
+            write_pair(pair, luma, u, v);
+        }
+        if let (&[y], Some(&[u, v])) = (last_luma, chroma_pairs.get(width / 2)) {
+            last_column.copy_from_slice(&rgba(y, u, v));
         }
     }
     Ok(out)
@@ -127,6 +128,27 @@ mod tests {
         let rgba = nv12_to_rgba(&bytes, 2, 2, 2).expect("2x2 frame");
         assert_eq!(&rgba[..4], &[255, 255, 255, 255]);
         assert_eq!(&rgba[12..], &[0, 0, 0, 255]);
+    }
+
+    #[test]
+    fn an_odd_width_keeps_its_last_column() {
+        let gray = [128, 128, 128, 255].repeat(3 * 2);
+        let yuyv = yuyv_to_rgba(&[126, 128].repeat(4 * 2), 0, 3, 2).expect("3x2 YUYV frame");
+        assert_eq!(yuyv, gray);
+        let planes = [[126; 4 * 2].as_slice(), &[128; 4]].concat();
+        let nv12 = nv12_to_rgba(&planes, 4, 3, 2).expect("3x2 NV12 frame");
+        assert_eq!(nv12, gray);
+    }
+
+    #[test]
+    fn an_nv12_frame_without_its_last_chroma_pair_is_rejected() {
+        assert!(matches!(
+            nv12_to_rgba(&[128; 3 * 2 + 3], 0, 3, 2),
+            Err(DecodeError::ShortFrame {
+                expected: 12,
+                actual: 9
+            })
+        ));
     }
 
     #[test]

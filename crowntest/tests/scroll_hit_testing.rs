@@ -1,4 +1,5 @@
 use crowntest::{TestApp, role};
+use geometry::{Point, Vector};
 use semantics::Role;
 use view::{Listeners, Semantic, Styled, bind, component};
 use widgets::{button, scroll_view, text, vstack};
@@ -66,4 +67,39 @@ fn hovering_after_scrolling_follows_the_moved_rows() {
     app.scroll(role(Role::ScrollView), 10.0 * ROW_HEIGHT);
     app.pointer_move(50.0, 30.0);
     assert_eq!(app.text_of(role(Role::Text)), "clicked none / entered 11");
+}
+
+fn swipe_five_rows(app: &mut TestApp) {
+    app.finger_scroll(
+        Point::new(50.0, 10.0),
+        Vector::new(0.0, 5.0 * ROW_HEIGHT),
+        1,
+    );
+}
+
+#[test]
+fn the_row_that_scrolls_under_a_resting_pointer_is_hovered() {
+    let mut app = list_of_buttons();
+    app.pointer_move(50.0, 10.0);
+    assert_eq!(app.text_of(role(Role::Text)), "clicked none / entered 0");
+    swipe_five_rows(&mut app);
+    assert_eq!(app.text_of(role(Role::Text)), "clicked none / entered 5");
+}
+
+#[test]
+fn scrolling_hovers_nothing_once_the_pointer_left_the_window() {
+    let mut app = list_of_buttons();
+    app.pointer_move(50.0, 10.0).pointer_leave(50.0, 10.0);
+    swipe_five_rows(&mut app);
+    assert_eq!(app.text_of(role(Role::Text)), "clicked none / entered 0");
+}
+
+#[test]
+fn a_scroll_that_follows_the_keyboard_does_not_hover() {
+    let mut app = list_of_buttons();
+    app.pointer_move(50.0, 10.0);
+    app.focus(role(Role::Button).name("Row 20"));
+    let bounds = app.find(role(Role::Button).name("Row 0")).bounds;
+    assert!(bounds.max_y() < 0.0, "the list should have scrolled");
+    assert_eq!(app.text_of(role(Role::Text)), "clicked none / entered 0");
 }

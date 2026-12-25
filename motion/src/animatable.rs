@@ -1,13 +1,12 @@
 use geometry::{Color, CornerRadii, Insets, Point, Rect, Size, Transform, Vector};
 
-/// Displacement under which a unitless value (opacity, scale, colour) counts as at rest.
+/// Displacement under which a unitless value (scale, an angle in degrees) counts as at rest.
 pub const UNITLESS_SETTLE_DISPLACEMENT: f32 = 2e-3;
-/// Speed (per second) under which a unitless value counts as at rest.
-pub const UNITLESS_SETTLE_VELOCITY: f32 = 1e-2;
+/// Displacement under which a colour channel or an opacity counts as at rest: one step of the
+/// 8 bits a screen shows it with.
+pub const LEVEL_SETTLE_DISPLACEMENT: f32 = 1.0 / 255.0;
 /// Displacement under which a length in logical pixels counts as at rest.
 pub const PIXEL_SETTLE_DISPLACEMENT: f32 = 0.5;
-/// Speed (logical pixels per second) under which a length counts as at rest.
-pub const PIXEL_SETTLE_VELOCITY: f32 = 5.0;
 
 /// A value that can be animated: a vector space with a size measure.
 pub trait Animatable: Copy + PartialEq + Send + 'static {
@@ -19,13 +18,14 @@ pub trait Animatable: Copy + PartialEq + Send + 'static {
     fn scale(self, factor: f32) -> Self;
     /// The largest absolute component, used to decide when motion has settled.
     fn magnitude(self) -> f32;
-    /// Whether a spring this far from its target, moving this fast, has come to rest and may
-    /// snap to the target. The default suits unitless values; types measured in pixels override
-    /// it with [`PIXEL_SETTLE_DISPLACEMENT`] and [`PIXEL_SETTLE_VELOCITY`], since a motion under
-    /// half a pixel is invisible and only keeps frames rendering.
-    fn is_settled(displacement: Self, velocity: Self) -> bool {
-        displacement.magnitude() < UNITLESS_SETTLE_DISPLACEMENT
-            && velocity.magnitude() < UNITLESS_SETTLE_VELOCITY
+    /// Whether a spring this far from its target has come to rest and may snap to the target.
+    /// `swing` is its velocity as the displacement of equal energy. A spring only loses energy,
+    /// so it never again gets further from the target than the two taken together. The default
+    /// suits unitless values; types measured in pixels override it with
+    /// [`PIXEL_SETTLE_DISPLACEMENT`], since a motion under half a pixel is invisible and only
+    /// keeps frames rendering.
+    fn is_settled(displacement: Self, swing: Self) -> bool {
+        displacement.magnitude().hypot(swing.magnitude()) < UNITLESS_SETTLE_DISPLACEMENT
     }
     /// Linear interpolation; `progress` 0 is `self`, 1 is `target`.
     fn lerp(self, target: Self, progress: f32) -> Self {
@@ -49,7 +49,7 @@ impl Animatable for f32 {
 }
 
 macro_rules! componentwise {
-    ($type:ty { $($field:ident),+ }) => {
+    ($type:ty { $($field:ident),+ }$(, settles within $rest:expr)?) => {
         impl Animatable for $type {
             fn add(self, other: Self) -> Self {
                 Self { $($field: self.$field + other.$field),+ }
@@ -63,6 +63,9 @@ macro_rules! componentwise {
             fn magnitude(self) -> f32 {
                 0.0_f32$(.max(self.$field.abs()))+
             }
+            $(fn is_settled(displacement: Self, swing: Self) -> bool {
+                displacement.magnitude().hypot(swing.magnitude()) < $rest
+            })?
         }
     };
 }
@@ -70,7 +73,7 @@ macro_rules! componentwise {
 componentwise!(Point { x, y });
 componentwise!(Vector { x, y });
 componentwise!(Size { width, height });
-componentwise!(Color { r, g, b, a });
+componentwise!(Color { r, g, b, a }, settles within LEVEL_SETTLE_DISPLACEMENT);
 componentwise!(Insets {
     top,
     right,
@@ -97,9 +100,8 @@ impl Animatable for Rect {
     fn magnitude(self) -> f32 {
         self.origin.magnitude().max(self.size.magnitude())
     }
-    fn is_settled(displacement: Self, velocity: Self) -> bool {
-        displacement.magnitude() < PIXEL_SETTLE_DISPLACEMENT
-            && velocity.magnitude() < PIXEL_SETTLE_VELOCITY
+    fn is_settled(displacement: Self, swing: Self) -> bool {
+        displacement.magnitude().hypot(swing.magnitude()) < PIXEL_SETTLE_DISPLACEMENT
     }
 }
 

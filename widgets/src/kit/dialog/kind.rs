@@ -25,6 +25,7 @@ where
             dismiss_on_scrim,
         } = self;
         cx.set_default_style(node, StyleProp::Position(layouting::Position::Absolute));
+        let rect = cx.observe_rect(node);
         cx.set_children(
             node,
             show(
@@ -32,7 +33,7 @@ where
                 move || {
                     let body = content();
                     component(move |cx| {
-                        let cover = WindowCover::track(cx, node);
+                        let cover = WindowCover::track(cx, node, rect);
                         cover.fill(dialog_sheet(body, open, dismiss_on_scrim))
                     })
                 },

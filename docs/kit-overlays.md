@@ -47,7 +47,9 @@ vstack((
 While the dialog is open:
 
 - Focus moves into the card, and Tab and Shift+Tab cycle through the focusable views inside it.
-- Escape sets `open` to false.
+- Shortcuts, clicks and scrolling do not reach the page behind it.
+- Escape sets `open` to false, and focus returns to the view that had it before.
+- Content taller than the window scrolls.
 - A press on the scrim sets `open` to false. Turn that off with `.dismiss_on_scrim(false)` for a dialog the user must answer.
 
 The content closure builds the card's views when the dialog opens. Your buttons close it by setting the same signal to false.
@@ -119,7 +121,7 @@ toast("Copied 3 items").leading_icon(icons::COPY)
 
 ## Context menus
 
-`context_menu(items)` stacks menu rows in a frosted-glass panel. The panel blurs what lies behind it and grows to fit its widest row. The row under the pointer lights up in an accent capsule.
+`context_menu(items)` stacks menu rows in a frosted-glass panel. The panel blurs what lies behind it and grows to fit its widest row. The row under the pointer, or with keyboard focus, lights up in an accent capsule.
 
 ```rust
 context_menu((
@@ -156,7 +158,7 @@ Rows take two options from `MenuRowOptions`:
 
 `context_menu_at(position, items)` opens a `context_menu` where `position` says, above everything in the window. `position` is a `Signal<Option<Point>>` in window coordinates. `Some(point)` opens the menu there and `None` closes it.
 
-The menu sets `position` back to `None` on a press outside it, on Escape and on a click on any of its rows. It flips to the left of or above the point rather than cross the window's edge, and stays inside the window when it fits neither way.
+The menu sets `position` back to `None` on a press outside it, on Escape and on a click on any of its rows. While it is open, the arrow keys and Tab move between its rows and Enter picks one. Focus returns to where it was when the menu closes. The menu flips to the left of or above the point rather than cross the window's edge, and stays inside the window when it fits neither way.
 
 `on_context_menu` reports the click relative to the view it fired on, not the window. Track the pointer in window coordinates with `on_pointer_down` on the root, and open the menu at that point:
 
@@ -195,6 +197,6 @@ Every overlay on this page is part of the window's own surface. A dialog, toolti
 
 An overlay is an ordinary view, so it uses the same theme, the same springs, the same focus rules and the same semantic tree as the rest of the window. Tests find a dialog's buttons with the same `role(..)` queries as any other button, and agents see a menu's rows in `ui_tree`. Mounting an overlay costs a few nodes, and an overlay never waits for the compositor to map a new surface, so it opens on the next frame.
 
-The cost is that an overlay cannot leave the window. A context menu opened near the edge flips inward instead of hanging over the desktop, and a tooltip near the bottom goes above its anchor. In a very small window, a large menu gets clamped. For a surface that has to float outside the window, such as a panel opened from a status bar, use a [layer surface](windows.md) with its own window instead.
+The cost is that an overlay cannot leave the window. A context menu opened near the edge flips inward instead of hanging over the desktop, and a tooltip near the bottom goes above its anchor. A menu taller than the window fills its height and scrolls. For a surface that has to float outside the window, such as a panel opened from a status bar, use a [layer surface](windows.md) with its own window instead.
 
 Driving overlays with signals has a smaller cost too. You own one signal per overlay, and you close a dialog yourself from its buttons. In return, the open state is visible to everything: a test checks `confirm.get(..)`, and a keyboard shortcut elsewhere in the app opens the same dialog by setting the same signal.

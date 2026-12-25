@@ -43,7 +43,6 @@ These still cost something per node, per frame or per surface:
 - Damage is the whole surface. The runtime leaves `SurfaceState::damage` empty and sets no opaque region, so the compositor recomposites the whole window for a hover.
 - A semantic tree rebuild visits every element. With the accessibility bridge running, any frame that sent render ops triggers one, because the bridge asks for the diff after every frame.
 - The Tab order is rebuilt from every element after nodes move, appear or go away.
-- Freeing text and images scans every render node while releases are pending.
 - Blurred shadows use Impeller's mask blur, which costs an offscreen texture and two blur passes per shadow. An analytic shadow shader is planned.
 - Each icon parses its SVG when it mounts. A shared parse cache is planned.
 - Index-based lazy lists (`lazy_index` and the lists built on it) give every item the same height. Variable-height virtualization with measured rows is planned.
@@ -72,7 +71,7 @@ cargo xtask bench --baseline before
 cargo xtask bench --filter hover --sizes 1000 --iterations 50
 ```
 
-`cargo xtask bench` runs `cargo bench -p runtime --bench frame`. It mounts seeded trees inside a scroll view through `InlineApp` with the `RecordingBackend`, so it measures CrownUI's own work and no GPU.
+`cargo xtask bench` runs `cargo bench -p runtime --bench frame`. It mounts seeded trees inside a scroll view through `InlineApp` with a renderer that discards what it is given, so it measures CrownUI's own work and no GPU. Results saved before this renderer was added also include the formatting of recorded frames, so do not compare with them.
 
 - Families: `wide` (one column of rows), `deep` (rows nested 48 levels deep) and `mixed` (seeded random branching and depth). Pick with `--families`.
 - Sizes: 256, 1,000 and 10,000 nodes by default. Pick with `--sizes`.

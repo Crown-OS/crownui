@@ -1,6 +1,8 @@
-use geometry::Size;
-use graphics::TextLayout;
-use impellers::Paragraph;
+use geometry::{Point, Size};
+use graphics::{TextHit, TextLayout};
+use impellers::{Paragraph, TextDirection};
+
+use crate::util::utf16::byte_index;
 
 const ESTIMATED_PARAGRAPH_OVERHEAD_BYTES: usize = 1024;
 const ESTIMATED_BYTES_PER_TEXT_BYTE: usize = 24;
@@ -21,12 +23,15 @@ pub struct ImpellerTextLayout {
 
 impl ImpellerTextLayout {
     /// `width_is_layout_width` reports the paragraph width instead of the widest line, for text
-    /// whose lines are positioned relative to it (centered, trailing, justified or RTL).
+    /// whose lines are positioned relative to it (centered, trailing, justified or RTL). Spaces
+    /// at the end of a line count only when nothing breaks the text, so a caret can follow them.
     pub(crate) fn new(paragraph: Paragraph, text_len: usize, width_is_layout_width: bool) -> Self {
         let line_count = paragraph.get_line_count() as usize;
         let layout_width = paragraph.get_max_width();
         let width = if width_is_layout_width && layout_width.is_finite() {
             layout_width
+        } else if layout_width.is_infinite() {
+            paragraph.get_max_intrinsic_width()
         } else {
             widest_line(&paragraph, line_count)
         };
@@ -96,6 +101,35 @@ impl TextLayout for ImpellerTextLayout {
 
     fn first_baseline(&self) -> f32 {
         self.first_baseline
+    }
+
+    fn hit_test(&self, text: &str, position: Point) -> TextHit {
+        let glyph_at = |x: f32| {
+            self.paragraph
+                .as_ref()?
+                .create_glyph_info_at_paragraph_coordinates(f64::from(x), f64::from(position.y))
+        };
+        let Some(glyph) = glyph_at(position.x) else {
+            return TextHit {
+                cluster: 0..0,
+                trailing: false,
+            };
+        };
+        let start = glyph.get_grapheme_cluster_code_unit_range_begin_utf16();
+        let end = glyph.get_grapheme_cluster_code_unit_range_end_utf16();
+        // A glyph knows its width but not where it stands. The point is in its right half when
+        // half a width further is another glyph, or past the text.
+        let half = glyph.get_grapheme_cluster_bounds().max_x() / 2.0;
+        let further = position.x + half;
+        let right_half = further >= self.max_intrinsic_width
+            || glyph_at(further).is_some_and(|next| {
+                next.get_grapheme_cluster_code_unit_range_begin_utf16() != start
+            });
+        let left_to_right = glyph.get_text_direction() == TextDirection::LTR;
+        TextHit {
+            cluster: byte_index(text, start)..byte_index(text, end),
+            trailing: right_half == left_to_right,
+        }
     }
 
     fn memory_bytes(&self) -> usize {

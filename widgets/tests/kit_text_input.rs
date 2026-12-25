@@ -666,3 +666,77 @@ fn tab_leaves_the_value_alone_when_the_caret_is_not_at_the_end() {
     app.press_key("Tab");
     assert_eq!(echoed(&mut app), "value=[/ho]");
 }
+
+#[test]
+fn focus_comes_back_with_the_window() {
+    let mut app = app("ab", |field| field);
+    app.focus(field());
+    app.deliver(WindowEvent::Focused(false));
+    assert!(app.ui().focused_semantic_id().is_none());
+    app.deliver(WindowEvent::Focused(true));
+    app.deliver(WindowEvent::TextInput(TextInputEvent::Commit("c".into())));
+    assert_eq!(echoed(&mut app), "value=[abc]");
+}
+
+#[test]
+fn a_field_disabled_while_focused_refuses_typing() {
+    let mut app = TestApp::new(component(|cx| {
+        provide_theme(cx, Theme::dark());
+        let value = cx.signal(String::from("ab"));
+        let busy = cx.signal(false);
+        vstack((
+            text_input(value)
+                .disabled(busy)
+                .on_submit(move |cx, _| busy.set(cx, true)),
+            text(bind(move |runtime| {
+                format!("value=[{}]", value.get(runtime))
+            })),
+        ))
+    }));
+    app.focus(field());
+    app.press_key("Enter");
+    app.deliver(WindowEvent::TextInput(TextInputEvent::Commit("c".into())));
+    assert_eq!(echoed(&mut app), "value=[ab]");
+    app.deliver(WindowEvent::KeyDown(input::KeyboardEvent {
+        key: input::Key::Named(input::NamedKey::Backspace),
+        code: input::PhysicalKey(0),
+        text: None,
+        repeat: false,
+        modifiers: input::Modifiers::NONE,
+    }));
+    assert_eq!(echoed(&mut app), "value=[ab]");
+}
+
+#[test]
+fn a_double_click_on_the_right_half_of_a_last_letter_selects_its_word() {
+    let mut app = app("one two", |field| field);
+    let character = widgets::kit::TEXT_SIZE * 0.6;
+    let x = 34.0 + 2.8 * character;
+    click(&mut app, x);
+    click(&mut app, x);
+    app.type_text("1");
+    assert_eq!(echoed(&mut app), "value=[1 two]");
+}
+
+#[test]
+fn a_click_beside_a_selection_counts_from_the_run_it_lands_in() {
+    let mut app = app("abcdef", |field| field);
+    let character = widgets::kit::TEXT_SIZE * 0.6;
+    app.focus(field());
+    app.press_key("Home");
+    app.press_key("ArrowRight");
+    app.press_key("Shift+ArrowRight");
+    app.press_key("Shift+ArrowRight");
+    click(&mut app, 34.0 + 4.2 * character);
+    app.type_text("|");
+    assert_eq!(echoed(&mut app), "value=[abcd|ef]");
+}
+
+#[test]
+fn a_click_on_a_bullet_places_the_caret_at_the_cluster_it_hides() {
+    let mut app = app("\u{1F468}\u{200D}\u{1F469}bc", |field| field.secret());
+    let bullet = widgets::kit::TEXT_SIZE * 0.6;
+    click(&mut app, 34.0 + 0.9 * bullet);
+    app.press_key("x");
+    assert_eq!(echoed(&mut app), "value=[\u{1F468}\u{200D}\u{1F469}xbc]");
+}

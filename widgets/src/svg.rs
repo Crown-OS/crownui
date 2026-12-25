@@ -1,8 +1,12 @@
+use std::sync::Arc;
+
 use geometry::{Color, Point, Size};
 use graphics::{DrawCommand, DrawList, Paint, Path, PathCommand, Stroke, StrokeCap, StrokeJoin};
 use semantics::Role;
 use usvg::tiny_skia_path::PathSegment;
 use view::{Cx, Element, IntoProp, Kind, NodeId, Prop};
+
+use crate::glyph::Glyph;
 
 /// One flattened, absolutely transformed SVG shape.
 #[derive(Debug, Clone, PartialEq)]
@@ -14,7 +18,7 @@ struct SvgShape {
 
 /// A parsed SVG ready to draw at any size.
 #[derive(Debug, Clone, PartialEq)]
-struct SvgPicture {
+pub(crate) struct SvgPicture {
     size: Size,
     shapes: Vec<SvgShape>,
 }
@@ -89,6 +93,17 @@ fn collect(group: &usvg::Group, shapes: &mut Vec<SvgShape>) {
     }
 }
 
+/// Parses `source`, or logs why it cannot be drawn.
+pub(crate) fn picture(source: &str) -> Option<Arc<SvgPicture>> {
+    match parse(source) {
+        Ok(picture) => Some(Arc::new(picture)),
+        Err(error) => {
+            tracing::warn!("CUI0501: invalid SVG: {error}");
+            None
+        }
+    }
+}
+
 fn parse(source: &str) -> Result<SvgPicture, usvg::Error> {
     let tree = usvg::Tree::from_str(source, &usvg::Options::default())?;
     let mut shapes = Vec::new();
@@ -133,9 +148,14 @@ fn draw(picture: &SvgPicture, tint: Option<Color>, size: Size, list: &mut DrawLi
     list.restore();
 }
 
+enum Artwork {
+    Source(String),
+    Glyph(Glyph),
+}
+
 /// The kind behind [`svg`].
 pub struct SvgKind {
-    source: String,
+    artwork: Artwork,
     tint: Option<Prop<Color>>,
 }
 
@@ -143,19 +163,24 @@ impl Kind for SvgKind {
     const NAME: &'static str = "svg";
 
     fn mount(self, cx: &mut Cx, node: NodeId) {
-        mount_svg(cx, node, &self.source, self.tint);
+        let picture = match self.artwork {
+            Artwork::Source(source) => picture(&source),
+            Artwork::Glyph(glyph) => glyph.picture(cx),
+        };
+        mount_picture(cx, node, picture, self.tint);
     }
 }
 
-/// Draws `source` into `node`, tinted by `tint` (re-drawn whenever a signal it reads changes).
-pub(crate) fn mount_svg(cx: &mut Cx, node: NodeId, source: &str, mut tint: Option<Prop<Color>>) {
+/// Draws `picture` into `node`, tinted by `tint` (re-drawn whenever a signal it reads changes).
+pub(crate) fn mount_picture(
+    cx: &mut Cx,
+    node: NodeId,
+    picture: Option<Arc<SvgPicture>>,
+    mut tint: Option<Prop<Color>>,
+) {
     cx.set_role(node, Role::Image);
-    let picture = match parse(source) {
-        Ok(picture) => picture,
-        Err(error) => {
-            tracing::warn!("CUI0501: invalid SVG: {error}");
-            return;
-        }
+    let Some(picture) = picture else {
+        return;
     };
     let natural = picture.size;
     cx.set_default_style(
@@ -186,7 +211,7 @@ pub(crate) fn mount_svg(cx: &mut Cx, node: NodeId, source: &str, mut tint: Optio
 /// Solid fills and strokes are supported; gradients, images and text inside SVGs are skipped.
 pub fn svg(source: impl Into<String>) -> Element<SvgKind> {
     Element::new(SvgKind {
-        source: source.into(),
+        artwork: Artwork::Source(source.into()),
         tint: None,
     })
 }
@@ -195,7 +220,15 @@ pub fn svg(source: impl Into<String>) -> Element<SvgKind> {
 /// icons drawn with `currentColor`.
 pub fn icon(source: impl Into<String>, tint: impl IntoProp<Color>) -> Element<SvgKind> {
     Element::new(SvgKind {
-        source: source.into(),
+        artwork: Artwork::Source(source.into()),
+        tint: Some(tint.into_prop()),
+    })
+}
+
+/// A Lucide glyph drawn in `tint`.
+pub(crate) fn tinted_glyph(glyph: Glyph, tint: impl IntoProp<Color>) -> Element<SvgKind> {
+    Element::new(SvgKind {
+        artwork: Artwork::Glyph(glyph),
         tint: Some(tint.into_prop()),
     })
 }

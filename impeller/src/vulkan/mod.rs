@@ -1,3 +1,4 @@
+mod destroy_order;
 mod driver_select;
 mod loader;
 mod surface;

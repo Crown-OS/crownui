@@ -2,7 +2,7 @@ use std::time::Duration;
 
 use geometry::Size;
 use input::WheelEvent;
-use reactive::{Memo, Signal, Store};
+use reactive::{Memo, ScopeId, Signal, Store};
 use view::{
     Cx, Kind, Listener, NodeId, OverscrollNavigation, OverscrollStep, Prop, StyleProp, Styled, View,
 };
@@ -11,7 +11,11 @@ use super::{
     bubble::bubble,
     state::{Shown, SwipeDirection},
 };
-use crate::{kit::use_theme, stack::vstack, util::shared_prop::shared_prop};
+use crate::{
+    kit::use_theme,
+    stack::vstack,
+    util::{scoped_frame::request_frame_in, shared_prop::shared_prop},
+};
 
 /// A finger scroll that goes quiet for this long without its stop event has ended anyway.
 const SILENCE: Duration = Duration::from_millis(100);
@@ -34,6 +38,7 @@ struct Swipe<F> {
     can_back: Memo<bool>,
     can_forward: Memo<bool>,
     on_navigate: F,
+    scope: ScopeId,
 }
 
 impl<F: Fn(&mut Cx, SwipeDirection) + Copy + 'static> Swipe<F> {
@@ -72,7 +77,7 @@ impl<F: Fn(&mut Cx, SwipeDirection) + Copy + 'static> Swipe<F> {
     }
 
     fn wait(self, cx: &mut Cx, ticket: u64, started: Option<Duration>) {
-        cx.request_animation_frame(move |cx, now| {
+        request_frame_in(cx, self.scope, move |cx, now| {
             if self.generation.with(cx, |current| *current != ticket) {
                 return;
             }
@@ -108,6 +113,7 @@ impl<V: View, F: Fn(&mut Cx, SwipeDirection) + Copy + 'static> Kind for SwipeNav
             can_back: shared_prop(cx, self.can_back),
             can_forward: shared_prop(cx, self.can_forward),
             on_navigate: self.on_navigate,
+            scope: cx.current_scope(),
         };
         cx.add_listener(
             node,

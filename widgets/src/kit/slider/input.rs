@@ -25,6 +25,7 @@ pub(super) fn attach(
     scale: SliderScale,
     size: Signal<Size>,
 ) {
+    let unspent = cx.store(0.0_f32);
     let follow_pointer = move |cx: &mut Cx, x: f32| {
         let width = track_width(size.get(cx));
         if width > 0.0 {
@@ -58,7 +59,14 @@ pub(super) fn attach(
                 WheelDelta::Pixels(pixels) => lines_or_columns(pixels) * WHEEL_PIXEL_SENSITIVITY,
             };
             if steps != 0.0 {
+                event.prevent_default();
                 event.stop_propagation();
+                let steps = unspent.update(cx, |unspent| {
+                    let total = *unspent + steps;
+                    let spent = scale.whole_steps(total);
+                    *unspent = total - spent;
+                    spent
+                });
                 let current = value.get(cx);
                 commit(cx, value, scale.nudged(current, steps));
             }

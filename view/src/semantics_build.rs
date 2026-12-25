@@ -1,43 +1,32 @@
 use geometry::Rect;
 use semantics::{ActionKind, Role, SemanticId, SemanticNode, SemanticTree, States};
 
-use crate::{NodeId, handler::ListenerKind, node::NodeContent, tree::ElementTree};
+use crate::{
+    NodeId,
+    handler::ListenerKind,
+    node::NodeContent,
+    tree::{ElementTree, push_segment},
+};
 
-impl ElementTree {
-    /// Builds the semantic tree: meaningful nodes are kept, plain containers are flattened.
-    pub(crate) fn build_semantics(
-        &self,
-        focused: Option<NodeId>,
-        viewport: Rect,
-    ) -> (Option<SemanticId>, Vec<SemanticNode>) {
-        let Some(root) = self.root() else {
-            return (None, Vec::new());
-        };
-        let mut nodes = Vec::new();
-        let mut root_node = SemanticNode::new(SemanticId(0), Role::Window);
-        root_node.bounds = viewport;
-        root_node.path = "window".into();
-        let mut children = Vec::new();
-        self.collect(root, focused, viewport, &mut nodes, &mut children);
-        root_node.children = children;
-        nodes.push(root_node);
-        (Some(SemanticId(0)), nodes)
-    }
+/// Walks the element tree in reading order and collects its semantic nodes.
+struct SemanticsBuilder<'tree> {
+    tree: &'tree ElementTree,
+    focused: Option<NodeId>,
+    viewport: Rect,
+    nodes: Vec<SemanticNode>,
+    /// Component path of the element being visited.
+    path: String,
+}
 
-    fn collect(
-        &self,
-        id: NodeId,
-        focused: Option<NodeId>,
-        viewport: Rect,
-        out: &mut Vec<SemanticNode>,
-        siblings: &mut Vec<SemanticId>,
-    ) {
-        let Some(element) = self.get(id) else {
+impl SemanticsBuilder<'_> {
+    /// Adds `id`, the child at `index` of its parent, and its descendants; the ids of the topmost
+    /// semantic nodes among them go to `siblings`.
+    fn collect(&mut self, id: NodeId, index: usize, siblings: &mut Vec<SemanticId>) {
+        let Some(element) = self.tree.get(id).filter(|element| element.is_shown()) else {
             return;
         };
-        if element.visual.hidden {
-            return;
-        }
+        let parent_path = self.path.len();
+        push_segment(&mut self.path, element, index);
         let role = element.semantics.role.unwrap_or(element.role);
         let interactive = element.listeners.iter().any(|listener| {
             matches!(
@@ -57,40 +46,27 @@ impl ElementTree {
             || element.semantics.focusable == Some(true)
             || element.style.layout.overflow == layouting::Overflow::Scroll;
         if !meaningful {
-            for child in &element.children {
-                self.collect(*child, focused, viewport, out, siblings);
+            for (index, child) in element.children.iter().enumerate() {
+                self.collect(*child, index, siblings);
             }
+            self.path.truncate(parent_path);
             return;
         }
-        let role = if role == Role::Group && interactive {
-            Role::Button
-        } else {
-            role
-        };
         let mut node = SemanticNode::new(element.semantic_id, role);
-        let named_by_content = interactive || name_from_content(role);
-        node.name = element
-            .semantics
-            .label
-            .clone()
-            .or_else(|| match &element.content {
-                NodeContent::Text(text) => Some(text.text.clone()),
-                _ if named_by_content => self.descendant_text(id),
-                _ => None,
-            });
         node.value = element.semantics.value.clone();
         node.description = element.semantics.description.clone();
         node.bounds = element.geometry.window_rect;
-        node.path = self.path(id);
+        node.path.clone_from(&self.path);
         node.states = States {
-            focused: focused == Some(id),
+            focused: self.focused == Some(id),
             focusable: element.is_focusable(),
             disabled: element.disabled,
             checked: element.semantics.checked,
             expanded: None,
             selected: false,
             secure: element.semantics.secure,
-            offscreen: viewport
+            offscreen: self
+                .viewport
                 .intersection(element.geometry.window_rect)
                 .is_none(),
         };
@@ -114,22 +90,68 @@ impl ElementTree {
             node.actions.push(ActionKind::Scroll);
         }
         node.actions.dedup();
-        let mut children = Vec::new();
+        let descendants = self.nodes.len();
         if !matches!(element.content, NodeContent::Text(_)) && !atomic(role) {
-            for child in &element.children {
-                self.collect(*child, focused, viewport, out, &mut children);
+            for (index, child) in element.children.iter().enumerate() {
+                self.collect(*child, index, &mut node.children);
             }
         }
-        node.children = children;
+        self.path.truncate(parent_path);
+        let holds_controls = role == Role::Group
+            && self.nodes[descendants..]
+                .iter()
+                .any(|descendant| !descendant.actions.is_empty());
+        if role == Role::Group && interactive && !holds_controls {
+            node.role = Role::Button;
+            node.children.clear();
+            self.nodes.truncate(descendants);
+        }
+        let named_by_content = name_from_content(node.role) || (interactive && !holds_controls);
+        node.name = element
+            .semantics
+            .label
+            .clone()
+            .or_else(|| match &element.content {
+                NodeContent::Text(text) => Some(text.text.clone()),
+                _ if named_by_content => self.tree.descendant_text(id),
+                _ => None,
+            });
         siblings.push(node.id);
-        out.push(node);
+        self.nodes.push(node);
+    }
+}
+
+impl ElementTree {
+    /// Builds the semantic tree: meaningful nodes are kept, plain containers are flattened.
+    pub(crate) fn build_semantics(
+        &self,
+        focused: Option<NodeId>,
+        viewport: Rect,
+    ) -> (Option<SemanticId>, Vec<SemanticNode>) {
+        let Some(root) = self.root() else {
+            return (None, Vec::new());
+        };
+        let mut builder = SemanticsBuilder {
+            tree: self,
+            focused,
+            viewport,
+            nodes: Vec::new(),
+            path: String::new(),
+        };
+        let mut window = SemanticNode::new(SemanticId(0), Role::Window);
+        window.bounds = viewport;
+        window.path = "window".into();
+        builder.collect(root, 0, &mut window.children);
+        let mut nodes = builder.nodes;
+        nodes.push(window);
+        (Some(SemanticId(0)), nodes)
     }
 
     fn descendant_text(&self, id: NodeId) -> Option<String> {
         let mut parts = Vec::new();
         let mut stack = vec![id];
         while let Some(current) = stack.pop() {
-            let Some(element) = self.get(current) else {
+            let Some(element) = self.get(current).filter(|element| element.is_shown()) else {
                 continue;
             };
             // A tooltip describes its anchor; its text is not part of the anchor's name.

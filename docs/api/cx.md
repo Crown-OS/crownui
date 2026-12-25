@@ -74,6 +74,8 @@ Also from `Runtime`. App code rarely calls these. Components and tests do.
 - `is_scope_alive` (`fn(&self, ScopeId) -> bool`): Whether a scope has not been disposed.
 - `parent_scope` (`fn(&self, ScopeId) -> Option<ScopeId>`): The parent of a scope.
 - `set_error_boundary` (`fn(&mut self, ScopeId, impl FnMut(&mut Runtime, &ObserverPanic) + 'static)`): Makes a scope receive panics from observers inside it. `error_boundary(..)` is built on this.
+- `structural_effect` (`fn(&mut self, impl FnMut(&mut Runtime) + 'static) -> EffectId`): An effect that runs before the others and pauses the flush, so scopes it gives up are disposed first. `show`, `keyed` and `for_each` are built on it.
+- `drop_pending` (`fn(&mut self)`): Forgets every waiting observer. The view layer uses it to break a rebuild cycle.
 - `take_panics` (`fn(&mut self) -> Vec<ObserverPanic>`): Returns the observer panics no error boundary handled since the last call.
 - `flush` (`fn(&mut self) -> Result<FlushStats, FlushError>`): Runs dirty observers until everything is consistent. The view calls it for you after each event.
 - `has_pending` (`fn(&self) -> bool`): Whether any observer waits to run.
@@ -118,9 +120,13 @@ These take a `NodeId`, which you get inside `Kind::mount` or from `cx.build(..)`
 - `observe_rect` (`fn(&mut self, NodeId) -> Signal<Rect>`): Follows where the node is laid out in the window.
 - `observe_disabled` (`fn(&mut self, NodeId) -> Signal<bool>`): Follows whether the node is disabled by its `.disabled(..)` modifier.
 
+These three signals live as long as the node, whichever component observed it first.
+
 ## Focus and synthetic input
 
 - `request_focus` (`fn(&mut self, NodeId)`): Moves keyboard focus to the node after the current event, or by the end of the frame when no event is being handled, as when a component mounts.
+- `request_focus_without_scrolling` (`fn(&mut self, NodeId)`): Like `request_focus`, but it does not scroll the node into view.
+- `set_modal` (`fn(&mut self, NodeId)`): Makes the node modal while it is mounted, as a dialog or an open menu needs. Events inside it do not bubble out of it. Tab, the arrow keys and shortcuts stay inside it, keys go to it when nothing has focus, and focus returns to where it was once the node is gone. The last node to ask owns the keyboard.
 - `emit_input` (`fn(&mut self, NodeId, impl Into<String>)`): Fires a DOM `input` event on the node after the current handler. Text fields use it.
 - `emit_change` (`fn(&mut self, NodeId, impl Into<String>)`): Fires a DOM `change` event on the node after the current handler.
 - `emit_submit` (`fn(&mut self, NodeId, impl Into<String>)`): Fires a DOM `submit` event on the node after the current handler.

@@ -46,8 +46,8 @@ pub mod ext {
     pub use geometry::Transform;
     pub use graphics::{
         Brush, CreateRenderer, DrawCommand, DrawList, GradientStop, GraphicsBackend, ImageId,
-        Paint, Path, PathCommand, Renderer, Stroke, StrokeCap, StrokeJoin, TextLayout, TextStyle,
-        TextSystem,
+        Paint, Path, PathCommand, Renderer, Stroke, StrokeCap, StrokeJoin, TextHit, TextLayout,
+        TextStyle, TextSystem,
     };
     pub use input::{
         AxisSource, Key, Keybind, KeyboardEvent, Modifiers, NamedKey, PointerButton, PointerEvent,

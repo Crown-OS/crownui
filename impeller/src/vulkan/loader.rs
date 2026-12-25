@@ -5,9 +5,15 @@ use std::{
 
 use ash::vk::{self, Handle};
 
-use super::surface_extents::{
-    is_stale, record_driver_min_images, record_mailbox_support, record_swapchain,
-    swapchain_image_count, swapchain_present_mode, wanted_extent,
+use super::{
+    destroy_order::{
+        REAL_DESTROY_SURFACE, REAL_DESTROY_SWAPCHAIN, destroy_surface_after_its_swapchain,
+        destroy_swapchain_and_held_surface,
+    },
+    surface_extents::{
+        is_stale, record_driver_min_images, record_mailbox_support, record_swapchain,
+        swapchain_image_count, swapchain_present_mode, wanted_extent,
+    },
 };
 use crate::error::InitError;
 
@@ -92,6 +98,20 @@ unsafe fn resolve_proc(
                 std::mem::transmute::<VoidFunction, vk::PFN_vkAcquireNextImageKHR>(real)
             });
             acquire_next_image_unless_stale as *mut c_void
+        }
+        b"vkDestroySurfaceKHR" => {
+            // SAFETY: the loader returned this pointer for exactly this command.
+            REAL_DESTROY_SURFACE.get_or_init(|| unsafe {
+                std::mem::transmute::<VoidFunction, vk::PFN_vkDestroySurfaceKHR>(real)
+            });
+            destroy_surface_after_its_swapchain as *mut c_void
+        }
+        b"vkDestroySwapchainKHR" => {
+            // SAFETY: the loader returned this pointer for exactly this command.
+            REAL_DESTROY_SWAPCHAIN.get_or_init(|| unsafe {
+                std::mem::transmute::<VoidFunction, vk::PFN_vkDestroySwapchainKHR>(real)
+            });
+            destroy_swapchain_and_held_surface as *mut c_void
         }
         _ => real as *mut c_void,
     }

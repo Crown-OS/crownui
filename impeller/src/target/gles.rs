@@ -18,6 +18,7 @@ pub(crate) struct GlesTarget {
     egl: EglWindow,
     native_window: WlEglSurface,
     size: (u32, u32),
+    has_presented: bool,
 }
 
 impl GlesTarget {
@@ -34,6 +35,7 @@ impl GlesTarget {
             egl,
             native_window,
             size: (1, 1),
+            has_presented: false,
         })
     }
 
@@ -57,6 +59,11 @@ impl GlesTarget {
     }
 
     pub(crate) fn present(&mut self, frame: &DisplayList) -> Result<bool, GraphicsError> {
+        // The driver may hold a buffer from before the window had a size, and would present that one.
+        if !self.has_presented {
+            // SAFETY: the native window is live and outlives EGL.
+            unsafe { self.egl.reopen_surface(&self.native_window) }.map_err(frame_error)?;
+        }
         let (width, height) = self.size;
         // SAFETY: the default framebuffer of the current EGL surface is complete and sized by
         // the last resize; the wrapped surface is dropped before swapping.
@@ -73,6 +80,7 @@ impl GlesTarget {
         surface.draw_display_list(frame).map_err(frame_error)?;
         drop(surface);
         self.egl.swap_buffers().map_err(frame_error)?;
+        self.has_presented = true;
         Ok(true)
     }
 }

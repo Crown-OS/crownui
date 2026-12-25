@@ -407,7 +407,7 @@ fn the_checkmark_marks_the_selected_row_and_glides_when_the_selection_moves_whil
 }
 
 #[test]
-fn the_panel_flips_above_a_trigger_with_no_room_below_and_stays_below_when_neither_fits() {
+fn the_panel_opens_on_the_side_of_the_trigger_with_more_room() {
     let tall = |window_height: f32| {
         let mut app = TestApp::with_size(
             component(|cx| {
@@ -428,7 +428,7 @@ fn the_panel_flips_above_a_trigger_with_no_room_below_and_stays_below_when_neith
     let (trigger, panel) = tall(400.0);
     assert_eq!(panel.max_y(), trigger.origin.y - 5.0);
     let (trigger, panel) = tall(100.0);
-    assert_eq!(panel.origin.y, trigger.max_y() + 5.0);
+    assert_eq!((panel.min_y(), panel.max_y()), (0.0, trigger.min_y() - 5.0));
 }
 
 #[test]
@@ -642,4 +642,47 @@ fn the_new_value_rises_only_after_the_old_one_has_mostly_faded() {
         opacity_of(&later, "Remix") > opacity_of(&early, "Remix"),
         "{later}"
     );
+}
+
+const LONG: usize = 100;
+
+fn long_select() -> TestApp {
+    TestApp::with_size(
+        component(|cx| {
+            provide_theme(cx, Theme::dark());
+            let options = cx.signal((0..LONG).map(|index| format!("Option {index}")).collect());
+            let selected = cx.signal(None);
+            vstack(select(options, selected).label(FRAMEWORK)).p(24.0)
+        }),
+        480.0,
+        400.0,
+    )
+}
+
+#[test]
+fn a_panel_longer_than_the_window_ends_inside_it_and_scrolls() {
+    let mut app = long_select();
+    open(&mut app);
+    let panel = app.find(role(Role::List)).bounds;
+    assert!(panel.max_y() <= 400.0, "{panel:?}");
+    app.scroll(role(Role::ListItem).name("Option 1"), 300.0);
+    app.settle();
+    let scrolled = option_bounds(&mut app, "Option 11");
+    assert!(panel.contains(scrolled.center()), "{scrolled:?}");
+}
+
+#[test]
+fn the_keyboard_scrolls_a_long_panel_to_the_row_it_highlights() {
+    let mut app = long_select();
+    app.focus(combo());
+    app.press_key("ArrowDown").press_key("End").settle();
+    let panel = app.find(role(Role::List)).bounds;
+    let last = option_bounds(&mut app, "Option 99");
+    assert!(panel.contains(last.center()), "{last:?} in {panel:?}");
+    app.press_key("Enter").settle();
+    assert_eq!(app.find(combo()).value.as_deref(), Some("Option 99"));
+
+    app.press_key("ArrowDown").settle();
+    let reopened = option_bounds(&mut app, "Option 99");
+    assert!(panel.contains(reopened.center()), "{reopened:?}");
 }

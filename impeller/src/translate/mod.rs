@@ -210,7 +210,8 @@ impl Recorder<'_> {
         else {
             return false;
         };
-        let Some(segments) = segment_textures.get_or_upload(context, path, shape.flattening())
+        let Some(segments) =
+            segment_textures.get_or_upload(context, path, shape.flattening(), shape.max_segments())
         else {
             return false;
         };

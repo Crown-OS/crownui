@@ -39,9 +39,9 @@ window @0,0 0x0
 
 The `Ui` builds the semantic tree from the element tree. It starts with a `Window` node and walks the elements:
 
-- Hidden elements and their subtrees are left out.
+- Hidden and `display_none` elements and their subtrees are left out.
 - A plain container with the `Group` role, no label, no interactive listener, no focus and no scrolling is flattened. Its children attach to its parent. Layout stacks do not clutter the tree.
-- An element with a click, double click, context menu, long press, drag or input listener counts as interactive. A `Group` that is interactive becomes a `Button`.
+- An element with a click, double click, context menu, long press, drag or input listener counts as interactive. A `Group` that is interactive becomes a `Button`, unless it holds controls of its own, such as a list with a context menu. Then it stays a `Group` without a name, and the controls stay in the tree.
 - The name comes from `.label(..)` when set, from the element's own text, or, for interactive and named roles, from the text inside it.
 - Actions come from the listeners. A focusable node also gets `Focus`, and a scroll container gets `Scroll`.
 - A node is `offscreen` when its bounds do not touch the window.
@@ -138,7 +138,7 @@ insta::assert_snapshot!(app.snapshot());
 
 Building the semantic tree walks every element, so it runs on demand. Any frame that sends render ops marks the tree stale. It is rebuilt the next time something reads it: `semantic_tree()`, `take_semantic_diff()` or `perform`. When layout moves nodes, the `Ui` patches their bounds in place with `SemanticTree::update_bounds`. That patch only spares a rebuild in a frame that sends no render ops. A scroll sends the new offset as a render op, so the next reader rebuilds the tree anyway.
 
-A rebuild compares the new tree with the old one and keeps a `SemanticDiff` of updated and removed nodes. The accessibility bridge sends only that diff to AccessKit.
+A rebuild compares the new tree with the old one. `take_semantic_diff()` returns every node that was updated or removed since the last call, however many rebuilds and scrolls happened in between, as a `SemanticDiff`. The accessibility bridge sends only that diff to AccessKit, and reads nothing while no assistive technology listens.
 
 ## The consumers
 
@@ -148,7 +148,7 @@ With the `accessibility` feature, which is on by default, and `AppConfig::access
 
 ### AI agents
 
-With the `mcp` feature and `AppConfig::mcp(true)`, each window starts an MCP server on `$XDG_RUNTIME_DIR/crownui/<app>-<pid>.sock`, reachable only by the same user. When the compositor offers an agent access protocol, the runtime asks it first through `Platform::request_agent_access`, and the server starts only after the user grants access. Without that protocol it starts right away. The server offers the tree as the `ui://tree` and `ui://tree.json` resources and as tools:
+With the `mcp` feature and `AppConfig::mcp(true)`, each window starts an MCP server on `$XDG_RUNTIME_DIR/crownui/<app>-<pid>.sock`, reachable only by the same user. More windows with the same title use `<app>-2-<pid>.sock`, `<app>-3-<pid>.sock` and so on. When the compositor offers an agent access protocol, the runtime asks it first through `Platform::request_agent_access`, and the server starts only after the user grants access. Without that protocol it starts right away. The server offers the tree as the `ui://tree` and `ui://tree.json` resources and as tools:
 
 - `ui_tree` returns the tree as text.
 - `ui_query { role, name, text }` finds nodes.

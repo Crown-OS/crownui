@@ -2,8 +2,12 @@ use std::time::Duration;
 
 use windowing::FrameTiming;
 
-/// The times frames are sampled at: one display refresh apart while frame callbacks come back
-/// to back, so motion advances by the same step each frame however late the thread wakes for it.
+/// A frame this many refreshes after the previous one starts a new pace instead of keeping it.
+const MAX_REFRESHES_PER_FRAME: u32 = 4;
+
+/// The times frames are sampled at: whole display refreshes apart while frame callbacks keep
+/// coming, so motion advances by the time each frame stays on screen however late the thread
+/// wakes for it.
 #[derive(Debug, Default)]
 pub(crate) struct FrameClock {
     /// The time of the last frame that waited for its callback.
@@ -12,18 +16,32 @@ pub(crate) struct FrameClock {
 }
 
 impl FrameClock {
-    /// The time to sample the frame woken at `woke` with: the previous frame's time plus the
-    /// refresh while that is within half a refresh of `woke`, otherwise `woke` itself. A frame
+    /// The time to sample the frame woken at `woke` with: the previous frame's time plus one
+    /// refresh while that is within half a refresh of `woke`, or plus the few refreshes that a
+    /// slow frame took while that is within a quarter of one, otherwise `woke` itself. A frame
     /// that did not wait for its callback, as the first after a pause does, is not in step with
     /// the display, so it keeps its own time and does not set the pace. Times never go back.
     pub(crate) fn next(&mut self, woke: Duration, timing: FrameTiming) -> Duration {
         let predicted = self
             .paced
             .zip(timing.refresh)
-            .filter(|_| timing.waited)
-            .map(|(paced, refresh)| (paced + refresh, refresh));
+            .filter(|(_, refresh)| timing.waited && !refresh.is_zero())
+            .and_then(|(paced, refresh)| {
+                let refreshes = woke
+                    .saturating_sub(paced)
+                    .div_duration_f32(refresh)
+                    .round()
+                    .max(1.0) as u32;
+                let tolerance = if refreshes == 1 {
+                    refresh / 2
+                } else {
+                    refresh / 4
+                };
+                (refreshes <= MAX_REFRESHES_PER_FRAME)
+                    .then(|| (paced + refresh * refreshes, tolerance))
+            });
         let time = match predicted {
-            Some((predicted, refresh)) if predicted.abs_diff(woke) < refresh / 2 => predicted,
+            Some((predicted, tolerance)) if predicted.abs_diff(woke) < tolerance => predicted,
             _ => woke,
         }
         .max(self.latest);
@@ -69,6 +87,18 @@ mod tests {
         let late = ms(100.0) + REFRESH * 2;
         assert_eq!(clock.next(late, timing(true)), late);
         assert_eq!(clock.next(ms(900.0), timing(true)), ms(900.0));
+    }
+
+    #[test]
+    fn frames_that_take_two_refreshes_advance_by_exactly_two() {
+        let mut clock = FrameClock::default();
+        let first = clock.next(ms(100.0), timing(true));
+        let second = clock.next(first + REFRESH * 2 + ms(1.2), timing(true));
+        let third = clock.next(first + REFRESH * 4 + ms(0.2), timing(true));
+        let fourth = clock.next(first + REFRESH * 5 + ms(1.0), timing(true));
+        assert_eq!(second - first, REFRESH * 2);
+        assert_eq!(third - second, REFRESH * 2);
+        assert_eq!(fourth - third, REFRESH);
     }
 
     #[test]

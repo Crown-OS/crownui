@@ -11,7 +11,7 @@ use super::{
     ClearButton, FieldShape,
     chrome::mount_chrome,
     content::{Content, ContentInput, mount_content},
-    editor::{Editor, fraction_along},
+    editor::Editor,
     metrics::{
         CLEAR_GAP, CLEAR_ICON, DEFAULT_WIDTH, FIELD_HEIGHT, H_PADDING, ICON_STROKE, LEADING_GAP,
         LEADING_ICON,
@@ -202,13 +202,10 @@ impl Kind for TextInputKind {
         }
         cx.adopt_children(node, layers);
 
-        let Content {
-            row_size, scroll, ..
-        } = content;
-        let fraction_of = move |cx: &mut Cx, position: Point| {
-            let content_width = row_size.get(cx).width;
-            let scroll = scroll.get(cx);
-            fraction_along(position, inset_left, scroll, content_width)
+        let Content { drawn, scroll, .. } = content;
+        let hit_at = move |cx: &mut Cx, position: Point| {
+            let x = position.x - inset_left + scroll.get(cx);
+            drawn.hit_test(cx, x)
         };
         cx.add_listener(
             node,
@@ -231,23 +228,23 @@ impl Kind for TextInputKind {
                 if in_clear_button && filled {
                     editor.clear(cx);
                 } else {
-                    let fraction = fraction_of(cx, event.position);
-                    editor.place_caret(cx, fraction, event.count);
+                    let hit = hit_at(cx, event.position);
+                    editor.place_caret(cx, &hit, event.count);
                 }
             })),
         );
         cx.add_listener(
             node,
             Listener::DragStart(Box::new(move |cx, event| {
-                let fraction = fraction_of(cx, event.position);
-                editor.place_caret(cx, fraction, 1);
+                let hit = hit_at(cx, event.position);
+                editor.place_caret(cx, &hit, 1);
             })),
         );
         cx.add_listener(
             node,
             Listener::Drag(Box::new(move |cx, event| {
-                let fraction = fraction_of(cx, event.position);
-                editor.drag_to(cx, fraction);
+                let hit = hit_at(cx, event.position);
+                editor.drag_to(cx, &hit);
             })),
         );
     }

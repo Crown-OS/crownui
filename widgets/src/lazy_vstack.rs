@@ -1,9 +1,9 @@
 use std::hash::Hash;
 
 use reactive::Signal;
-use view::{Cx, Element, Kind, Listeners, NodeId, Styled, View, Viewport, lazy_for_each};
+use view::{Cx, Element, Kind, NodeId, ScrollHandle, Styled, View, Viewport, lazy_for_each};
 
-use crate::scroll_view::scroll_view;
+use crate::{scroll_options::ScrollOptions, scroll_view::scroll_view};
 
 /// The kind behind [`lazy_vstack`].
 pub struct LazyVStackKind<T, K, F> {
@@ -23,15 +23,18 @@ where
     const NAME: &'static str = "lazy_vstack";
 
     fn mount(self, cx: &mut Cx, node: NodeId) {
+        let handle = ScrollHandle::new(cx);
         let offset = cx.signal(0.0_f32);
+        cx.effect(move |runtime| {
+            let scrolled = handle.offset().get(runtime).y;
+            offset.set(runtime, scrolled);
+        });
         let viewport = Viewport {
             offset,
             size: cx.observe_size(node),
         };
         let list = lazy_for_each(self.items, self.key, self.row_height, viewport, self.row);
-        let scroller = scroll_view(list)
-            .grow(1.0)
-            .on_scroll(move |cx, event| offset.set(cx, event.offset.y));
+        let scroller = scroll_view(list).scroll_handle(handle).grow(1.0);
         cx.set_default_style(
             node,
             view::StyleProp::FlexDirection(layouting::FlexDirection::Column),

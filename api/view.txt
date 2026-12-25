@@ -137,6 +137,7 @@ pub view::RenderContent::None
 pub view::RenderContent::Text
 pub view::RenderContent::Text::layout: graphics::text::TextLayoutId
 pub view::RenderContent::Text::origin: geometry::point::Point
+pub view::RenderContent::Text::size: geometry::size::Size
 pub enum view::RenderOp
 pub view::RenderOp::Content(view::NodeKey, view::RenderContent)
 pub view::RenderOp::Frame(view::NodeKey, geometry::rect::Rect, core::option::Option<motion::curve::Transaction>)
@@ -285,6 +286,7 @@ pub fn view::Cx::register_image(&mut self, u32, u32, alloc::vec::Vec<u8>) -> gra
 pub fn view::Cx::release_image(&mut self, graphics::draw_list::ImageId)
 pub fn view::Cx::release_image_on_cleanup(&mut self, graphics::draw_list::ImageId)
 pub fn view::Cx::request_focus(&mut self, view::NodeId)
+pub fn view::Cx::request_focus_without_scrolling(&mut self, view::NodeId)
 pub fn view::Cx::scale_factor(&self) -> reactive::handles::Signal<f32>
 pub fn view::Cx::set_canvas(&mut self, view::NodeId, impl core::ops::function::FnMut(&mut reactive::runtime::Runtime, geometry::size::Size, &mut graphics::draw_list::DrawList) + 'static)
 pub fn view::Cx::set_checked(&mut self, view::NodeId, core::option::Option<bool>)
@@ -295,6 +297,7 @@ pub fn view::Cx::set_image(&mut self, view::NodeId, graphics::draw_list::ImageId
 pub fn view::Cx::set_keyboard_interactivity(&mut self, windowing::layer::KeyboardInteractivity)
 pub fn view::Cx::set_layer_exclusive_zone(&mut self, i32)
 pub fn view::Cx::set_layer_height(&mut self, windowing::layer::LayerExtent)
+pub fn view::Cx::set_modal(&mut self, view::NodeId)
 pub fn view::Cx::set_role(&mut self, view::NodeId, semantics::node::Role)
 pub fn view::Cx::set_text(&mut self, view::NodeId, impl view::IntoProp<alloc::string::String>)
 pub fn view::Cx::start_drag(&mut self, windowing::drag::DragSource, impl core::ops::function::FnOnce(&mut view::Cx, windowing::drag::DragOutcome) + 'static) -> bool
@@ -308,6 +311,9 @@ pub fn view::Cx::toggle_maximize_window(&mut self)
 impl view::Cx
 pub fn view::Cx::close_window(&mut self)
 pub fn view::Cx::on_close_requested(&mut self, impl core::ops::function::FnMut(&mut view::Cx, &mut view::Event<()>) + 'static)
+impl view::Cx
+pub fn view::Cx::hit_test_text(&self, view::NodeId, geometry::point::Point) -> core::option::Option<graphics::text_hit::TextHit>
+pub fn view::Cx::keep_text_layout(&mut self, view::NodeId)
 impl view::Cx
 pub fn view::Cx::image_stream(&mut self) -> view::ImageStream
 impl view::Cx
@@ -682,7 +688,6 @@ pub fn view::Ui::complete_task(&mut self, view::TaskId, alloc::boxed::Box<(dyn c
 pub fn view::Ui::cx(&mut self) -> &mut view::Cx
 pub fn view::Ui::focused_semantic_id(&self) -> core::option::Option<semantics::node::SemanticId>
 pub fn view::Ui::handle_event(&mut self, &windowing::event::WindowEvent)
-pub fn view::Ui::has_active_pointers(&self) -> bool
 pub fn view::Ui::idle_inhibit_request(&self) -> bool
 pub fn view::Ui::inspect_layout(&self) -> inspect::LayoutSnapshot
 pub fn view::Ui::inspect_signals(&self) -> inspect::SignalGraphSnapshot
@@ -694,6 +699,7 @@ pub fn view::Ui::new(impl view::View) -> Self
 pub fn view::Ui::node_count(&self) -> usize
 pub fn view::Ui::pending_tasks(&self) -> usize
 pub fn view::Ui::perform(&mut self, semantics::node::SemanticId, &semantics::action::UiAction) -> core::result::Result<(), view::ActionError>
+pub fn view::Ui::poll_long_press(&mut self, core::time::Duration) -> bool
 pub fn view::Ui::run_animation_frames(&mut self, core::time::Duration)
 pub fn view::Ui::semantic_tree(&mut self) -> &semantics::tree::SemanticTree
 pub fn view::Ui::set_color_scheme(&mut self, view::ColorScheme)

@@ -5,6 +5,7 @@ mod error;
 mod handles;
 mod runtime;
 mod scope;
+mod util;
 
 pub use error::{FlushError, ObserverPanic};
 pub use handles::{EffectId, Memo, Signal, Store};

@@ -1,16 +1,20 @@
 use geometry::Vector;
 use semantics::Role;
-use view::{Cx, Element, Kind, Listener, NodeId, Styled, bind, show};
+use view::{
+    Cx, Element, ItemLayout, Kind, Listener, NodeId, Semantic, Styled, bind, lazy_index, show,
+};
 
 use super::{handles::SelectHandles, metrics::*, row::option_row};
 use crate::{
     kit::{INTER_FAMILY, TEXT_SIZE, icon::tinted_icon, icons, use_theme},
+    scroll_options::ScrollOptions,
+    scroll_view::scroll_view,
     stack::vstack,
     util::{glass::glass_surface, spring, themed::themed},
 };
 
 const PILL_WIDTH: f32 = TRIGGER_WIDTH - PANEL_PADDING * 2.0;
-const CHECK_X: f32 = TRIGGER_WIDTH - PANEL_PADDING - ROW_H_PADDING - CHECK_BOX;
+const CHECK_X: f32 = PILL_WIDTH - ROW_H_PADDING - CHECK_BOX;
 const CHECK_Y: f32 = (ROW_HEIGHT - CHECK_BOX) / 2.0;
 
 fn highlight_pill(
@@ -32,10 +36,7 @@ fn highlight_pill(
             if let Some(row) = handles.highlighted.get(runtime) {
                 resting_row = row;
             }
-            Vector::new(
-                PANEL_PADDING,
-                PANEL_PADDING + resting_row as f32 * ROW_HEIGHT,
-            )
+            Vector::new(0.0, resting_row as f32 * ROW_HEIGHT)
         }))
         .transition(spring::snappy())
         .enter(|style| style.opacity(0.0))
@@ -68,7 +69,7 @@ fn checkmark(
         .hidden(bind(move |runtime| row(runtime).is_none()))
         .translate(bind(move |runtime| {
             let row = row(runtime).unwrap_or(0);
-            Vector::new(CHECK_X, PANEL_PADDING + row as f32 * ROW_HEIGHT + CHECK_Y)
+            Vector::new(CHECK_X, row as f32 * ROW_HEIGHT + CHECK_Y)
         }))
         .transition(spring::snappy())
 }
@@ -107,16 +108,26 @@ impl Kind for SelectPanelKind {
         .absolute()
         .left(0.0)
         .top(0.0);
-        let options = handles.options.with_untracked(cx, Clone::clone);
-        let rows: Vec<NodeId> = options
-            .into_iter()
-            .enumerate()
-            .map(|(index, label)| cx.build(option_row(label, index, handles)))
-            .collect();
-        let mut children = vec![cx.build(plate), cx.build(pill)];
-        children.extend(rows);
-        children.push(cx.build(checkmark(theme, handles)));
-        cx.adopt_children(node, children);
+        let option_count = handles.option_count(cx);
+        let (count, revision) = (cx.signal(option_count), cx.signal(0));
+        let scroll = handles.popup.scroll();
+        let rows = lazy_index(
+            count,
+            revision,
+            ItemLayout::rows(ROW_HEIGHT),
+            scroll,
+            move |cx, index| {
+                let label = handles
+                    .options
+                    .with_untracked(cx, |options| options.get(index).cloned());
+                option_row(label.unwrap_or_default(), index, handles)
+            },
+        )
+        .role(Role::Group);
+        let rows = scroll_view(vstack((pill, rows, checkmark(theme, handles))).relative())
+            .scroll_handle(scroll)
+            .h(bind(move |runtime| handles.popup.rows_height(runtime)));
+        cx.set_children(node, (plate, rows));
     }
 }
 

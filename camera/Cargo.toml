@@ -15,7 +15,7 @@ rustix = { version = "1", features = ["time"] }
 thiserror = { workspace = true }
 tokio = { workspace = true }
 tracing = { workspace = true }
-turbojpeg = { version = "1.5", default-features = false, features = ["pkg-config"] }
+turbojpeg = { version = "1.6", default-features = false, features = ["pkg-config"] }
 
 [dev-dependencies]
 crossbeam-channel = { workspace = true }

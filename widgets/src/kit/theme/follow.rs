@@ -19,7 +19,10 @@ fn follow_config(cx: &mut Cx, theme: Signal<Theme>, mut watch: SectionWatch<Them
         (watch, settings)
     };
     cx.spawn(next_change, move |cx, (watch, settings)| {
-        theme.set(cx, Theme::from_settings(&settings));
+        let next = Theme::from_settings(&settings);
+        if theme.with_untracked(cx, |current| *current != next) {
+            theme.set(cx, next);
+        }
         follow_config(cx, theme, watch);
     });
 }

@@ -1,11 +1,13 @@
-use geometry::Point;
+use std::ops::Range;
+
+use graphics::TextHit;
 use input::{Key, KeyboardEvent, NamedKey, TextInputEvent};
 use reactive::{Runtime, Signal};
 use view::{Cx, Event, NodeId};
 
 use crate::util::{
     mask::mask,
-    text_edit::{Motion, Selection, boundary_at_fraction, single_line, word_range_at},
+    text_edit::{Motion, Selection, single_line, word_range_at},
 };
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -31,14 +33,20 @@ impl Editor {
         self.value.with(runtime, |text| selection.clamped(text))
     }
 
+    /// The bytes of the value that `segment` draws.
+    pub(super) fn segment_range(self, runtime: &mut Runtime, segment: Segment) -> Range<usize> {
+        let selected = self.selection_now(runtime).range();
+        match segment {
+            Segment::Before => 0..selected.start,
+            Segment::Selected => selected,
+            Segment::After => selected.end..self.value.with(runtime, String::len),
+        }
+    }
+
     pub(super) fn segment(self, runtime: &mut Runtime, segment: Segment) -> String {
-        let range = self.selection_now(runtime).range();
+        let range = self.segment_range(runtime, segment);
         self.value.with(runtime, |text| {
-            let part = match segment {
-                Segment::Before => &text[..range.start],
-                Segment::Selected => &text[range],
-                Segment::After => &text[range.end..],
-            };
+            let part = &text[range];
             if self.secret {
                 mask(part)
             } else {
@@ -225,36 +233,24 @@ impl Editor {
         true
     }
 
-    pub(super) fn place_caret(self, cx: &mut Cx, fraction: f32, clicks: u32) {
-        let next = self.value.with(cx, |text| {
-            let index = boundary_at_fraction(text, fraction);
-            match clicks {
-                1 => Selection::at(index),
-                2 => {
-                    let word = word_range_at(text, index);
-                    Selection {
-                        anchor: word.start,
-                        caret: word.end,
-                    }
+    pub(super) fn place_caret(self, cx: &mut Cx, hit: &TextHit, clicks: u32) {
+        let next = self.value.with(cx, |text| match clicks {
+            1 => Selection::at(hit.caret()),
+            2 => {
+                let word = word_range_at(text, hit.cluster.start);
+                Selection {
+                    anchor: word.start,
+                    caret: word.end,
                 }
-                _ => Selection::all(text),
             }
+            _ => Selection::all(text),
         });
         self.selection.set(cx, next);
     }
 
-    pub(super) fn drag_to(self, cx: &mut Cx, fraction: f32) {
+    pub(super) fn drag_to(self, cx: &mut Cx, hit: &TextHit) {
         let anchor = self.selection_now(cx).anchor;
-        let caret = self
-            .value
-            .with(cx, |text| boundary_at_fraction(text, fraction));
+        let caret = hit.caret();
         self.selection.set(cx, Selection { anchor, caret });
     }
-}
-
-pub(super) fn fraction_along(position: Point, inset: f32, scroll: f32, content_width: f32) -> f32 {
-    if content_width <= 0.0 {
-        return 0.0;
-    }
-    (position.x - inset + scroll) / content_width
 }

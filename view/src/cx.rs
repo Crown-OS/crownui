@@ -15,9 +15,10 @@ use crate::{
     close_requests::CloseRequests,
     color_scheme::ColorScheme,
     element::Kind,
+    focus_request::FocusRequest,
     handler::{Dispatchable, Listener, ListenerKind},
     modifier::{Modifier, SemanticProp, Variant, VariantProp},
-    node::{CanvasContent, ElementNode, NodeContent, TextContent},
+    node::{CanvasContent, ElementNode, HitTesting, NodeContent, TextContent},
     prop::{IntoProp, Prop},
     style::TextOverrides,
     style_prop::StyleProp,
@@ -25,6 +26,10 @@ use crate::{
     tree::ElementTree,
     view::ViewSeq,
 };
+
+/// Rounds of flushing and rebuilding after which the views are taken for a cycle. Views that open
+/// one another need one round each.
+const MAX_REBUILD_ROUNDS: usize = 256;
 
 /// A deferred change produced by reactive effects and applied to the tree after each flush.
 pub(crate) enum Command {
@@ -51,7 +56,7 @@ pub struct Cx {
     pub(crate) frame_transaction: Option<Transaction>,
     pub(crate) color_scheme: Signal<ColorScheme>,
     pub(crate) tasks: Tasks,
-    pub(crate) focus_request: Option<NodeId>,
+    pub(crate) focus_request: Option<FocusRequest>,
     pub(crate) deferred: Vec<(NodeId, Dispatchable)>,
     pub(crate) image_uploads: Vec<ImageUpload>,
     pub(crate) image_releases: Vec<graphics::ImageId>,
@@ -227,7 +232,19 @@ impl Cx {
     /// Moves keyboard focus to `node` after the current event, or by the end of the frame when
     /// no event is being handled, as when a component mounts.
     pub fn request_focus(&mut self, node: NodeId) {
-        self.focus_request = Some(node);
+        self.focus_request = Some(FocusRequest {
+            node,
+            scrolls: true,
+        });
+    }
+
+    /// Like [`request_focus`](Self::request_focus), but leaves every scroll position alone, as
+    /// a dialog that is taller than the window needs to open at its top.
+    pub fn request_focus_without_scrolling(&mut self, node: NodeId) {
+        self.focus_request = Some(FocusRequest {
+            node,
+            scrolls: false,
+        });
     }
 
     /// Puts `text` on the system clipboard.
@@ -350,9 +367,15 @@ impl Cx {
         self.tree.set_children(node, built);
     }
 
-    /// Makes already-built nodes `node`'s children.
+    /// Makes already-built nodes `node`'s children. Adopting the children it has costs no layout.
     pub fn adopt_children(&mut self, node: NodeId, children: Vec<NodeId>) {
-        self.tree.set_children(node, children);
+        let has_them = self
+            .tree
+            .get(node)
+            .is_some_and(|element| element.children == children);
+        if !has_them {
+            self.tree.set_children(node, children);
+        }
     }
 
     /// Binds a style property of `node` to signals, as a kind's default.
@@ -392,12 +415,19 @@ impl Cx {
         self.set_checked(node, first);
     }
 
+    /// Creates a signal that lives as long as `node`, whichever component asked for it first.
+    fn signal_of_node<T: 'static>(&mut self, node: NodeId, value: T) -> Signal<T> {
+        let scope = self.scope_of(node).unwrap_or(self.current_scope());
+        self.runtime
+            .with_scope(scope, |runtime| runtime.signal(value))
+    }
+
     /// A signal that follows `node`'s laid-out size (updated after every layout pass).
     pub fn observe_size(&mut self, node: NodeId) -> Signal<Size> {
         if let Some(existing) = self.tree.get(node).and_then(|element| element.size_signal) {
             return existing;
         }
-        let signal = self.runtime.signal(Size::ZERO);
+        let signal = self.signal_of_node(node, Size::ZERO);
         if let Some(element) = self.tree.get_mut(node) {
             element.size_signal = Some(signal);
         }
@@ -414,7 +444,7 @@ impl Cx {
             .get(node)
             .map(|element| element.geometry.window_rect)
             .unwrap_or_default();
-        let signal = self.runtime.signal(initial);
+        let signal = self.signal_of_node(node, initial);
         if let Some(element) = self.tree.get_mut(node) {
             element.rect_signal = Some(signal);
         }
@@ -431,7 +461,7 @@ impl Cx {
             return existing;
         }
         let initial = self.tree.get(node).is_some_and(|element| element.disabled);
-        let signal = self.runtime.signal(initial);
+        let signal = self.signal_of_node(node, initial);
         if let Some(element) = self.tree.get_mut(node) {
             element.disabled_signal = Some(signal);
         }
@@ -489,7 +519,9 @@ impl Cx {
             element.content = NodeContent::Text(TextContent {
                 text: initial,
                 layout: None,
+                drawn_size: Size::ZERO,
                 measured: None,
+                hit_testing: HitTesting::Off,
             });
             element.dirty.measure = true;
             element.dirty.content = true;
@@ -735,17 +767,40 @@ impl Cx {
             return;
         };
         let previous_offset = element.style.visual.content_offset;
-        prop.apply(&mut element.style);
+        let changed = if impact.text {
+            let previous = element.style.text.clone();
+            prop.apply(&mut element.style);
+            previous != element.style.text
+        } else if impact.layout {
+            let previous = element.style.layout.clone();
+            prop.apply(&mut element.style);
+            previous != element.style.layout
+        } else {
+            prop.apply(&mut element.style);
+            true
+        };
+        if !changed {
+            return;
+        }
         let has_material = element.style.material.is_some();
         let offset = element.style.visual.content_offset;
         if impact.layout {
             element.dirty.style = true;
+        }
+        let pads_text = matches!(prop, StyleProp::Padding(..))
+            && matches!(element.content, NodeContent::Text(_));
+        if pads_text {
+            element.dirty.measure = true;
+            element.dirty.content = true;
         }
         if impact.text {
             element.text = element.style.text.clone();
         }
         if impact.layout {
             self.tree.mark_layout(node);
+        }
+        if pads_text {
+            self.tree.mark_render(node);
         }
         if offset != previous_offset {
             let delta = Vector::new(previous_offset.x - offset.x, previous_offset.y - offset.y);
@@ -858,20 +913,26 @@ impl Cx {
         }
     }
 
-    /// Applies every queued command until effects stop producing new ones.
+    /// Applies every queued command until effects stop producing new ones, or until views have
+    /// kept rebuilding for [`MAX_REBUILD_ROUNDS`].
     pub(crate) fn apply_pending(&mut self) {
-        loop {
+        for _ in 0..MAX_REBUILD_ROUNDS {
             if let Err(error) = self.runtime.flush() {
                 tracing::error!("{error}");
             }
             let commands = self.commands.update(&mut self.runtime, std::mem::take);
-            if commands.is_empty() {
-                break;
+            if commands.is_empty() && !self.runtime.has_pending() {
+                return;
             }
             for command in commands {
                 self.apply_command(command);
             }
         }
+        tracing::error!(
+            "CUI0002: rebuild cycle: still rebuilding after {MAX_REBUILD_ROUNDS} rounds \
+             (a view writes a signal that its own `show`, `keyed` or `for_each` reads)"
+        );
+        self.runtime.drop_pending();
     }
 
     fn apply_command(&mut self, command: Command) {

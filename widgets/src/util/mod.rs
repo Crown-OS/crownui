@@ -12,6 +12,7 @@ pub(crate) mod mask;
 pub(crate) mod physical_key;
 pub(crate) mod prop_value;
 pub(crate) mod row_navigation;
+pub(crate) mod scoped_frame;
 pub(crate) mod shared_prop;
 pub(crate) mod spring;
 pub(crate) mod spring_value;

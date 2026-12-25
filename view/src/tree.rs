@@ -1,3 +1,5 @@
+use std::fmt::Write;
+
 use geometry::{Point, Vector};
 use graphics::TextLayoutId;
 use input::{Key, Keybind, KeyboardEvent};
@@ -8,6 +10,7 @@ use smallvec::SmallVec;
 use crate::{
     PointerEvents,
     dirty::DirtyQueues,
+    modal::Modal,
     node::{ElementNode, NodeContent, NodeId},
 };
 
@@ -24,7 +27,9 @@ pub(crate) struct RemovedNode {
 /// Every mounted element, owned by the context.
 #[derive(Default)]
 pub struct ElementTree {
-    nodes: SlotMap<NodeId, ElementNode>,
+    /// Boxed, because a slot map never gives slots back: a closed page keeps one pointer per
+    /// element instead of the element.
+    nodes: SlotMap<NodeId, Box<ElementNode>>,
     root: Option<NodeId>,
     removed: Vec<RemovedNode>,
     pub(crate) queues: DirtyQueues,
@@ -32,10 +37,14 @@ pub struct ElementTree {
     pub(crate) material_nodes: Vec<NodeId>,
     /// Nodes by their shortcut, letters lowercased, so a key press finds its target directly.
     shortcuts: FxHashMap<Keybind, SmallVec<[NodeId; 1]>>,
+    /// Nodes that own the keyboard, the one on top last.
+    pub(crate) modals: Vec<Modal>,
     /// Nodes painted in the top layer, hit-tested before everything else.
     top_layer_nodes: Vec<NodeId>,
     /// Nodes whose window rect moved outside a layout pass (scrolling), for semantics to follow.
     pub(crate) moved_outside_layout: Vec<NodeId>,
+    /// The ones among them whose rect an app observes.
+    pub(crate) observed_outside_layout: Vec<NodeId>,
     /// Nodes visited while translating scrolled subtrees since the counters were last taken.
     pub(crate) scroll_visits: u32,
 }
@@ -51,9 +60,23 @@ fn shortcut_key(keybind: Keybind) -> Keybind {
     }
 }
 
+/// Adds `element`, the child at `index` of the last node in `path`, to a component path.
+pub(crate) fn push_segment(path: &mut String, element: &ElementNode, index: usize) {
+    if !path.is_empty() {
+        path.push_str(" > ");
+    }
+    path.push_str(element.name);
+    // Writing to a `String` cannot fail.
+    let _ = match element.key {
+        Some(key) => write!(path, "[#{key}]"),
+        None if index > 0 => write!(path, "[{index}]"),
+        None => Ok(()),
+    };
+}
+
 impl ElementTree {
     pub(crate) fn insert(&mut self, node: ElementNode) -> NodeId {
-        let id = self.nodes.insert(node);
+        let id = self.nodes.insert(Box::new(node));
         self.mark_layout(id);
         self.mark_render(id);
         id
@@ -107,6 +130,9 @@ impl ElementTree {
             element.geometry.window_rect = element.geometry.window_rect.translate(delta);
             element.subtree_rect = element.subtree_rect.translate(delta);
             stack.extend(element.children.iter().copied());
+            if element.rect_signal.is_some() {
+                self.observed_outside_layout.push(id);
+            }
             self.moved_outside_layout.push(id);
         }
         if !clips {
@@ -158,12 +184,13 @@ impl ElementTree {
             modifiers: event.modifiers,
         });
         self.shortcuts.get(&pressed)?.iter().copied().find(|node| {
-            self.nodes.get(*node).is_some_and(|element| {
-                !element.disabled
-                    && element
-                        .shortcut
-                        .is_some_and(|keybind| keybind.matches(event))
-            })
+            self.takes_keys(*node)
+                && self.nodes.get(*node).is_some_and(|element| {
+                    !element.disabled
+                        && element
+                            .shortcut
+                            .is_some_and(|keybind| keybind.matches(event))
+                })
         })
     }
 
@@ -190,11 +217,11 @@ impl ElementTree {
 
     /// Looks up a node.
     pub fn get(&self, id: NodeId) -> Option<&ElementNode> {
-        self.nodes.get(id)
+        self.nodes.get(id).map(Box::as_ref)
     }
 
     pub(crate) fn get_mut(&mut self, id: NodeId) -> Option<&mut ElementNode> {
-        self.nodes.get_mut(id)
+        self.nodes.get_mut(id).map(Box::as_mut)
     }
 
     /// Number of mounted nodes.
@@ -209,7 +236,7 @@ impl ElementTree {
 
     /// Every node, in no particular order.
     pub fn iter(&self) -> impl Iterator<Item = (NodeId, &ElementNode)> + '_ {
-        self.nodes.iter()
+        self.nodes.iter().map(|(id, node)| (id, node.as_ref()))
     }
 
     pub(crate) fn set_children(&mut self, parent: NodeId, children: Vec<NodeId>) {
@@ -241,6 +268,7 @@ impl ElementTree {
             self.nodes
                 .get(ancestor)
                 .and_then(|element| element.transition)
+                .filter(|curve| !curve.repeats())
         });
         let root_exits = self
             .nodes
@@ -306,23 +334,19 @@ impl ElementTree {
 
     /// The component path of `id`, e.g. `vstack > hstack[1] > button`.
     pub fn path(&self, id: NodeId) -> String {
-        let mut segments: Vec<String> = self
-            .ancestors(id)
-            .filter_map(|node| {
-                let element = self.nodes.get(node)?;
-                let index = element
-                    .parent
-                    .and_then(|parent| self.nodes.get(parent))
-                    .and_then(|parent| parent.children.iter().position(|child| *child == node));
-                Some(match (element.key, index) {
-                    (Some(key), _) => format!("{}[#{key}]", element.name),
-                    (None, Some(index)) if index > 0 => format!("{}[{index}]", element.name),
-                    _ => element.name.to_owned(),
-                })
-            })
-            .collect();
-        segments.reverse();
-        segments.join(" > ")
+        let mut branch: Vec<NodeId> = self.ancestors(id).collect();
+        branch.reverse();
+        let mut path = String::new();
+        let mut siblings: &[NodeId] = &[];
+        for node in branch {
+            let Some(element) = self.nodes.get(node) else {
+                continue;
+            };
+            let index = siblings.iter().position(|child| *child == node);
+            push_segment(&mut path, element, index.unwrap_or(0));
+            siblings = &element.children;
+        }
+        path
     }
 
     /// Window-space boxes of the visible nodes that opt back into pointer events under a root with
@@ -354,33 +378,52 @@ impl ElementTree {
         self.hit_test_counted(point, &mut 0)
     }
 
-    /// [`ElementTree::hit_test`], adding the nodes it looked at to `visits`. Top layers are
-    /// tried first, the most recently raised one first, then the tree from the root.
+    /// [`ElementTree::hit_test`], adding the nodes it looked at to `visits`. Top layers
+    /// win over the rest of the tree, the one painted last first.
     pub(crate) fn hit_test_counted(&self, point: Point, visits: &mut u32) -> Vec<NodeId> {
         let Some(root) = self.root else {
             return Vec::new();
         };
-        let mut path = Vec::new();
-        let hit_layer = self.top_layer_nodes.iter().rev().copied().find(|&layer| {
-            !self.hidden_by_ancestor(layer)
-                && self.hit_test_node(
-                    layer,
-                    point,
-                    self.inherited_pointer_events(layer),
-                    &mut path,
-                    visits,
-                )
-        });
-        if hit_layer.is_none() {
-            self.hit_test_node(root, point, PointerEvents::Auto, &mut path, visits);
+        let hit_layer = self
+            .top_layer_nodes
+            .iter()
+            .filter(|layer| !self.hidden_by_ancestor(**layer))
+            .filter_map(|&layer| {
+                let mut path = Vec::new();
+                let events = self.inherited_pointer_events(layer);
+                self.hit_test_node(layer, point, events, &mut path, visits)
+                    .then_some((layer, path))
+            })
+            .max_by_key(|(layer, _)| self.top_layer_order(*layer));
+        if let Some((layer, mut path)) = hit_layer {
+            path.reverse();
+            path.extend(self.ancestors(layer).skip(1));
+            return path;
         }
+        let mut path = Vec::new();
+        self.hit_test_node(root, point, PointerEvents::Auto, &mut path, visits);
         path.reverse();
-        path.extend(
-            hit_layer
-                .into_iter()
-                .flat_map(|layer| self.ancestors(layer).skip(1)),
-        );
         path
+    }
+
+    /// Sorts top layers as they paint: a layer after the one that holds it, layers of the same
+    /// depth in tree order, siblings by z-index first.
+    fn top_layer_order(&self, layer: NodeId) -> (usize, Vec<(i16, usize)>) {
+        let mut holders = 0;
+        let mut branch = Vec::new();
+        for id in self.ancestors(layer) {
+            let Some(node) = self.nodes.get(id) else {
+                continue;
+            };
+            holders += usize::from(node.visual.top_layer);
+            let siblings = node.parent.and_then(|parent| self.nodes.get(parent));
+            let index = siblings
+                .and_then(|parent| parent.children.iter().position(|child| *child == id))
+                .unwrap_or(0);
+            branch.push((node.visual.z_index, index));
+        }
+        branch.reverse();
+        (holders, branch)
     }
 
     fn hidden_by_ancestor(&self, id: NodeId) -> bool {

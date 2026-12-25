@@ -54,6 +54,7 @@ pub use crownui::ext::Stroke
 pub use crownui::ext::StrokeCap
 pub use crownui::ext::StrokeJoin
 pub use crownui::ext::StyleProp
+pub use crownui::ext::TextHit
 pub use crownui::ext::TextLayout
 pub use crownui::ext::TextStyle
 pub use crownui::ext::TextSystem

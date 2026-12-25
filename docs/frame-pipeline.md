@@ -88,10 +88,10 @@ Each window gets its own `crownui-render` thread. It receives five kinds of mess
 | `Batch` | Uploads text and images, applies the ops to the `RenderTree`, queues the `SurfaceState`. |
 | `Viewport` | Sets the drawable size and scale, and queues the new geometry for the next frame. |
 | `Paused` | Stops or resumes drawing. The UI thread sends it when the platform reports the window obscured. A window that has not presented a frame yet still draws one, because the platform maps it only then. |
-| `AnimationFrames` | Tells the render thread to wake the UI thread after each frame. |
+| `AnimationFrames` | Tells the render thread to wake the UI thread now, for a report it may have missed, and after each frame. |
 | `Shutdown` | Ends the thread. |
 
-The loop sleeps on the channel while there is nothing to draw. When a batch arrives or an animation runs, it waits for the display, drains any messages that came in meanwhile, samples the time, prepares the frame and presents it:
+The loop sleeps on the channel while there is nothing to draw. An animation inside a hidden or fully transparent node does not count until something shows it. When a batch arrives or an animation runs, it waits for the display, drains any messages that came in meanwhile, samples the time, prepares the frame and presents it:
 
 ```rust
 let now = clock.next(epoch.elapsed() + Duration::from_millis(1), timing);
@@ -152,7 +152,7 @@ button("Open")
 
 Each frame of that spring changes one layer transform. The button's text and background are not recorded again.
 
-Compose also skips work it knows is invisible. A subtree that has not changed since the last frame and painted outside the visible part of its clipping ancestor, such as a row scrolled out of view, is left out of the composition. A rounded clip costs Impeller an offscreen layer, so compose drops it when the children stay clear of the corners, and uses a plain rectangle when they only overflow the edges.
+Compose also skips work it knows is invisible. A subtree that paints outside the visible part of its clipping ancestor, such as a row scrolled out of view, is left out of the composition, and is not even visited while it does not change. Of a long list, compose only visits the children near the viewport, until another child changes or the list scrolls by more than a viewport. A rounded clip costs Impeller an offscreen layer, so compose drops it when the children stay clear of the corners, and uses a plain rectangle when they only overflow the edges.
 
 ## Surface state
 
@@ -181,9 +181,9 @@ The UI thread only sends fields that changed. The render thread merges states th
 AppConfig::new("Bench").frame_pacing(FramePacing::Unpaced)
 ```
 
-The wait goes through `PlatformSurface::wait_for_frame`, which returns a `FrameTiming`. It carries the presentation time and refresh interval when the platform reports them, and `waited`, which is true only when the call blocked until the callback fired.
+The wait goes through `PlatformSurface::wait_for_frame_within`, which returns a `FrameTiming`, or nothing after one second without a callback. A display that is off sends none. The render thread then applies the messages that came in meanwhile and waits again, so batches do not pile up. The timing carries the presentation time and refresh interval when the platform reports them, and `waited`, which is true only when the call blocked until the callback fired.
 
-Animations are sampled by `FrameClock`. While callbacks come back to back, each frame is sampled exactly one refresh after the previous one, as long as that is within half a refresh of the actual wake time. Motion then advances by the same step every frame, even when the thread wakes a little early or late. A frame that did not wait, such as the first after a pause, uses its own wake time and does not set the pace. Sampled times never go backwards.
+Animations are sampled by `FrameClock`. While callbacks keep coming, each frame is sampled a whole number of refreshes after the previous one: one, as long as that is within half a refresh of the actual wake time, or up to four within a quarter of a refresh, for frames that took longer. Motion then advances by the time each frame is on screen, even when the thread wakes a little early or late. A frame that did not wait, such as the first after a pause, uses its own wake time and does not set the pace. Sampled times never go backwards.
 
 On Vulkan, the swapchain presents in mailbox mode where the surface supports it. The frame callback does the pacing, so a FIFO queue would only add a second barrier that can hold back an idle window's next commit.
 
@@ -213,7 +213,9 @@ fn spinner() -> impl View {
 
 The callback runs once, just before the next frame is laid out. Asking again from inside it animates every frame. The callback is dropped if its component unmounts first.
 
-The timing is tied to the render thread. While callbacks are waiting, the UI thread sends `AnimationFrames(true)`, and the render thread wakes it after each frame it presents. The UI thread then runs the callbacks with the time the next frame will be sampled at: the reported sample time plus one refresh. The callback's changes land in the frame sampled at exactly the time it was given, in step with render-thread animations. From idle, no frames are being presented, so a timer at the refresh interval starts the first callback. The frame it produces brings the render thread's pacing back.
+The timing is tied to the render thread. While callbacks are waiting, the UI thread sends `AnimationFrames(true)`, and the render thread wakes it after each frame it presents. The UI thread then runs the callbacks with the time the next frame will be sampled at: the reported sample time plus one refresh. The callback's changes land in the frame sampled at exactly the time it was given, in step with render-thread animations. From idle, no frames are being presented, so the first callback runs at once. The frame it produces brings the render thread's pacing back. Callbacks that change nothing run on a timer at the refresh interval.
+
+The UI thread does not run ahead of the display. While a batch waits to be presented, or while the window is hidden, callbacks run once a second. A slow GPU therefore gets one batch per frame, and a hidden window's spinner costs one wakeup per second.
 
 ## Headless frames
 

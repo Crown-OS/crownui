@@ -13,6 +13,8 @@ struct Slot {
     swapchain_extent: AtomicU64,
     driver_min_images: AtomicU32,
     mailbox: AtomicBool,
+    /// The instance to destroy the surface on once its swapchain is destroyed.
+    held_by: AtomicU64,
 }
 
 impl Slot {
@@ -24,6 +26,7 @@ impl Slot {
             swapchain_extent: AtomicU64::new(UNKNOWN),
             driver_min_images: AtomicU32::new(0),
             mailbox: AtomicBool::new(false),
+            held_by: AtomicU64::new(UNKNOWN),
         }
     }
 }
@@ -67,6 +70,13 @@ impl SurfaceExtent {
             .map(|slot| Self { slot })
     }
 
+    /// Follows `surface`, which replaces a destroyed one of the same window.
+    pub(crate) fn follow(&self, surface: vk::SurfaceKHR) {
+        self.slot.swapchain.store(UNKNOWN, Ordering::Relaxed);
+        self.slot.swapchain_extent.store(UNKNOWN, Ordering::Relaxed);
+        self.slot.surface.store(surface.as_raw(), Ordering::Release);
+    }
+
     pub(crate) fn capacity() -> usize {
         SLOT_COUNT
     }
@@ -96,6 +106,7 @@ impl Drop for SurfaceExtent {
         self.slot.swapchain_extent.store(UNKNOWN, Ordering::Relaxed);
         self.slot.driver_min_images.store(0, Ordering::Relaxed);
         self.slot.mailbox.store(false, Ordering::Relaxed);
+        self.slot.held_by.store(UNKNOWN, Ordering::Relaxed);
         self.slot.surface.store(UNKNOWN, Ordering::Release);
     }
 }
@@ -149,6 +160,30 @@ pub(super) fn record_swapchain(
         slot.swapchain_extent.store(pack(extent), Ordering::Release);
         slot.swapchain.store(swapchain.as_raw(), Ordering::Release);
     }
+}
+
+/// Keeps `surface` until its swapchain is destroyed; false when it has none.
+pub(super) fn hold_surface(surface: vk::SurfaceKHR, instance: vk::Instance) -> bool {
+    slot_where(|slot| &slot.surface, surface.as_raw())
+        .filter(|slot| slot.swapchain.load(Ordering::Acquire) != UNKNOWN)
+        .inspect(|slot| slot.held_by.store(instance.as_raw(), Ordering::Release))
+        .is_some()
+}
+
+/// Forgets a destroyed swapchain; returns the surface held for it, with its instance.
+pub(super) fn forget_swapchain(
+    swapchain: vk::SwapchainKHR,
+) -> Option<(vk::SurfaceKHR, vk::Instance)> {
+    let slot = slot_where(|slot| &slot.swapchain, swapchain.as_raw())?;
+    slot.swapchain.store(UNKNOWN, Ordering::Release);
+    let instance = slot.held_by.swap(UNKNOWN, Ordering::AcqRel);
+    let surface = slot.surface.load(Ordering::Acquire);
+    (instance != UNKNOWN).then(|| {
+        (
+            vk::SurfaceKHR::from_raw(surface),
+            vk::Instance::from_raw(instance),
+        )
+    })
 }
 
 pub(super) fn is_stale(swapchain: vk::SwapchainKHR) -> bool {
@@ -232,5 +267,29 @@ mod tests {
         record_mailbox_support(surface, true);
         drop(tracked);
         assert_eq!(swapchain_present_mode(surface, fifo), fifo);
+    }
+
+    #[test]
+    fn a_surface_given_up_early_outlives_its_swapchain() {
+        let surface = vk::SurfaceKHR::from_raw(0xfeed_0007);
+        let instance = vk::Instance::from_raw(0xfeed_0008);
+        let [old, new] = [0xfeed_0009, 0xfeed_000a].map(vk::SwapchainKHR::from_raw);
+        let Some(tracked) = SurfaceExtent::claim(surface) else {
+            panic!("a fresh table has free slots");
+        };
+        assert!(!hold_surface(surface, instance), "no swapchain uses it");
+        for swapchain in [old, new] {
+            record_swapchain(surface, swapchain, vk::Extent2D::default());
+        }
+        assert_eq!(forget_swapchain(old), None, "the new swapchain replaced it");
+        assert!(hold_surface(surface, instance));
+        assert_eq!(forget_swapchain(new), Some((surface, instance)));
+        assert_eq!(forget_swapchain(new), None);
+
+        let replacement = vk::SurfaceKHR::from_raw(0xfeed_000b);
+        tracked.set_wanted(800, 600);
+        tracked.follow(replacement);
+        assert_eq!(wanted_extent(surface), None);
+        assert!(wanted_extent(replacement).is_some());
     }
 }

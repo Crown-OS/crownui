@@ -43,6 +43,8 @@ println!("{:?}", *stream.state().borrow());
   decoder falls behind, it drops the frame.
 - MJPEG is decoded by libjpeg-turbo. YUYV and NV12 are converted as BT.601 limited range, which is
   what UVC cameras send.
+- An MJPEG frame with filler bytes before its end marker, which some UVC cameras send, is decoded.
+  Any other damage drops the frame.
 - The stream asks for buffers in CPU memory (`MemPtr`/`MemFd`). V4L2 nodes otherwise offer
   dma-bufs, which fail the link.
 - There is no `Mutex`, `RefCell` or `Rc`. Each thread owns its state and talks through channels.

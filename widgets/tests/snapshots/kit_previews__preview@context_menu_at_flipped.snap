@@ -1,16 +1,16 @@
 ---
 source: widgets/tests/kit_previews.rs
-assertion_line: 10
 expression: app.snapshot()
 ---
 ## semantics
 window @0,0 480x320
   text "Right-clicked near the bottom-right corner" @24,24 352.8x16.8
   menu "Open Copy Move to Trash" [focused] @220,160 180x100
-    menu_item "Open" @226,165 168x26
-    menu_item "Copy" @226,191 168x26
-    separator @238,222 144x1
-    menu_item "Move to Trash" @226,229 168x26
+    scroll_view @226,165 168x90
+      menu_item "Open" @226,165 168x26
+      menu_item "Copy" @226,191 168x26
+      separator @238,222 144x1
+      menu_item "Move to Trash" @226,229 168x26
 
 ## layout
 stack @0,0 480x320 p-24 gap-12/12 w-100% h-100%
@@ -20,18 +20,22 @@ stack > kit_context_menu_at[1] > show @24,24 0x0
 stack > kit_context_menu_at[1] > show > kit_context_menu_layer @0,0 480x320 absolute w-480 h-320
 stack > kit_context_menu_at[1] > show > kit_context_menu_layer > kit_context_menu @220,160 180x100 absolute pt-5 pr-6 pb-5 pl-6 rounded-14
 stack > kit_context_menu_at[1] > show > kit_context_menu_layer > kit_context_menu > stack @220,160 180x100 absolute bg-#1c1c1fa6 rounded-14
-stack > kit_context_menu_at[1] > show > kit_context_menu_layer > kit_context_menu > kit_menu_row[1] @226,165 168x26 flex-row pt-0 pr-12 pb-0 pl-12 h-26 rounded-13
-stack > kit_context_menu_at[1] > show > kit_context_menu_layer > kit_context_menu > kit_menu_row[1] > text @238,169.6 33.6x16.8 
-stack > kit_context_menu_at[1] > show > kit_context_menu_layer > kit_context_menu > kit_menu_row[1] > spacer[1] @271.6,178 110.4x0 grow-1
-stack > kit_context_menu_at[1] > show > kit_context_menu_layer > kit_context_menu > kit_menu_row[2] @226,191 168x26 flex-row pt-0 pr-12 pb-0 pl-12 h-26 rounded-13
-stack > kit_context_menu_at[1] > show > kit_context_menu_layer > kit_context_menu > kit_menu_row[2] > stack @238,197 23x14 w-23
-stack > kit_context_menu_at[1] > show > kit_context_menu_layer > kit_context_menu > kit_menu_row[2] > stack > svg @238,197 14x14 w-14 h-14
-stack > kit_context_menu_at[1] > show > kit_context_menu_layer > kit_context_menu > kit_menu_row[2] > text[1] @261,195.6 33.6x16.8 
-stack > kit_context_menu_at[1] > show > kit_context_menu_layer > kit_context_menu > kit_menu_row[2] > spacer[2] @294.6,204 87.4x0 grow-1
-stack > kit_context_menu_at[1] > show > kit_context_menu_layer > kit_context_menu > kit_menu_separator[3] @238,222 144x1 h-1 bg-#37393aff
-stack > kit_context_menu_at[1] > show > kit_context_menu_layer > kit_context_menu > kit_menu_row[4] @226,229 168x26 flex-row pt-0 pr-12 pb-0 pl-12 h-26 rounded-13
-stack > kit_context_menu_at[1] > show > kit_context_menu_layer > kit_context_menu > kit_menu_row[4] > text @238,233.6 109.2x16.8 
-stack > kit_context_menu_at[1] > show > kit_context_menu_layer > kit_context_menu > kit_menu_row[4] > spacer[1] @347.2,242 34.8x0 grow-1
+stack > kit_context_menu_at[1] > show > kit_context_menu_layer > kit_context_menu > scroll_view[1] @226,165 168x90 overflow-scroll
+stack > kit_context_menu_at[1] > show > kit_context_menu_layer > kit_context_menu > scroll_view[1] > stack @226,165 168x90 
+stack > kit_context_menu_at[1] > show > kit_context_menu_layer > kit_context_menu > scroll_view[1] > stack > kit_menu_row @226,165 168x26 flex-row pt-0 pr-12 pb-0 pl-12 h-26 rounded-13
+stack > kit_context_menu_at[1] > show > kit_context_menu_layer > kit_context_menu > scroll_view[1] > stack > kit_menu_row > text @238,169.6 33.6x16.8 
+stack > kit_context_menu_at[1] > show > kit_context_menu_layer > kit_context_menu > scroll_view[1] > stack > kit_menu_row > spacer[1] @271.6,178 110.4x0 grow-1
+stack > kit_context_menu_at[1] > show > kit_context_menu_layer > kit_context_menu > scroll_view[1] > stack > kit_menu_row[1] @226,191 168x26 flex-row pt-0 pr-12 pb-0 pl-12 h-26 rounded-13
+stack > kit_context_menu_at[1] > show > kit_context_menu_layer > kit_context_menu > scroll_view[1] > stack > kit_menu_row[1] > stack @238,197 23x14 w-23
+stack > kit_context_menu_at[1] > show > kit_context_menu_layer > kit_context_menu > scroll_view[1] > stack > kit_menu_row[1] > stack > svg @238,197 14x14 w-14 h-14
+stack > kit_context_menu_at[1] > show > kit_context_menu_layer > kit_context_menu > scroll_view[1] > stack > kit_menu_row[1] > text[1] @261,195.6 33.6x16.8 
+stack > kit_context_menu_at[1] > show > kit_context_menu_layer > kit_context_menu > scroll_view[1] > stack > kit_menu_row[1] > spacer[2] @294.6,204 87.4x0 grow-1
+stack > kit_context_menu_at[1] > show > kit_context_menu_layer > kit_context_menu > scroll_view[1] > stack > kit_menu_separator[2] @238,222 144x1 h-1 bg-#37393aff
+stack > kit_context_menu_at[1] > show > kit_context_menu_layer > kit_context_menu > scroll_view[1] > stack > kit_menu_row[3] @226,229 168x26 flex-row pt-0 pr-12 pb-0 pl-12 h-26 rounded-13
+stack > kit_context_menu_at[1] > show > kit_context_menu_layer > kit_context_menu > scroll_view[1] > stack > kit_menu_row[3] > text @238,233.6 109.2x16.8 
+stack > kit_context_menu_at[1] > show > kit_context_menu_layer > kit_context_menu > scroll_view[1] > stack > kit_menu_row[3] > spacer[1] @347.2,242 34.8x0 grow-1
+stack > kit_context_menu_at[1] > show > kit_context_menu_layer > kit_context_menu > scroll_view[1] > show[1] @226,165 168x90 absolute
+stack > kit_context_menu_at[1] > show > kit_context_menu_layer > kit_context_menu > scroll_view[1] > show[1] > stack @226,165 168x0 
 
 ## frame
 clear #00000000
@@ -48,23 +52,23 @@ layer at 24,24
         fill 0,0 180x100 r14 #1c1c1fa6
         stroke1 0.5,0.5 179x99 r13.5 #ffffff14
       layer at 6,5
-        layer at 12,4.6
-          text "Open" at 0,0
-        layer at 45.6,13
-      layer at 6,31
-        layer at 12,6
+        layer
           layer
-            save
-            transform [0.5833333, 0.0, 0.0, 0.5833333, 0.0, 0.0]
-            stroke1.75 path[10] 8,8 14x14 #f7f8f8ff
-            stroke1.75 path[6] 2,2 14x14 #f7f8f8ff
-            restore
-        layer at 35,4.6
-          text "Copy" at 0,0
-        layer at 68.6,13
-      layer at 18,62
-        fill 0,0 144x1 #37393aff
-      layer at 6,69
-        layer at 12,4.6
-          text "Move to Trash" at 0,0
-        layer at 121.2,13
+            layer
+              layer at 12,4.6
+                text "Open" at 0,0
+            layer at 0,26
+              layer at 12,6
+                layer
+                  save
+                  transform [0.5833333, 0.0, 0.0, 0.5833333, 0.0, 0.0]
+                  stroke1.75 path[10] 8,8 14x14 #f7f8f8ff
+                  stroke1.75 path[6] 2,2 14x14 #f7f8f8ff
+                  restore
+              layer at 35,4.6
+                text "Copy" at 0,0
+            layer at 12,57
+              fill 0,0 144x1 #37393aff
+            layer at 0,64
+              layer at 12,4.6
+                text "Move to Trash" at 0,0

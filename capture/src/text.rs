@@ -1,7 +1,7 @@
 use std::sync::Arc;
 
-use geometry::Size;
-use graphics::{GraphicsError, TextLayout, TextStyle, TextSystem};
+use geometry::{Point, Size};
+use graphics::{GraphicsError, TextHit, TextLayout, TextStyle, TextSystem};
 use impeller::{ImpellerTextLayout, ImpellerTextSystem};
 
 /// What a text layout was shaped from, kept so captures can rebuild it as live text.
@@ -48,6 +48,10 @@ impl TextLayout for CapturedText {
 
     fn first_baseline(&self) -> f32 {
         self.layout.first_baseline()
+    }
+
+    fn hit_test(&self, text: &str, position: Point) -> TextHit {
+        self.layout.hit_test(text, position)
     }
 
     fn memory_bytes(&self) -> usize {
