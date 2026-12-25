@@ -218,10 +218,13 @@ fn messages_do_not_pile_up_while_the_screen_is_off() -> std::io::Result<()> {
     Ok(())
 }
 
-/// A recording backend whose first frame fails.
-struct FirstFrameFails;
+/// A recording backend whose first `COUNT` frames fail.
+struct FailsFrames<const COUNT: u32>;
 
-impl GraphicsBackend for FirstFrameFails {
+type FirstFrameFails = FailsFrames<1>;
+type EveryFrameFails = FailsFrames<{ u32::MAX }>;
+
+impl<const COUNT: u32> GraphicsBackend for FailsFrames<COUNT> {
     type TextLayout = RecordingTextLayout;
     type TextSystem = RecordingTextSystem;
     type Renderer = RecordingRenderer;
@@ -231,10 +234,10 @@ impl GraphicsBackend for FirstFrameFails {
     }
 }
 
-impl<S> CreateRenderer<S> for FirstFrameFails {
+impl<S, const COUNT: u32> CreateRenderer<S> for FailsFrames<COUNT> {
     fn create_renderer(_: &S) -> Result<RecordingRenderer, GraphicsError> {
         let mut renderer = RecordingRenderer::default();
-        renderer.fail_next_frames(1);
+        renderer.fail_next_frames(COUNT);
         Ok(renderer)
     }
 }
@@ -264,9 +267,11 @@ impl PlatformSurface for UnmappedSurface {
     fn apply(&mut self, _: &SurfaceState) {}
 }
 
-#[test]
-fn a_hidden_window_whose_first_frame_fails_draws_again_until_it_maps() -> std::io::Result<()> {
-    let render = RenderThread::spawn::<FirstFrameFails, _>(
+fn spawn<G>() -> std::io::Result<RenderThread<TextLayout>>
+where
+    G: GraphicsBackend<TextLayout = TextLayout> + CreateRenderer<UnmappedSurface>,
+{
+    RenderThread::spawn::<G, _>(
         UnmappedSurface::default(),
         crossbeam_channel::never(),
         RenderSettings {
@@ -276,7 +281,41 @@ fn a_hidden_window_whose_first_frame_fails_draws_again_until_it_maps() -> std::i
         },
         Instant::now(),
         Box::new(|| {}),
-    )?;
+    )
+}
+
+#[test]
+fn a_renderer_that_keeps_failing_is_tried_less_and_less_often() -> std::io::Result<()> {
+    let render = spawn::<EveryFrameFails>()?;
+    render.send(viewport());
+    thread::sleep(8 * FAILED_FRAME_RETRY_DELAY);
+    let attempts = render.reports.try_iter().count();
+    assert!((2..=5).contains(&attempts), "{attempts} attempts");
+    Ok(())
+}
+
+#[test]
+fn each_failure_in_a_row_doubles_the_retry_delay_up_to_a_limit() {
+    let delays = [1, 2, 3, 4, 5, u32::MAX].map(|failures| super::retry_delay(failures).as_millis());
+    assert_eq!(delays, [250, 500, 1000, 2000, 2000, 2000]);
+}
+
+#[test]
+fn dropping_a_render_thread_between_retries_does_not_wait_for_the_next_one() -> std::io::Result<()>
+{
+    let render = spawn::<EveryFrameFails>()?;
+    render.send(viewport());
+    assert!(render.reports.recv_timeout(PROMPTLY).is_ok());
+    let drop_started = Instant::now();
+    drop(render);
+    let took = drop_started.elapsed();
+    assert!(took < FAILED_FRAME_RETRY_DELAY / 2, "{took:?}");
+    Ok(())
+}
+
+#[test]
+fn a_hidden_window_whose_first_frame_fails_draws_again_until_it_maps() -> std::io::Result<()> {
+    let render = spawn::<FirstFrameFails>()?;
     render.send(RenderMessage::Paused(true));
     render.send(viewport());
 

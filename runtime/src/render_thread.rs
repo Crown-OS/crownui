@@ -17,8 +17,11 @@ use crate::{
     render_inbox::RenderInbox, stream_inbox::StreamInbox,
 };
 
-/// Keeps a renderer that fails every frame from using a whole CPU core.
+/// How long the frame after a failed one waits; twice as long for each more that failed in a row.
 const FAILED_FRAME_RETRY_DELAY: Duration = Duration::from_millis(250);
+
+/// The longest wait of a renderer that keeps failing.
+const LONGEST_RETRY_DELAY: Duration = Duration::from_secs(2);
 
 /// How long the display may want no frame before the messages that came in meanwhile are applied.
 const STALLED_DISPLAY_INTERVAL: Duration = Duration::from_secs(1);
@@ -173,6 +176,7 @@ fn render_loop<G, S>(
         mut frames,
     } = inputs;
     let mut streams = StreamInbox::default();
+    let mut failures_in_a_row = 0_u32;
     loop {
         if std::mem::take(&mut inbox.owes_wake) {
             waker();
@@ -287,15 +291,30 @@ fn render_loop<G, S>(
             Ok(()) => {
                 inbox.has_presented = true;
                 inbox.dirty = false;
+                failures_in_a_row = 0;
             }
             Err(error) => {
-                tracing::error!("CUI0404: frame failed: {error}");
+                failures_in_a_row = failures_in_a_row.saturating_add(1);
+                if failures_in_a_row.is_power_of_two() {
+                    tracing::error!(failures_in_a_row, "CUI0404: frame failed: {error}");
+                }
                 surface.present_failed();
                 inbox.dirty = true;
-                std::thread::sleep(FAILED_FRAME_RETRY_DELAY);
+                let retry_at = Instant::now() + retry_delay(failures_in_a_row);
+                if inbox
+                    .drain_until(retry_at, &receiver, &mut tree, &mut renderer, epoch)
+                    .is_break()
+                {
+                    return;
+                }
             }
         }
     }
+}
+
+fn retry_delay(failures_in_a_row: u32) -> Duration {
+    let doublings = failures_in_a_row.saturating_sub(1);
+    (FAILED_FRAME_RETRY_DELAY * 2_u32.saturating_pow(doublings)).min(LONGEST_RETRY_DELAY)
 }
 
 /// Waits until the display wants a frame. While it wants none, as with the screen off, the
