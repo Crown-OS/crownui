@@ -32,7 +32,7 @@ where
 ## Parameters
 
 - `child: C` (required). A closure `FnOnce() -> A` that builds the protected view. It runs once, when the boundary mounts.
-- `fallback: F` (required). A closure `FnMut(String) -> B` that builds the replacement. It receives the panic message.
+- `fallback: F` (required). A closure `FnMut(String) -> B` that builds the replacement. It receives the panic message. When several observers panic in one update, it receives the first message, because the later panics are often a result of the first one.
 
 ## Returns
 

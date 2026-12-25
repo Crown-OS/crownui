@@ -183,7 +183,7 @@ divisor.set(&mut rt, 0);
 rt.flush()?;
 ```
 
-`error_boundary` in `view` builds on this. It mounts the child in its own scope and installs a handler on it. When something inside panics, the handler stores the message and queues a rebuild. The rebuild logs `CUI0301`, unmounts the broken branch and mounts `fallback(message)` in its place.
+`error_boundary` in `view` builds on this. It mounts the child in its own scope and installs a handler on it. When something inside panics, the handler stores the first message and queues a rebuild. The rebuild logs `CUI0301`, unmounts the broken branch and mounts `fallback(message)` in its place.
 
 ```rust
 component(|cx| {
