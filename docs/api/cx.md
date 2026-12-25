@@ -33,7 +33,7 @@ You receive `&mut Cx` in these places:
 
 - the closure of `component(|cx| ..)`, once, while the view is built,
 - every event handler, such as `.on_click(|cx, event| ..)`,
-- the completion of `cx.spawn`, `cx.request_animation_frame`, `cx.read_clipboard` and `cx.start_drag`,
+- the completion of `cx.spawn`, `cx.request_animation_frame`, `cx.request_animation_frame_after`, `cx.read_clipboard` and `cx.start_drag`,
 - listeners such as `cx.on_close_requested` and `cx.on_app_windows`,
 - `Kind::mount` and app tool handlers.
 
@@ -87,6 +87,7 @@ Also from `Runtime`. App code rarely calls these. Components and tests do.
 
 - `spawn` (`fn<T: Send + 'static>(&mut self, impl Future<Output = T> + Send + 'static, impl FnOnce(&mut Cx, T) + 'static) -> TaskId`): Runs a future off the UI thread and calls the second closure with its output on the UI thread. The task is cancelled when the current scope is disposed first. See [Async](../async.md).
 - `request_animation_frame` (`fn(&mut self, impl FnOnce(&mut Cx, Duration) + 'static)`): Calls the closure with the frame time just before the next frame is laid out, like the DOM's `requestAnimationFrame`. Ask again from inside it to run every frame. Dropped when the current scope ends first. Use it for simulations and values that drive layout. Use `.transition(..)` for everything else.
+- `request_animation_frame_after` (`fn(&mut self, Duration, impl FnOnce(&mut Cx, Duration) + 'static)`): Calls the closure with the time once the delay has passed, just before the next frame is laid out. The UI thread sleeps until then. Dropped when the current scope ends first. A delay of zero is `request_animation_frame`. Use it to wait for a deadline, such as the end of a notice.
 - `with_animation` (`fn(&mut self, impl Into<Curve>, impl FnOnce(&mut Cx))`): Runs the closure so every property change it causes animates with the curve, like SwiftUI's `withAnimation`.
 
 ```rust

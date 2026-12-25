@@ -162,9 +162,15 @@ Callbacks run once per display frame, in step with the render thread, so UI-thre
 
 Warning: Each frame of UI-thread motion runs signals and often layout on the UI thread. Use it only for motion the render thread cannot run. Everything else belongs in `.transition(..)`.
 
+Do not wait for a deadline with animation frames: each one wakes the UI thread and changes nothing. `cx.request_animation_frame_after(delay, ..)` calls back once, and the thread sleeps until then:
+
+```rust
+cx.request_animation_frame_after(Duration::from_secs(3), move |cx, _| shown.set(cx, false));
+```
+
 ## Testing animations
 
-`crowntest` drives the same pipeline on a manual clock. `app.advance_ms(100)` moves time forward, `app.settle()` runs until every animation ends, and `app.is_animating()` tells you whether anything is still moving. See [testing](testing.md).
+`crowntest` drives the same pipeline on a manual clock. `app.advance_ms(100)` moves time forward, `app.settle()` runs until every animation and every delay ends, and `app.is_animating()` tells you whether anything is still moving. See [testing](testing.md).
 
 ```rust
 let mut app = TestApp::new(like_button());

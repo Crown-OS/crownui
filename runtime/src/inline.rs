@@ -127,6 +127,7 @@ impl<G: GraphicsBackend, L: LayoutEngine> InlineApp<G, L> {
         if self.ui.wants_animation_frame() {
             self.ui.run_animation_frames(self.now);
         }
+        self.ui.run_delayed_frames(self.now);
         let (batch, _cursor) =
             build_batch(&mut self.ui, &mut self.layout, &mut self.text, self.now);
         let (ops, surface, releases) = batch.upload(&mut self.renderer);
@@ -173,11 +174,17 @@ impl<G: GraphicsBackend, L: LayoutEngine> InlineApp<G, L> {
         self.tree.record_all_again();
     }
 
-    /// Whether another frame would differ from the last: something animates or changed.
+    /// Whether a component waits for an animation frame, also one after a delay.
+    fn has_animation_frames(&self) -> bool {
+        self.ui.wants_animation_frame() || self.ui.next_delayed_frame().is_some()
+    }
+
+    /// Whether a later frame would differ from the last: something animates, changed or waits for
+    /// a delay.
     pub fn needs_frame(&self) -> bool {
         self.last_stats.animating
             || self.ui.needs_frame()
-            || self.ui.wants_animation_frame()
+            || self.has_animation_frames()
             || !self.frames.is_empty()
     }
 
@@ -213,11 +220,11 @@ impl<G: GraphicsBackend, L: LayoutEngine> InlineApp<G, L> {
         Ok(stats)
     }
 
-    /// Advances until nothing animates (at most 10 simulated seconds).
+    /// Advances until nothing animates or waits for a delay (at most 10 simulated seconds).
     pub fn settle(&mut self) -> Result<RenderStats, GraphicsError> {
         let limit = self.now + SETTLE_LIMIT;
         let mut stats = self.frame()?;
-        while (stats.animating || self.ui.needs_frame() || self.ui.wants_animation_frame())
+        while (stats.animating || self.ui.needs_frame() || self.has_animation_frames())
             && self.now < limit
         {
             self.now += FRAME_INTERVAL;

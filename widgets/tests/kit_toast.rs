@@ -22,6 +22,7 @@ fn window() -> TestApp {
                         .duration(Duration::from_secs(6));
                     toasts.show_with(cx, long);
                 }),
+                button("Clear").on_click(move |cx, _| toasts.dismiss_all(cx)),
             ))
             .p(24.0)
             .items_start()
@@ -65,6 +66,29 @@ fn toasts_stack_newest_last_and_keep_their_own_durations() {
     assert!(shows(&mut app, "Mounted USB Drive"));
     app.advance_ms(3_000).settle();
     assert!(!shows(&mut app, "Mounted USB Drive"));
+}
+
+#[test]
+fn a_toast_shown_in_between_does_not_keep_an_older_one() {
+    let mut app = window();
+    app.click(role(Role::Button).name("Copy")).advance_ms(2_000);
+    app.click(role(Role::Button).name("Mount")).advance_ms(900);
+    assert!(shows(&mut app, "Copied 3 items"));
+    app.advance_ms(600);
+    assert!(!shows(&mut app, "Copied 3 items"));
+    assert!(shows(&mut app, "Mounted USB Drive"));
+}
+
+#[test]
+fn a_toast_shown_after_the_others_were_dismissed_stays_its_own_time() {
+    let mut app = window();
+    app.click(role(Role::Button).name("Copy")).advance_ms(2_000);
+    app.click(role(Role::Button).name("Clear"));
+    assert_eq!(app.ui().next_delayed_frame(), None);
+    app.click(role(Role::Button).name("Copy")).advance_ms(2_800);
+    assert!(shows(&mut app, "Copied 3 items"));
+    app.advance_ms(400).settle();
+    assert!(!shows(&mut app, "Copied 3 items"));
 }
 
 #[test]

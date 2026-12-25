@@ -122,6 +122,18 @@ fn a_swipe_that_stops_without_a_stop_event_still_ends() {
 }
 
 #[test]
+fn a_swipe_with_short_pauses_stays_one_swipe() {
+    let mut app = app();
+    for tick in 0..9 {
+        wheel(&mut app, -12.0, 0.0, AxisSource::Finger, false, tick * 60);
+        app.advance_ms(60);
+    }
+    assert!(app.exists(text_query("page 1")));
+    lift(&mut app);
+    assert!(app.exists(text_query("page 0")));
+}
+
+#[test]
 fn there_is_no_navigating_without_history() {
     let mut app = TestApp::with_size(browser(1), 400.0, 240.0);
     swipe(&mut app, 12.0, 0.0, 20);

@@ -1,9 +1,10 @@
 use std::time::Duration;
 
-use reactive::{ScopeId, Signal, Store};
+use reactive::{Signal, Store};
 use view::Cx;
 
 use super::metrics::DEFAULT_DURATION;
+use crate::util::delays::Delays;
 
 /// One notification for [`Toasts::show_with`].
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -48,32 +49,21 @@ pub(super) struct ShownToast {
     pub(super) icon: Option<&'static str>,
 }
 
-#[derive(Debug, Clone, Copy)]
-struct Timer {
-    id: u64,
-    duration: Duration,
-    deadline: Option<Duration>,
-}
-
 /// The toasts of one window, shown by its [`toast_host`](super::toast_host): copy it into
 /// handlers and call [`show`](Self::show).
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct Toasts {
     pub(super) shown: Signal<Vec<ShownToast>>,
-    timers: Store<Vec<Timer>>,
     next_id: Store<u64>,
-    ticking: Store<bool>,
-    scope: ScopeId,
+    durations: Delays,
 }
 
 impl Toasts {
     fn new(cx: &mut Cx) -> Self {
         Self {
             shown: cx.signal(Vec::new()),
-            timers: cx.store(Vec::new()),
             next_id: cx.store(0),
-            ticking: cx.store(false),
-            scope: cx.current_scope(),
+            durations: Delays::new(cx),
         }
     }
 
@@ -88,13 +78,6 @@ impl Toasts {
             *next += 1;
             *next
         });
-        self.timers.update(cx, |timers| {
-            timers.push(Timer {
-                id,
-                duration: toast.duration,
-                deadline: None,
-            });
-        });
         self.shown.update(cx, |shown| {
             shown.push(ShownToast {
                 id,
@@ -102,50 +85,17 @@ impl Toasts {
                 icon: toast.icon,
             });
         });
-        if !self
-            .ticking
-            .update(cx, |ticking| std::mem::replace(ticking, true))
-        {
-            self.schedule(cx);
-        }
+        self.durations.start(cx, toast.duration, move |cx, _| {
+            self.shown
+                .update(cx, |shown| shown.retain(|toast| toast.id != id));
+        });
     }
 
     /// Takes every toast off the screen at once.
     pub fn dismiss_all(self, cx: &mut Cx) {
-        self.timers.update(cx, Vec::clear);
+        self.durations.cancel(cx);
         if self.shown.with_untracked(cx, |shown| !shown.is_empty()) {
             self.shown.set(cx, Vec::new());
-        }
-    }
-
-    fn schedule(self, cx: &mut Cx) {
-        let caller = cx.set_current_scope(self.scope);
-        cx.request_animation_frame(move |cx, now| self.tick(cx, now));
-        cx.set_current_scope(caller);
-    }
-
-    fn tick(self, cx: &mut Cx, now: Duration) {
-        let expired: Vec<u64> = self.timers.update(cx, |timers| {
-            for timer in timers.iter_mut() {
-                timer.deadline.get_or_insert(now + timer.duration);
-            }
-            let expired = timers
-                .iter()
-                .filter(|timer| timer.deadline.is_some_and(|deadline| deadline <= now))
-                .map(|timer| timer.id)
-                .collect();
-            timers.retain(|timer| timer.deadline.is_some_and(|deadline| deadline > now));
-            expired
-        });
-        if !expired.is_empty() {
-            self.shown.update(cx, |shown| {
-                shown.retain(|toast| !expired.contains(&toast.id))
-            });
-        }
-        if self.timers.with(cx, Vec::is_empty) {
-            self.ticking.update(cx, |ticking| *ticking = false);
-        } else {
-            self.schedule(cx);
         }
     }
 }

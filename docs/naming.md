@@ -80,6 +80,7 @@ Every method lives on the `Styled` trait, so it works on every element. Values a
 | `will-change-transform` | `.will_change_transform()` |
 | CrownOS frosted glass | `.material(Material::thin())` or `Material::thick()` |
 | `requestAnimationFrame` | `cx.request_animation_frame(\|cx, now\| ..)` |
+| `setTimeout` | `cx.request_animation_frame_after(delay, \|cx, now\| ..)` |
 
 A few rows need a note.
 

@@ -23,6 +23,7 @@ The declarative core of CrownUI: what app and widget authors write against.
   `error_boundary`; `.enter(..)`/`.exit(..)` animate appearance and removal.
 - **Platform services**: `cx.start_drag(DragSource, on_end)` (system drag and drop, the compositor drawing the icon),
   `cx.scale_factor()` (size pixel art to the device), `cx.request_animation_frame` (UI-thread animation, e.g. a spring that drives layout),
+  `cx.request_animation_frame_after` (one callback after a delay; the UI thread sleeps until then),
   `cx.set_idle_inhibited` (keep the system awake while visible), `cx.set_keyboard_interactivity` (a layer surface
   takes keyboard focus only while it needs it, e.g. while a reply field is open), `cx.set_layer_height` (a layer
   surface grows only while a popup needs the room; every pixel of surface costs GPU memory), `cx.set_layer_exclusive_zone`
@@ -34,7 +35,7 @@ The declarative core of CrownUI: what app and widget authors write against.
   thread directly; the latest frame per stream replaces the texture), `cx.copy_to_clipboard`/`paste_from_clipboard`
   (text) and `cx.set_clipboard(items)`/`cx.read_clipboard(mime_types, on_read)` (several MIME types, e.g. copied files),
   `cx.register_tool(AppTool::new(..))` (actions for MCP agents), `cx.observe_size(node)`.
-- **Pipeline** (`Ui`): `handle_event` → `update` → `layout(&mut LayoutState<L>, &mut TextCache<T>)` →
+- **Pipeline** (`Ui`): `handle_event` → `run_animation_frames`/`run_delayed_frames` → `update` → `layout(&mut LayoutState<L>, &mut TextCache<T>)` →
   `take_frame()` (render ops, surface state, cursor) and `take_app_icon_requests()` → `semantic_tree()` / `perform(id, UiAction)`.
 
 Invariants: the UI is single-threaded and owns all state; effects never touch the tree directly

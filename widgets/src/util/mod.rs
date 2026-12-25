@@ -1,6 +1,7 @@
 pub(crate) mod anchored_popup;
 pub(crate) mod arc;
 pub(crate) mod color;
+pub(crate) mod delays;
 pub(crate) mod fit_parent;
 #[cfg(any(feature = "audio", feature = "video"))]
 pub(crate) mod follow_watch;
