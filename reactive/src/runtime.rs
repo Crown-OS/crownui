@@ -12,7 +12,7 @@ use crate::{
     EffectId, FlushError, Memo, ObserverPanic, ScopeId, Signal, Store,
     handles::{ObserverId, SignalId},
     scope::{Cleanup, ScopeSlot},
-    util::live_list::push_live,
+    util::{live_list::push_live, source_list::SourceList},
 };
 
 const MAX_FLUSH_PASSES: usize = 64;
@@ -33,7 +33,7 @@ struct SignalSlot {
 
 struct ObserverSlot {
     compute: Option<Compute>,
-    sources: SmallVec<[SignalId; 4]>,
+    sources: SourceList,
     output: Option<SignalId>,
     height: u32,
     scope: ScopeId,
@@ -58,7 +58,7 @@ pub struct Runtime {
     scopes: SlotMap<ScopeId, ScopeSlot>,
     root: ScopeId,
     current_scope: ScopeId,
-    tracking: Option<SmallVec<[SignalId; 4]>>,
+    tracking: Option<SourceList>,
     running_observer: Option<ObserverId>,
     dirty: BinaryHeap<Reverse<(u32, u64)>>,
     next_pass: Vec<ObserverId>,
@@ -495,7 +495,7 @@ impl Runtime {
         let scope = self.current_scope;
         let id = self.observers.insert(ObserverSlot {
             compute: Some(compute),
-            sources: SmallVec::new(),
+            sources: SourceList::default(),
             output,
             height,
             scope,
@@ -552,7 +552,7 @@ impl Runtime {
             return false;
         };
         let scope = slot.scope;
-        let saved_tracking = self.tracking.replace(SmallVec::new());
+        let saved_tracking = self.tracking.replace(SourceList::default());
         let saved_observer = self.running_observer.replace(observer);
         let saved_scope = std::mem::replace(&mut self.current_scope, scope);
 
@@ -584,22 +584,26 @@ impl Runtime {
         }
     }
 
-    fn resubscribe(&mut self, observer: ObserverId, sources: SmallVec<[SignalId; 4]>) {
+    fn resubscribe(&mut self, observer: ObserverId, sources: SourceList) {
         let previous = self
             .observers
             .get_mut(observer)
             .map(|slot| std::mem::take(&mut slot.sources))
             .unwrap_or_default();
-        for old in previous.iter().filter(|old| !sources.contains(old)) {
-            if let Some(slot) = self.signals.get_mut(*old) {
-                slot.subscribers
-                    .retain(|subscriber| *subscriber != observer);
+        let has_changed = previous.as_slice() != sources.as_slice();
+        if has_changed {
+            let dropped = previous.as_slice().iter();
+            for old in dropped.filter(|old| !sources.contains(old)) {
+                if let Some(slot) = self.signals.get_mut(*old) {
+                    slot.subscribers
+                        .retain(|subscriber| *subscriber != observer);
+                }
             }
         }
         let mut height = 1;
-        for source in &sources {
+        for source in sources.as_slice() {
             if let Some(slot) = self.signals.get_mut(*source) {
-                if !previous.contains(source) {
+                if has_changed && !previous.contains(source) {
                     push_live(&mut slot.subscribers, observer, |id| {
                         self.observers.contains_key(id)
                     });
