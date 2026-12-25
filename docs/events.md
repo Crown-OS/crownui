@@ -118,7 +118,7 @@ canvas(move |rt, size, list| {
 | `count` | `u32` | Consecutive clicks: 1, 2 or 3. |
 | `modifiers` | `Modifiers` | `shift_key`, `ctrl_key`, `alt_key` and `meta_key` at the time. |
 
-A click fires for the primary button or a tap. Enter and Space on a focused element also click it. A second quick click fires `on_double_click` first and then `on_click` with `count` set to 2. A triple click reports `count` 3, and the next click starts again at 1. `on_context_menu` fires on a secondary click.
+A click fires when the primary button or a finger is pressed and released on the element. It does not matter how long the press lasts or how far the pointer travels in between, unless a [long press or a drag](#the-gesture-arena) claims the press first. Enter and Space on a focused element also click it. A second quick click fires `on_double_click` first and then `on_click` with `count` set to 2. A triple click reports `count` 3, and the next click starts again at 1. `on_context_menu` fires on a secondary click.
 
 Modifiers make list selection short to write:
 
@@ -443,7 +443,7 @@ When a press lands, every recognizer on every element under the pointer joins on
 
 | Recognizer | Accepts when | Rejects when |
 |---|---|---|
-| Click | Released within 6 px and within 500 ms. | Moved beyond 6 px or held too long. |
+| Click | Released on the element. | Released anywhere else. |
 | Long press | Held within 6 px for 500 ms. | Moved beyond 6 px or released early. |
 | Drag | Moved beyond 6 px. | Released before that. |
 | Pinch | A touchpad pinch begins. | Any pointer press. |
@@ -453,6 +453,7 @@ The arena resolves the conflicts that matter in practice:
 - A card with `on_click` and `on_drag` gets a click for a still press and a drag once the pointer travels. The click never fires after a drag.
 - A button inside a draggable list row still clicks. Dragging from the button drags the row.
 - A row with `on_click` and `on_long_press` clicks on a short tap and long presses on a hold. Never both.
+- A press that starts on a button and is released outside it clicks nothing, so a user can still change their mind. This includes a clickable element around the button.
 - If the press ends with nobody decided, the arena hands the win to its first member, the deepest element.
 
 The click count grows when the next press comes within 400 ms and 10 px of the previous click, up to three.
@@ -471,7 +472,7 @@ DOM names were chosen because most people and every coding agent already know th
 
 Handlers get `&mut Cx` instead of capturing state. All state lives in one runtime on the UI thread, so a handler reads and writes signals with no locks, no `Rc` and no `RefCell`. The cost is the borrow rule from [state](state.md): read a value into a local first, then write.
 
-The gesture arena comes from Flutter. The browser model fires `click` after any press and release, so web apps add their own thresholds to tell drags from clicks. The arena makes that decision once, in the framework, with the same slop and timing for every element. Its cost is that a click is only known at release, because until then the same press still turns into a drag or a long press. Clicks do not wait for a possible second click, though. The first click fires at once, and the second fires `on_double_click` and then `on_click` with `count` 2. An element that does different things on single and double click sees the single click action first, so check `event.count` or make the single click action harmless.
+The gesture arena comes from Flutter. As in a browser, any press and release on an element fires `click`. A web app that also has a drag or a long press adds its own thresholds to tell them from clicks. The arena makes that decision once, in the framework, with the same slop and timing for every element. Its cost is that a click is only known at release, because until then the same press still turns into a drag or a long press. Clicks do not wait for a possible second click, though. The first click fires at once, and the second fires `on_double_click` and then `on_click` with `count` 2. An element that does different things on single and double click sees the single click action first, so check `event.count` or make the single click action harmless.
 
 Focus order comes from geometry, not from the tree. That keeps Tab order right when a layout reorders children visually, and it removes `tabindex`. The cost is that you cannot hand-pick an order that disagrees with the screen. Views that must keep events and the keyboard to themselves, such as the kit dialog, call `cx.set_modal`.
 
