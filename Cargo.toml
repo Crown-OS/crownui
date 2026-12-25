@@ -61,13 +61,11 @@ crossbeam-channel = "0.5"
 insta = "1"
 proptest = "1"
 raw-window-handle = "0.6"
-rayon = "1"
 rustc-hash = "2"
 serde = { version = "1", features = ["derive"] }
 serde_json = "1"
 slotmap = "1"
 smallvec = { version = "1", features = ["union", "const_generics"] }
-taffy = "0.9"
 thiserror = "2"
 tokio = { version = "1", features = ["rt", "sync", "time", "macros"] }
 tracing = "0.1"
