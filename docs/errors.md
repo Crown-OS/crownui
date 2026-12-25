@@ -25,7 +25,7 @@ The first two digits name the area. The last two count up inside it.
 
 Codes arrive in three ways.
 
-- A panic. `CUI0001` panics, and so does every `crowntest` helper that hits a `CUI01xx` error.
+- A panic. `CUI0001` and `CUI0003` panic, and so does every `crowntest` helper that hits a `CUI01xx` error.
 - A returned error. `Ui::perform` returns `ActionError` (`CUI0103` to `CUI0106`), `audio::Microphone::open` returns `AudioError` (`CUI07xx`), and `crownui::run` returns `RunError` for `CUI0405` and `CUI0406`.
 - A log line through `tracing`. Everything else is logged and the app keeps running. Install a subscriber such as `tracing-subscriber` to see these lines.
 
@@ -35,6 +35,7 @@ Codes arrive in three ways.
 |---|---|---|---|
 | `CUI0001` | `reactive` | A `Signal`, `Memo` or `Store` was read or written after the scope that owns it was disposed. This panics. | Keep the handle inside the component that created it. For a value that outlives its component, such as one captured by a `cx.spawn` callback, use `try_get`, `try_set` or `Store::try_update`. |
 | `CUI0002` | `view` | Views kept rebuilding one another. A `show`, `keyed` or `for_each` branch writes a signal that its own condition, key or list reads. The rebuilds stop and the last one stays on screen. | Do not write that signal while the branch builds. Write it from an event handler, or derive the value with a memo. |
+| `CUI0003` | `reactive` | A `Memo` was read, but its closure panicked on its first run, so it never got a value. This panics. | Fix that panic. It is printed to stderr before this one. Where a missing value is fine, read the memo with `try_get`. |
 
 ## Semantic queries and actions
 

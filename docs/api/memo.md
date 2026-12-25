@@ -34,8 +34,8 @@ You call it as `cx.memo(..)` because `Cx` derefs to `Runtime`. The closure recei
 
 ## Memo methods
 
-- `get` (`fn(self, &mut Runtime) -> T where T: Clone`): Clones the current value and subscribes the running observer. Panics with `CUI0001` when the memo's scope was disposed.
-- `try_get` (`fn(self, &mut Runtime) -> Option<T> where T: Clone`): Clones the value, or returns `None` when the memo was disposed.
+- `get` (`fn(self, &mut Runtime) -> T where T: Clone`): Clones the current value and subscribes the running observer. Panics with `CUI0001` when the memo's scope was disposed, and with `CUI0003` when its first run panicked.
+- `try_get` (`fn(self, &mut Runtime) -> Option<T> where T: Clone`): Clones the value, or returns `None` when the memo was disposed or its first run panicked.
 - `with` (`fn<R>(self, &mut Runtime, impl FnOnce(&T) -> R) -> R`): Lends `&T` to a closure and subscribes the running observer.
 
 A memo has no `set`. Its value only ever comes from `compute`.
