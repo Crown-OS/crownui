@@ -57,6 +57,13 @@ fn move_caret(cx: &mut Cx, value: Signal<String>, caret: Signal<usize>, motion: 
     caret.set(cx, next.caret);
 }
 
+fn copy(cx: &mut Cx, value: Signal<String>) {
+    let copied = value.get(cx);
+    if !copied.is_empty() {
+        cx.copy_to_clipboard(copied);
+    }
+}
+
 fn handle_key(
     cx: &mut Cx,
     node: NodeId,
@@ -102,13 +109,11 @@ fn handle_key(
         Key::Character(character) if event.modifiers.ctrl_key || event.modifiers.meta_key => {
             match character.to_ascii_lowercase() {
                 'c' => {
-                    let copied = value.get(cx);
-                    cx.copy_to_clipboard(copied);
+                    copy(cx, value);
                     true
                 }
                 'x' => {
-                    let cut = value.get(cx);
-                    cx.copy_to_clipboard(cut);
+                    copy(cx, value);
                     edit(cx, node, value, caret, |text, _| {
                         Selection::all(text).replace(text, "")
                     });
