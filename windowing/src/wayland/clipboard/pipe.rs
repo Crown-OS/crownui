@@ -9,7 +9,7 @@ use sctk::{
     reexports::calloop::PostAction,
 };
 
-use crate::wayland::event_loop::WaylandPlatform;
+use crate::wayland::{event_loop::WaylandPlatform, util::timed_writer::TimedWriter};
 
 const READ_CHUNK_BYTES: usize = 16 * 1024;
 
@@ -48,10 +48,11 @@ impl WaylandPlatform {
     }
 }
 
-/// Writes `bytes` into `pipe` from a short-lived thread, so a slow reader never stalls the loop.
+/// Writes `bytes` into `pipe` from a short-lived thread, so a slow reader never stalls the loop. The
+/// thread ends early when the reader stops reading.
 pub(crate) fn write_in_background(pipe: WritePipe, bytes: Vec<u8>) {
-    let mut file = File::from(OwnedFd::from(pipe));
+    let file = File::from(OwnedFd::from(pipe));
     let _ = std::thread::Builder::new()
         .name("clipboard-writer".to_owned())
-        .spawn(move || file.write_all(&bytes));
+        .spawn(move || TimedWriter::new(file)?.write_all(&bytes));
 }
