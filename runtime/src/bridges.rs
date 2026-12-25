@@ -61,7 +61,13 @@ impl Bridges {
         #[cfg(feature = "tokio")]
         if let Some(outputs) = &self.tasks {
             for (id, output) in outputs.try_iter() {
-                ui.complete_task(id, output);
+                match output {
+                    Ok(output) => ui.complete_task(id, output),
+                    Err(error) => {
+                        tracing::error!("CUI0409: {error}");
+                        ui.discard_task(id);
+                    }
+                }
             }
         }
         #[cfg(feature = "mcp")]
@@ -109,5 +115,84 @@ impl Bridges {
             accessibility.set_window_focused(focused);
         }
         let _ = focused;
+    }
+}
+
+#[cfg(all(test, feature = "tokio"))]
+mod tests {
+    use std::{fmt::Debug, sync::mpsc, time::Duration};
+
+    use tracing::{Event, Level, Metadata, Subscriber, field::Field, span};
+    use view::component;
+
+    use super::*;
+
+    const PATIENCE: Duration = Duration::from_secs(5);
+
+    struct ErrorLog(mpsc::Sender<String>);
+
+    impl Subscriber for ErrorLog {
+        fn enabled(&self, metadata: &Metadata<'_>) -> bool {
+            *metadata.level() == Level::ERROR
+        }
+
+        fn event(&self, event: &Event<'_>) {
+            event.record(&mut |_: &Field, value: &dyn Debug| {
+                let _ = self.0.send(format!("{value:?}"));
+            });
+        }
+
+        fn new_span(&self, _span: &span::Attributes<'_>) -> span::Id {
+            span::Id::from_u64(1)
+        }
+
+        fn record(&self, _span: &span::Id, _values: &span::Record<'_>) {}
+
+        fn record_follows_from(&self, _span: &span::Id, _follows: &span::Id) {}
+
+        fn enter(&self, _span: &span::Id) {}
+
+        fn exit(&self, _span: &span::Id) {}
+    }
+
+    #[test]
+    fn a_task_that_panics_is_logged_and_forgotten_and_the_next_one_runs() {
+        let (woken, wakes) = mpsc::channel();
+        let config = AppConfig {
+            accessibility: false,
+            ..AppConfig::default()
+        };
+        let mut ui = Ui::new(component(|_| widgets::text("Loading")));
+        let mut bridges = Bridges::default();
+        bridges.start(&config, &mut ui, &|| {
+            let woken = woken.clone();
+            Box::new(move || {
+                let _ = woken.send(());
+            })
+        });
+        let (log, errors) = mpsc::channel();
+        let (done, outputs) = mpsc::channel();
+
+        let never_done = done.clone();
+        ui.cx().spawn(
+            async { panic!("the task failed") },
+            move |_, output: i32| {
+                let _ = never_done.send(output);
+            },
+        );
+        wakes.recv_timeout(PATIENCE).unwrap();
+        tracing::subscriber::with_default(ErrorLog(log), || bridges.poll(&mut ui));
+        assert_eq!(ui.pending_tasks(), 0);
+        let errors: Vec<String> = errors.try_iter().collect();
+        assert_eq!(errors.len(), 1, "{errors:?}");
+        assert!(errors[0].starts_with("CUI0409"), "{errors:?}");
+        assert!(errors[0].contains("the task failed"), "{errors:?}");
+
+        ui.cx().spawn(async { 7 }, move |_, output| {
+            let _ = done.send(output);
+        });
+        wakes.recv_timeout(PATIENCE).unwrap();
+        bridges.poll(&mut ui);
+        assert_eq!(outputs.try_iter().collect::<Vec<_>>(), vec![7]);
     }
 }

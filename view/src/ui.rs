@@ -150,6 +150,11 @@ impl Ui {
         self.cx.apply_pending();
     }
 
+    /// Forgets a task whose future panicked: its `on_done` is dropped, not called.
+    pub fn discard_task(&mut self, id: TaskId) {
+        self.cx.tasks.discard(id);
+    }
+
     /// Every visible `.material(..)` node and its material, for inspection and captures.
     pub fn materials(&self) -> Vec<(crate::NodeKey, windowing::Material)> {
         self.cx.tree.node_materials()
