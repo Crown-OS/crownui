@@ -60,7 +60,7 @@ Every listener method takes a handler and returns the element, so calls chain. A
 | `on_pointer_up` | `pointerup` | `PointerEvent` | A pointer button goes up over the element. |
 | `on_pointer_move` | `pointermove` | `PointerEvent` | The pointer moves over the element. |
 | `on_pointer_enter` | `pointerenter` | `PointerEvent` | The pointer enters the element. Does not bubble. |
-| `on_pointer_leave` | `pointerleave` | `PointerEvent` | The pointer leaves the element. Does not bubble. |
+| `on_pointer_leave` | `pointerleave` | `PointerEvent` | The pointer leaves the element, or a finger that hovers it lifts. Does not bubble. |
 | `on_pointer_cancel` | `pointercancel` | `PointerEvent` | The platform takes the pointer away mid-press. |
 | `on_wheel` | `wheel` | `WheelEvent` | A wheel or touchpad scroll over the element. |
 | `on_scroll` | `scroll` | `ScrollEvent` | A scroll container's offset changed. |
