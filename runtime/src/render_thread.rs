@@ -223,7 +223,8 @@ fn render_loop<G, S>(
         {
             return;
         }
-        inbox.dirty |= streams.take(&frames);
+        streams.take(&frames);
+        inbox.dirty |= streams.changes(&tree);
         if !inbox.wants_frame(&tree) {
             continue;
         }

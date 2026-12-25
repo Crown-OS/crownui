@@ -6,9 +6,10 @@ use std::{
 
 use geometry::{CornerShape, Rect, TRANSPARENT};
 use graphics::{
-    CreateRenderer, GraphicsBackend, GraphicsError, RecordingBackend, RecordingRenderer,
-    RecordingTextLayout, RecordingTextSystem,
+    CreateRenderer, GraphicsBackend, GraphicsError, ImageId, RecordingBackend, RecordingRenderer,
+    RecordingTextLayout, RecordingTextSystem, StreamFrame,
 };
+use view::{NodeKey, RenderContent, RenderOp, StreamedFrame};
 use windowing::{
     FrameTiming, FrameWaitStopper, PlatformSurface, SurfaceError, SurfaceGeometry, SurfaceState,
     dpi::{LogicalSize, ScaleFactor},
@@ -17,7 +18,7 @@ use windowing::{
 use super::{
     FAILED_FRAME_RETRY_DELAY, RenderMessage, RenderSettings, RenderThread, merge_surface_state,
 };
-use crate::FramePacing;
+use crate::{FramePacing, RenderBatch};
 
 const PROMPTLY: Duration = Duration::from_secs(2);
 
@@ -294,5 +295,71 @@ fn a_hidden_window_whose_first_frame_fails_draws_again_until_it_maps() -> std::i
             == Err(crossbeam_channel::RecvTimeoutError::Timeout),
         "a mapped window that is hidden does not draw"
     );
+    Ok(())
+}
+
+type Pushes = crossbeam_channel::Sender<StreamedFrame>;
+
+/// A render thread that has drawn its first frame, and the way to push live-image frames to it.
+fn drawn_window() -> anyhow::Result<(RenderThread<TextLayout>, Pushes)> {
+    let (pushes, frames) = crossbeam_channel::unbounded();
+    let render = RenderThread::spawn::<RecordingBackend, _>(
+        UnmappedSurface::default(),
+        frames,
+        RenderSettings {
+            clear_color: TRANSPARENT,
+            corners: CornerShape::default(),
+            pacing: FramePacing::Unpaced,
+        },
+        Instant::now(),
+        Box::new(|| {}),
+    )?;
+    render.send(viewport());
+    render.reports.recv_timeout(PROMPTLY)?;
+    Ok((render, pushes))
+}
+
+const LIVE_IMAGE: ImageId = ImageId(7);
+
+fn push_frame(pushes: &Pushes) -> anyhow::Result<()> {
+    pushes.send(StreamedFrame {
+        image: LIVE_IMAGE,
+        frame: StreamFrame::new(1, 1, vec![0; 4])?,
+    })?;
+    Ok(())
+}
+
+#[test]
+fn frames_of_a_live_image_nothing_shows_draw_nothing() -> anyhow::Result<()> {
+    let (render, pushes) = drawn_window()?;
+    for _ in 0..20 {
+        push_frame(&pushes)?;
+        thread::sleep(Duration::from_millis(5));
+    }
+    thread::sleep(Duration::from_millis(100));
+    assert_eq!(render.reports.try_iter().count(), 0);
+    Ok(())
+}
+
+#[test]
+fn each_frame_of_a_live_image_that_shows_is_drawn() -> anyhow::Result<()> {
+    let (render, pushes) = drawn_window()?;
+    let preview = NodeKey(1);
+    render.send(RenderMessage::Batch(Box::new(RenderBatch {
+        ops: vec![
+            RenderOp::SetRoot(preview),
+            RenderOp::Content(preview, RenderContent::Image(LIVE_IMAGE)),
+        ],
+        text_uploads: Vec::new(),
+        text_releases: Vec::new(),
+        images: Vec::new(),
+        image_releases: Vec::new(),
+        surface: None,
+    })));
+    render.reports.recv_timeout(PROMPTLY)?;
+    for _ in 0..3 {
+        push_frame(&pushes)?;
+        render.reports.recv_timeout(PROMPTLY)?;
+    }
     Ok(())
 }
