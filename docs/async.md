@@ -208,6 +208,16 @@ fn follow_watch<T: Clone + Send + Sync + 'static>(
 
 `crownui::run` builds your root view before it creates the window and before it starts the executor. A `cx.spawn` in that first build does not fail. The task waits in a queue and starts the moment the executor is installed. Spawning from the root component's body is safe.
 
+## When a task panics
+
+A panic in the future ends that task only. The runtime drops `on_done` without calling it, the other tasks keep running, and the log gets one error with the panic message:
+
+```text
+CUI0409: task 7 panicked with message "index out of bounds: the len is 3 but the index is 3"
+```
+
+The signals keep their values, so a screen that waits for the task stays on its loading state. When the work can fail, return a `Result` from the future and show the error in `on_done`.
+
 ## When the executor is missing
 
 If the tokio runtime or its thread fails to start, the runtime logs:
@@ -216,7 +226,7 @@ If the tokio runtime or its thread fails to start, the runtime logs:
 CUI0407: task executor unavailable: <io error>
 ```
 
-`cx.spawn` still returns a `TaskId`, but the futures stay queued and `on_done` never runs. The same happens when you build `crownui` without the `tokio` feature: there is no executor, so spawned tasks never start. If a screen stays on its loading state forever, check the log for `CUI0407` and check your features.
+`cx.spawn` still returns a `TaskId`, but the futures stay queued and `on_done` never runs. The same happens when you build `crownui` without the `tokio` feature: there is no executor, so spawned tasks never start. If a screen stays on its loading state forever, check the log for `CUI0407` and `CUI0409` and check your features.
 
 ## Testing tasks
 

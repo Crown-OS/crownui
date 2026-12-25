@@ -144,7 +144,7 @@ No behaviour changes. Without this nothing below can be shown to help.
    render-thread present, both already have timestamps). `crowndev` prints p50/p95/p99 over the
    120-frame ring, GPUI style (`profiler.rs:1002-1011` bucket edges are a good default).
 4. **Hang watchdog**: the UI thread sends a heartbeat on a channel each loop turn; a `crownui-watchdog`
-   thread does `recv_timeout` and logs `CUI0409: UI thread stalled N ms (last event: …)` when it
+   thread does `recv_timeout` and logs `CUI0410: UI thread stalled N ms (last event: …)` when it
    misses (GPUI `HangMonitor`, `monitor.rs:78-111`). Channels only, no shared state.
 5. **Frame-time overlay** behind `CROWNUI_OVERLAY=1`: the render thread appends one extra boundary
    with a bar per recent frame and a budget line, recorded from its own `RenderReport` history. It

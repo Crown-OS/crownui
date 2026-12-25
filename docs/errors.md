@@ -72,6 +72,7 @@ Codes arrive in three ways.
 | `CUI0406` | `runtime` | The platform created a window without a surface. `run` returns `RunError::Platform`. | This is a platform bug. Report it with the compositor name and version. |
 | `CUI0407` | `runtime` | The async executor failed to start. `cx.spawn` still returns a `TaskId`, but its futures wait in a queue and never run. | Read the I/O error in the log line. It is usually a thread limit. |
 | `CUI0408` | `runtime` | The in-app MCP server failed to start, so agents cannot reach the app. | Check that `$XDG_RUNTIME_DIR/crownui` exists, belongs to you and has mode 0700. |
+| `CUI0409` | `runtime` | The future of a `cx.spawn` task panicked. The task ends and its `on_done` is not called. | Fix the panic in the message. For work that can fail, return a `Result` from the future. |
 
 ## Widgets
 

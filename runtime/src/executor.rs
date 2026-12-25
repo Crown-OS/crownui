@@ -1,6 +1,7 @@
 use std::{any::Any, collections::HashMap};
 
 use crossbeam_channel::Receiver;
+use tokio::task::JoinError;
 use view::{TaskExecutor, TaskFuture, TaskId};
 use windowing::Waker;
 
@@ -10,8 +11,8 @@ enum TaskCommand {
     Finished(TaskId),
 }
 
-/// A finished task's output, waiting to be delivered on the UI thread.
-pub(crate) type TaskOutput = (TaskId, Box<dyn Any + Send>);
+/// A finished task's output, or its panic, waiting to be handled on the UI thread.
+pub(crate) type TaskOutput = (TaskId, Result<Box<dyn Any + Send>, JoinError>);
 
 /// Runs `cx.spawn` futures on a current-thread tokio runtime in its own thread.
 ///
@@ -42,14 +43,18 @@ impl TokioExecutor {
                             TaskCommand::Spawn(id, future) => {
                                 let outputs = outputs.clone();
                                 let loopback = loopback.clone();
-                                let handle = tokio::spawn(async move {
-                                    let output = future.await;
+                                let task = tokio::spawn(future);
+                                running.insert(id, task.abort_handle());
+                                tokio::spawn(async move {
+                                    let output = task.await;
+                                    if output.as_ref().is_err_and(JoinError::is_cancelled) {
+                                        return;
+                                    }
                                     let _ = outputs.send((id, output));
                                     if let Some(commands) = loopback.upgrade() {
                                         let _ = commands.send(TaskCommand::Finished(id));
                                     }
                                 });
-                                running.insert(id, handle.abort_handle());
                             }
                             TaskCommand::Cancel(id) => {
                                 if let Some(handle) = running.remove(&id) {
@@ -76,5 +81,44 @@ impl TaskExecutor for TokioExecutor {
 
     fn cancel(&mut self, id: TaskId) {
         let _ = self.commands.send(TaskCommand::Cancel(id));
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use std::{sync::mpsc, time::Duration};
+
+    use super::*;
+
+    const PATIENCE: Duration = Duration::from_secs(5);
+
+    fn start() -> (TokioExecutor, Receiver<TaskOutput>, mpsc::Receiver<()>) {
+        let (woken, wakes) = mpsc::channel();
+        let wake = Box::new(move || {
+            let _ = woken.send(());
+        });
+        let (executor, outputs) = TokioExecutor::start(wake).unwrap();
+        (executor, outputs, wakes)
+    }
+
+    #[test]
+    fn a_task_that_panics_wakes_the_window() {
+        let (mut executor, _outputs, wakes) = start();
+        executor.spawn(TaskId(2), Box::pin(async { panic!("the task failed") }));
+        assert!(
+            wakes.recv_timeout(PATIENCE).is_ok(),
+            "a panicking task never reports back"
+        );
+    }
+
+    #[test]
+    fn a_cancelled_task_reports_nothing() {
+        let (mut executor, outputs, wakes) = start();
+        executor.spawn(TaskId(1), Box::pin(std::future::pending()));
+        executor.cancel(TaskId(1));
+        executor.spawn(TaskId(2), Box::pin(async { Box::new(()) as _ }));
+        assert!(wakes.recv_timeout(PATIENCE).is_ok());
+        let reported: Vec<TaskId> = outputs.try_iter().map(|(id, _)| id).collect();
+        assert_eq!(reported, vec![TaskId(2)]);
     }
 }

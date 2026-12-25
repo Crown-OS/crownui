@@ -686,6 +686,7 @@ impl view::Ui
 pub fn view::Ui::call_tool(&mut self, &str, &str) -> core::result::Result<alloc::string::String, alloc::string::String>
 pub fn view::Ui::complete_task(&mut self, view::TaskId, alloc::boxed::Box<(dyn core::any::Any + core::marker::Send)>)
 pub fn view::Ui::cx(&mut self) -> &mut view::Cx
+pub fn view::Ui::discard_task(&mut self, view::TaskId)
 pub fn view::Ui::focused_semantic_id(&self) -> core::option::Option<semantics::node::SemanticId>
 pub fn view::Ui::handle_event(&mut self, &windowing::event::WindowEvent)
 pub fn view::Ui::idle_inhibit_request(&self) -> bool
