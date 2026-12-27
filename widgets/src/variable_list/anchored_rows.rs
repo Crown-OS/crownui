@@ -62,8 +62,10 @@ impl<K: Hash + Eq + Clone> AnchoredRows<K> {
     pub(super) fn settle(&mut self, current: f32, viewport_height: f32) -> f32 {
         let anchored = self.anchor.as_ref().and_then(|anchor| {
             let position = self.rows.position(&anchor.key)?;
-            let into_row = anchor.into_row.min(self.rows.height(position));
-            Some(self.rows.top(position) + into_row)
+            let top = self.rows.top(position);
+            let bottom = top + self.rows.height(position);
+            // Keep at least one logical pixel of a collapsed row visible.
+            Some((top + anchor.into_row).min((bottom - 1.0).max(top)))
         });
         let mut offset = anchored.unwrap_or(current);
         if viewport_height > 0.0 {
@@ -83,4 +85,16 @@ impl<K: Hash + Eq + Clone> AnchoredRows<K> {
             into_row: offset - self.rows.top(position),
         })
     }
+}
+
+#[test]
+fn collapse_and_expansion_keep_the_same_key() {
+    let mut feed = AnchoredRows::new(100.0);
+    feed.replace_keys(vec![1, 2, 3, 4]);
+    feed.follow_scroll(180.0);
+    feed.rows.measure(vec![(2, 40.0)]);
+    let collapsed = feed.settle(180.0, 100.0);
+    assert_eq!(collapsed, 139.0);
+    feed.rows.measure(vec![(2, 100.0)]);
+    assert_eq!(feed.settle(collapsed, 100.0), 139.0);
 }
