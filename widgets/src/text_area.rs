@@ -37,6 +37,15 @@ pub struct TextAreaKind {
     value: reactive::Signal<String>,
     placeholder: String,
     scroll: Option<ScrollHandle>,
+    submit_on_enter: bool,
+}
+
+impl TextAreaKind {
+    /// Submit on unmodified Enter as well as Ctrl+Enter. Shift+Enter still
+    /// inserts a newline. Disabled by default for document editing.
+    pub fn submit_on_enter(&mut self, enabled: bool) {
+        self.submit_on_enter = enabled;
+    }
 }
 
 impl ScrollOptions for Element<TextAreaKind> {
@@ -57,6 +66,7 @@ impl Kind for TextAreaKind {
             value,
             placeholder,
             scroll,
+            submit_on_enter,
         } = self;
         let end = value.with(cx, String::len);
         let editor = Editor {
@@ -183,7 +193,7 @@ impl Kind for TextAreaKind {
             node,
             Listener::KeyDown(Box::new(move |cx, event| {
                 let visible = scroll.size().get(cx).height / LINE_HEIGHT;
-                editor.key_down(cx, event, (visible as isize).max(1));
+                editor.key_down(cx, event, (visible as isize).max(1), submit_on_enter);
             })),
         );
         cx.add_listener(
@@ -229,5 +239,6 @@ pub fn text_area(
         value,
         placeholder: placeholder.into(),
         scroll: None,
+        submit_on_enter: false,
     })
 }

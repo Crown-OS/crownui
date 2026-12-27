@@ -929,6 +929,8 @@ impl view::element::Kind for widgets::SvgKind
 pub const widgets::SvgKind::NAME: &'static str
 pub fn widgets::SvgKind::mount(self, &mut view::cx::Cx, view::node::NodeId)
 pub struct widgets::TextAreaKind
+impl widgets::TextAreaKind
+pub fn widgets::TextAreaKind::submit_on_enter(&mut self, bool)
 impl view::element::Kind for widgets::TextAreaKind
 pub const widgets::TextAreaKind::NAME: &'static str
 pub fn widgets::TextAreaKind::mount(self, &mut view::cx::Cx, view::node::NodeId)

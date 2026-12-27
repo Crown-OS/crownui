@@ -184,3 +184,28 @@ fn the_area_scrolls_to_keep_the_caret_in_view() {
     app.settle();
     assert_eq!(app.text_of(text_query("scrolled=")), "scrolled=false");
 }
+
+#[test]
+fn plain_enter_can_submit_without_interfering_with_composition() {
+    let mut app = TestApp::new(component(|cx| {
+        let value = cx.signal(String::new());
+        let submitted = cx.signal(String::new());
+        vstack((
+            text_area(value, "")
+                .configure(|kind| kind.submit_on_enter(true))
+                .on_submit(move |cx, event| submitted.set(cx, event.value.clone())),
+            text(bind(move |runtime| {
+                format!("sent=[{}]", submitted.get(runtime))
+            })),
+        ))
+    }));
+    app.focus(role(Role::TextField));
+    app.type_text("a");
+    app.press_key("Shift+Enter");
+    preedit(&mut app, "文");
+    app.press_key("Enter");
+    assert_eq!(app.text_of(text_query("sent=[")), "sent=[]");
+    commit(&mut app, "文");
+    app.press_key("Enter");
+    assert_eq!(app.text_of(text_query("sent=[")), "sent=[a\n文]");
+}

@@ -154,7 +154,13 @@ impl Editor {
     }
 
     /// Handles a key; `page` is the number of lines PageUp and PageDown move.
-    pub(super) fn key_down(self, cx: &mut Cx, event: &mut Event<KeyboardEvent>, page: isize) {
+    pub(super) fn key_down(
+        self,
+        cx: &mut Cx,
+        event: &mut Event<KeyboardEvent>,
+        page: isize,
+        submit_on_enter: bool,
+    ) {
         // The input method owns the keyboard while it composes.
         if self.preedit.with(cx, Option::is_some) {
             event.prevent_default();
@@ -182,7 +188,9 @@ impl Editor {
             Key::Named(NamedKey::End) => self.move_in_line(cx, true, extend),
             Key::Named(NamedKey::Backspace) => self.delete(cx, previous),
             Key::Named(NamedKey::Delete) => self.delete(cx, next),
-            Key::Named(NamedKey::Enter) if command => {
+            Key::Named(NamedKey::Enter)
+                if command || (submit_on_enter && !extend && !modifiers.alt_key) =>
+            {
                 let value = self.value.get(cx);
                 cx.emit_change(self.node, value.clone());
                 cx.emit_submit(self.node, value);
