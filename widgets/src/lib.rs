@@ -22,6 +22,7 @@ mod text_area;
 mod text_field;
 mod toggle;
 mod util;
+mod variable_list;
 
 pub use button::{ButtonKind, button};
 pub use canvas::{CanvasKind, canvas};
@@ -40,3 +41,4 @@ pub use text::{TextKind, text};
 pub use text_area::{TextAreaKind, text_area};
 pub use text_field::{TextFieldKind, text_field};
 pub use toggle::{ToggleKind, toggle};
+pub use variable_list::{VariableListKind, variable_list};

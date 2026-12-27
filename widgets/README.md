@@ -18,6 +18,7 @@ DOM listener and variant applies.
 | `lazy_vstack(items, key, row_height, row)` | `LazyVStackKind` | virtualized list: only visible rows are mounted |
 | `lazy_list(count, revision, row_height, row)` | `LazyListKind` | virtualized list addressed by index: `row(cx, index)` reads app data, nothing is cloned; bumping `revision` rebuilds the rows in view; `.content_padding(px)` (`LazyListOptions`), `.scroll_handle(handle)` |
 | `lazy_grid(count, revision, cell, gap, item)` | `LazyListKind` | the same as an auto-fill grid (`repeat(auto-fill, minmax(cell.width, 1fr))`); whole rows in view plus 4 of overscan are mounted; `ScrollHandle::columns` reports the column count |
+| `variable_list(items, key, estimated_height, row)` | `VariableListKind` | virtualized list of rows as tall as their content; the top visible row stays put across prepends, height changes and resizes; `.scroll_handle(handle)` drives the offset (the handle's index methods do nothing here) |
 | `canvas(painter)` | `CanvasKind` | custom drawing into a `DrawList`, re-run on size/signal change |
 | `image(width, height, rgba)` | `ImageKind` | straight-alpha RGBA8 pixels, freed on unmount |
 | `cover_image(image, natural_size, radius)` | `CoverImageKind` | a registered image cropped to cover its box, rounded |
