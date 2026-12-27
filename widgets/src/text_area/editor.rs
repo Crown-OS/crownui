@@ -217,9 +217,7 @@ impl Editor {
         let selected = self.selection_now(cx).range();
         // `index` counts in the drawn text, which holds the composition instead of the selection.
         let index = match preedit {
-            Some(preedit) if index > selected.start => {
-                (index + selected.len()).saturating_sub(preedit.text.len())
-            }
+            Some(preedit) => committed_index(index, selected, preedit.text.len()),
             _ => index,
         };
         self.end_composition(cx);
@@ -250,4 +248,24 @@ impl Editor {
     pub(super) fn drag_to(self, cx: &mut Cx, index: usize) {
         self.move_to(cx, index, true);
     }
+}
+
+fn committed_index(index: usize, replaced: std::ops::Range<usize>, length: usize) -> usize {
+    if index <= replaced.start {
+        index
+    } else if index - replaced.start < length {
+        replaced.start
+    } else {
+        replaced.end + (index - replaced.start - length)
+    }
+}
+
+#[test]
+fn clicks_in_multibyte_composition_land_at_the_replacement_start() {
+    let length = "日本".len();
+    assert_eq!(committed_index(9, 6..6, length), 6);
+    assert_eq!(committed_index(9, 6..11, length), 6);
+    assert_eq!(committed_index(12, 6..11, length), 11);
+    assert_eq!(committed_index(13, 6..11, length), 12);
+    assert_eq!(committed_index(4, 6..11, length), 4);
 }

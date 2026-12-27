@@ -30,7 +30,7 @@ use crate::{
 };
 
 const AREA_BACKGROUND: Color = Color::new(0.5, 0.5, 0.5, 0.12);
-const PLACEHOLDER_COLOR: Color = Color::new(0.5, 0.5, 0.5, 0.8);
+const PLACEHOLDER_COLOR: Color = Color::new(0.31, 0.31, 0.34, 1.0);
 
 /// The kind behind [`text_area`].
 pub struct TextAreaKind {
@@ -116,16 +116,20 @@ impl Kind for TextAreaKind {
             .items_start(),
         );
         let hint = cx.build(
-            vstack(text(placeholder).text_color(PLACEHOLDER_COLOR))
-                .absolute()
-                .left(PADDING)
-                .top(PADDING)
-                .h(LINE_HEIGHT)
-                .justify_center()
-                .hidden(bind(move |runtime| {
-                    editor.preedit.with(runtime, Option::is_some)
-                        || value.with(runtime, |text| !text.is_empty())
-                })),
+            vstack(
+                text(placeholder)
+                    .text_color(PLACEHOLDER_COLOR)
+                    .dark(|style| style.text_color(Color::new(0.8, 0.8, 0.83, 1.0))),
+            )
+            .absolute()
+            .left(PADDING)
+            .top(PADDING)
+            .h(LINE_HEIGHT)
+            .justify_center()
+            .hidden(bind(move |runtime| {
+                editor.preedit.with(runtime, Option::is_some)
+                    || value.with(runtime, |text| !text.is_empty())
+            })),
         );
         // Its click listener would make it focusable and take focus away from the field.
         let content = cx.build(
