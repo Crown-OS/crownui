@@ -13,6 +13,7 @@ DOM listener and variant applies.
 | `button(label)` | `ButtonKind` | role button, focusable, Enter/Space click |
 | `toggle(on)` | `ToggleKind` | switch bound to a `Signal<bool>`, animated knob |
 | `text_field(value)` | `TextFieldKind` | editable `Signal<String>`; fires `on_input`/`on_change`/`on_submit` |
+| `text_area(value, placeholder)` | `TextAreaKind` | Edit multiple lines. Enter adds a line and Ctrl+Enter submits. |
 | `scroll_view(content)` | `ScrollViewKind` | wheel/touchpad scrolling with clamped offset; `.scroll_handle(handle)` (`ScrollOptions`) lets app code read and drive it |
 | `lazy_vstack(items, key, row_height, row)` | `LazyVStackKind` | virtualized list: only visible rows are mounted |
 | `lazy_list(count, revision, row_height, row)` | `LazyListKind` | virtualized list addressed by index: `row(cx, index)` reads app data, nothing is cloned; bumping `revision` rebuilds the rows in view; `.content_padding(px)` (`LazyListOptions`), `.scroll_handle(handle)` |

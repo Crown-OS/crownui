@@ -147,6 +147,7 @@ pub use crownui::prelude::show
 pub use crownui::prelude::spacer
 pub use crownui::prelude::svg
 pub use crownui::prelude::text
+pub use crownui::prelude::text_area
 pub use crownui::prelude::text_field
 pub use crownui::prelude::toggle
 pub use crownui::prelude::vstack

@@ -928,6 +928,10 @@ pub struct widgets::SvgKind
 impl view::element::Kind for widgets::SvgKind
 pub const widgets::SvgKind::NAME: &'static str
 pub fn widgets::SvgKind::mount(self, &mut view::cx::Cx, view::node::NodeId)
+pub struct widgets::TextAreaKind
+impl view::element::Kind for widgets::TextAreaKind
+pub const widgets::TextAreaKind::NAME: &'static str
+pub fn widgets::TextAreaKind::mount(self, &mut view::cx::Cx, view::node::NodeId)
 pub struct widgets::TextFieldKind
 impl view::element::Kind for widgets::TextFieldKind
 pub const widgets::TextFieldKind::NAME: &'static str
@@ -946,6 +950,8 @@ impl<F, V> widgets::LazyListOptions for view::element::Element<widgets::LazyList
 pub fn view::element::Element<widgets::LazyListKind<F>>::content_padding(self, f32) -> Self
 pub trait widgets::ScrollOptions: core::marker::Sized
 pub fn widgets::ScrollOptions::scroll_handle(self, view::scroll_handle::ScrollHandle) -> Self
+impl widgets::ScrollOptions for view::element::Element<widgets::TextAreaKind>
+pub fn view::element::Element<widgets::TextAreaKind>::scroll_handle(self, view::scroll_handle::ScrollHandle) -> Self
 impl<F, V> widgets::ScrollOptions for view::element::Element<widgets::LazyListKind<F>> where F: core::ops::function::FnMut(&mut view::cx::Cx, usize) -> V + 'static, V: view::view::View
 pub fn view::element::Element<widgets::LazyListKind<F>>::scroll_handle(self, view::scroll_handle::ScrollHandle) -> Self
 impl<V: view::view::View> widgets::ScrollOptions for view::element::Element<widgets::ScrollViewKind<V>>
@@ -965,6 +971,7 @@ pub fn widgets::scroll_view<V: view::view::View>(V) -> view::element::Element<wi
 pub fn widgets::spacer() -> view::element::Element<widgets::SpacerKind>
 pub fn widgets::svg(impl core::convert::Into<alloc::string::String>) -> view::element::Element<widgets::SvgKind>
 pub fn widgets::text(impl view::prop::IntoProp<alloc::string::String>) -> view::element::Element<widgets::TextKind>
+pub fn widgets::text_area(reactive::handles::Signal<alloc::string::String>, impl core::convert::Into<alloc::string::String>) -> view::element::Element<widgets::TextAreaKind>
 pub fn widgets::text_field(reactive::handles::Signal<alloc::string::String>, impl core::convert::Into<alloc::string::String>) -> view::element::Element<widgets::TextFieldKind>
 pub fn widgets::toggle(reactive::handles::Signal<bool>) -> view::element::Element<widgets::ToggleKind>
 pub fn widgets::vstack<C: view::view::ViewSeq>(C) -> view::element::Element<widgets::StackKind<C>>
