@@ -172,6 +172,28 @@ pub fn windowing::wayland::protocols::input::InputInjector::send_frame(&self, &[
 impl core::ops::drop::Drop for windowing::wayland::protocols::input::InputInjector
 pub fn windowing::wayland::protocols::input::InputInjector::drop(&mut self)
 pub struct windowing::wayland::protocols::input::InputInjectorId(_)
+pub mod windowing::wayland::protocols::output_info
+pub struct windowing::wayland::protocols::output_info::CrownOutput
+pub windowing::wayland::protocols::output_info::CrownOutput::focused: bool
+pub windowing::wayland::protocols::output_info::CrownOutput::hdr_capable: bool
+pub windowing::wayland::protocols::output_info::CrownOutput::identity: alloc::string::String
+pub windowing::wayland::protocols::output_info::CrownOutput::primary: bool
+pub windowing::wayland::protocols::output_info::CrownOutput::scanout_bits: u32
+pub windowing::wayland::protocols::output_info::CrownOutput::shell: windowing::wayland::ShellSurfaces
+pub windowing::wayland::protocols::output_info::CrownOutput::virtual_output: bool
+pub struct windowing::wayland::protocols::output_info::ShellSurfaces(_)
+impl windowing::wayland::ShellSurfaces
+pub const windowing::wayland::ShellSurfaces::BAR: Self
+pub const windowing::wayland::ShellSurfaces::DOCK: Self
+pub const windowing::wayland::ShellSurfaces::NONE: Self
+pub const windowing::wayland::ShellSurfaces::NOTIFICATIONS: Self
+pub const fn windowing::wayland::ShellSurfaces::bar(self) -> bool
+pub const fn windowing::wayland::ShellSurfaces::contains(self, Self) -> bool
+pub const fn windowing::wayland::ShellSurfaces::dock(self) -> bool
+pub const fn windowing::wayland::ShellSurfaces::notifications(self) -> bool
+impl core::ops::bit::BitOr for windowing::wayland::ShellSurfaces
+pub type windowing::wayland::ShellSurfaces::Output = windowing::wayland::ShellSurfaces
+pub fn windowing::wayland::ShellSurfaces::bitor(self, Self) -> Self
 pub mod windowing::wayland::protocols::screencast
 pub use windowing::wayland::protocols::screencast::CursorMode
 pub use windowing::wayland::protocols::screencast::ScreencastCapabilities
@@ -346,11 +368,14 @@ pub windowing::wayland::Error::InvalidVirtualOutputMode
 pub windowing::wayland::Error::InvalidVirtualOutputName(alloc::string::String)
 pub windowing::wayland::Error::MissingGlobal(&'static str)
 pub windowing::wayland::Error::NoSeat
+pub windowing::wayland::Error::Poll(core::io::error::Error)
 pub windowing::wayland::Error::RequiredGlobal
 pub windowing::wayland::Error::RequiredGlobal::interface: &'static str
 pub windowing::wayland::Error::RequiredGlobal::source: wayland_client::globals::BindError
 pub windowing::wayland::Error::ScreencastAlreadyStarted
 pub windowing::wayland::Error::ScreencastTimelinesRejected
+pub windowing::wayland::Error::StopSignal(core::io::error::Error)
+pub windowing::wayland::Error::Stopped
 pub windowing::wayland::Error::Waker(core::io::error::Error)
 pub enum windowing::wayland::OutputEvent
 pub windowing::wayland::OutputEvent::Added(windowing::wayland::Output)
@@ -359,6 +384,14 @@ pub windowing::wayland::OutputEvent::Removed(windowing::wayland::OutputId)
 pub enum windowing::wayland::WaylandEvent
 pub windowing::wayland::WaylandEvent::Crown(windowing::wayland::protocols::CrownEvent)
 pub windowing::wayland::WaylandEvent::Output(windowing::wayland::OutputEvent)
+pub struct windowing::wayland::CrownOutput
+pub windowing::wayland::CrownOutput::focused: bool
+pub windowing::wayland::CrownOutput::hdr_capable: bool
+pub windowing::wayland::CrownOutput::identity: alloc::string::String
+pub windowing::wayland::CrownOutput::primary: bool
+pub windowing::wayland::CrownOutput::scanout_bits: u32
+pub windowing::wayland::CrownOutput::shell: windowing::wayland::ShellSurfaces
+pub windowing::wayland::CrownOutput::virtual_output: bool
 pub struct windowing::wayland::EventLoop
 impl windowing::wayland::EventLoop
 pub fn windowing::wayland::EventLoop::create_proxy(&self) -> windowing::wayland::EventLoopProxy
@@ -369,6 +402,7 @@ pub struct windowing::wayland::EventLoopProxy
 impl windowing::wayland::EventLoopProxy
 pub fn windowing::wayland::EventLoopProxy::wake_up(&self)
 pub struct windowing::wayland::Output
+pub windowing::wayland::Output::crown: core::option::Option<windowing::wayland::CrownOutput>
 pub windowing::wayland::Output::description: core::option::Option<alloc::string::String>
 pub windowing::wayland::Output::id: windowing::wayland::OutputId
 pub windowing::wayland::Output::logical_position: core::option::Option<(i32, i32)>
@@ -391,8 +425,22 @@ pub fn windowing::wayland::RenderSurface::apply(&mut self, &windowing::SurfaceSt
 pub fn windowing::wayland::RenderSurface::poll_frame(&mut self) -> core::result::Result<windowing::FrameTiming, windowing::SurfaceError>
 pub fn windowing::wayland::RenderSurface::pre_present_notify(&mut self)
 pub fn windowing::wayland::RenderSurface::present_failed(&mut self)
+pub fn windowing::wayland::RenderSurface::take_frame_wait_stopper(&mut self) -> windowing::FrameWaitStopper
 pub fn windowing::wayland::RenderSurface::wait_for_frame(&mut self) -> core::result::Result<windowing::FrameTiming, windowing::SurfaceError>
 pub fn windowing::wayland::RenderSurface::wait_for_frame_within(&mut self, core::time::Duration) -> core::result::Result<core::option::Option<windowing::FrameTiming>, windowing::SurfaceError>
+pub struct windowing::wayland::ShellSurfaces(_)
+impl windowing::wayland::ShellSurfaces
+pub const windowing::wayland::ShellSurfaces::BAR: Self
+pub const windowing::wayland::ShellSurfaces::DOCK: Self
+pub const windowing::wayland::ShellSurfaces::NONE: Self
+pub const windowing::wayland::ShellSurfaces::NOTIFICATIONS: Self
+pub const fn windowing::wayland::ShellSurfaces::bar(self) -> bool
+pub const fn windowing::wayland::ShellSurfaces::contains(self, Self) -> bool
+pub const fn windowing::wayland::ShellSurfaces::dock(self) -> bool
+pub const fn windowing::wayland::ShellSurfaces::notifications(self) -> bool
+impl core::ops::bit::BitOr for windowing::wayland::ShellSurfaces
+pub type windowing::wayland::ShellSurfaces::Output = windowing::wayland::ShellSurfaces
+pub fn windowing::wayland::ShellSurfaces::bitor(self, Self) -> Self
 pub struct windowing::wayland::SurfaceHandle
 impl windowing::wayland::SurfaceHandle
 pub fn windowing::wayland::SurfaceHandle::connection(&self) -> &wayland_client::conn::Connection
@@ -567,7 +615,7 @@ pub fn windowing::wayland::Window::logical_size(&self) -> windowing::dpi::Logica
 pub fn windowing::wayland::Window::maximize(&self)
 pub fn windowing::wayland::Window::minimize(&self)
 pub fn windowing::wayland::Window::pre_present_notify(&mut self)
-pub fn windowing::wayland::Window::render_surface(&mut self) -> windowing::wayland::RenderSurface
+pub fn windowing::wayland::Window::render_surface(&mut self) -> core::result::Result<windowing::wayland::RenderSurface, windowing::wayland::Error>
 pub fn windowing::wayland::Window::request_redraw(&mut self)
 pub fn windowing::wayland::Window::scale_factor(&self) -> windowing::dpi::ScaleFactor
 pub fn windowing::wayland::Window::set_app_id(&self, impl core::convert::Into<alloc::string::String>)
@@ -668,6 +716,7 @@ impl windowing::ResizeEdge
 pub const fn windowing::ResizeEdge::cursor(self) -> windowing::CursorIcon
 pub enum windowing::SurfaceError
 pub windowing::SurfaceError::Disconnected(alloc::string::String)
+pub windowing::SurfaceError::Stopped
 pub enum windowing::TextInputPurpose
 pub windowing::TextInputPurpose::Alpha
 pub windowing::TextInputPurpose::Date
@@ -717,8 +766,8 @@ pub windowing::WindowEvent::PointerEnter(input::pointer::PointerEvent)
 pub windowing::WindowEvent::PointerLeave(input::pointer::PointerEvent)
 pub windowing::WindowEvent::PointerMove(input::pointer::PointerEvent)
 pub windowing::WindowEvent::PointerUp(input::pointer::PointerEvent)
-pub windowing::WindowEvent::RelativeMotion(input::pointer::RelativeMotionEvent)
 pub windowing::WindowEvent::RedrawRequested
+pub windowing::WindowEvent::RelativeMotion(input::pointer::RelativeMotionEvent)
 pub windowing::WindowEvent::Resized(windowing::dpi::PhysicalSize)
 pub windowing::WindowEvent::ScaleFactorChanged(windowing::dpi::ScaleFactor)
 pub windowing::WindowEvent::TextInput(input::text_input::TextInputEvent)
@@ -828,6 +877,7 @@ pub windowing::LayerOptions::keyboard: windowing::KeyboardInteractivity
 pub windowing::LayerOptions::layer: windowing::Layer
 pub windowing::LayerOptions::margin: windowing::LayerMargin
 pub windowing::LayerOptions::namespace: alloc::string::String
+pub windowing::LayerOptions::output: core::option::Option<alloc::string::String>
 pub windowing::LayerOptions::width: windowing::LayerExtent
 impl windowing::LayerOptions
 pub fn windowing::LayerOptions::exclusive_zone(self, i32) -> Self
@@ -837,6 +887,7 @@ pub fn windowing::LayerOptions::keyboard(self, windowing::KeyboardInteractivity)
 pub fn windowing::LayerOptions::layer(self, windowing::Layer) -> Self
 pub fn windowing::LayerOptions::margin(self, windowing::LayerMargin) -> Self
 pub fn windowing::LayerOptions::new(impl core::convert::Into<alloc::string::String>, windowing::Anchor) -> Self
+pub fn windowing::LayerOptions::output(self, impl core::convert::Into<alloc::string::String>) -> Self
 pub fn windowing::LayerOptions::requested_size(&self, core::option::Option<(u32, u32)>, (u32, u32)) -> (u32, u32)
 pub fn windowing::LayerOptions::width(self, windowing::LayerExtent) -> Self
 pub struct windowing::ManualClock
@@ -978,6 +1029,7 @@ pub fn windowing::PlatformSurface::apply(&mut self, &windowing::SurfaceState)
 pub fn windowing::PlatformSurface::poll_frame(&mut self) -> core::result::Result<windowing::FrameTiming, windowing::SurfaceError>
 pub fn windowing::PlatformSurface::pre_present_notify(&mut self)
 pub fn windowing::PlatformSurface::present_failed(&mut self)
+pub fn windowing::PlatformSurface::take_frame_wait_stopper(&mut self) -> windowing::FrameWaitStopper
 pub fn windowing::PlatformSurface::wait_for_frame(&mut self) -> core::result::Result<windowing::FrameTiming, windowing::SurfaceError>
 pub fn windowing::PlatformSurface::wait_for_frame_within(&mut self, core::time::Duration) -> core::result::Result<core::option::Option<windowing::FrameTiming>, windowing::SurfaceError>
 impl windowing::PlatformSurface for windowing::wayland::RenderSurface
@@ -985,6 +1037,7 @@ pub fn windowing::wayland::RenderSurface::apply(&mut self, &windowing::SurfaceSt
 pub fn windowing::wayland::RenderSurface::poll_frame(&mut self) -> core::result::Result<windowing::FrameTiming, windowing::SurfaceError>
 pub fn windowing::wayland::RenderSurface::pre_present_notify(&mut self)
 pub fn windowing::wayland::RenderSurface::present_failed(&mut self)
+pub fn windowing::wayland::RenderSurface::take_frame_wait_stopper(&mut self) -> windowing::FrameWaitStopper
 pub fn windowing::wayland::RenderSurface::wait_for_frame(&mut self) -> core::result::Result<windowing::FrameTiming, windowing::SurfaceError>
 pub fn windowing::wayland::RenderSurface::wait_for_frame_within(&mut self, core::time::Duration) -> core::result::Result<core::option::Option<windowing::FrameTiming>, windowing::SurfaceError>
 pub trait windowing::WindowControl
@@ -1027,4 +1080,5 @@ pub fn windowing::wayland::Window::set_material(&mut self, core::option::Option<
 pub fn windowing::wayland::Window::set_text_input(&mut self, core::option::Option<windowing::TextInputState>)
 pub fn windowing::wayland::Window::set_title(&mut self, &str)
 pub fn windowing::wayland::Window::toggle_maximize(&mut self)
+pub type windowing::FrameWaitStopper = alloc::boxed::Box<(dyn core::ops::function::FnOnce() + core::marker::Send)>
 pub type windowing::Waker = alloc::boxed::Box<(dyn core::ops::function::Fn() + core::marker::Send + core::marker::Sync)>

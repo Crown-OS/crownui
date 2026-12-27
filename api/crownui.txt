@@ -10,6 +10,7 @@ pub use crownui::ext::AppIconRequest
 pub use crownui::ext::AppTool
 pub use crownui::ext::AppWindows
 pub use crownui::ext::ApplicationHandler
+pub use crownui::ext::AxisSource
 pub use crownui::ext::Brush
 pub use crownui::ext::ClickEvent
 pub use crownui::ext::ClipboardReadId
@@ -45,6 +46,7 @@ pub use crownui::ext::Path
 pub use crownui::ext::PathCommand
 pub use crownui::ext::Platform
 pub use crownui::ext::PlatformSurface
+pub use crownui::ext::PointerButton
 pub use crownui::ext::PointerEvent
 pub use crownui::ext::Prop
 pub use crownui::ext::Renderer
@@ -63,7 +65,9 @@ pub use crownui::ext::Transform
 pub use crownui::ext::Ui
 pub use crownui::ext::Variant
 pub use crownui::ext::VariantStyle
+pub use crownui::ext::WheelDelta
 pub use crownui::ext::WheelEvent
+pub use crownui::ext::WindowEvent
 pub use crownui::ext::lazy_index
 pub mod crownui::prelude
 pub use crownui::prelude::Anchor
@@ -147,5 +151,23 @@ pub use crownui::prelude::text_field
 pub use crownui::prelude::toggle
 pub use crownui::prelude::vstack
 pub use crownui::prelude::zstack
+pub mod crownui::surfaces
+pub use crownui::surfaces::CrownOutput
+pub use crownui::surfaces::Output
+pub use crownui::surfaces::OutputId
+pub use crownui::surfaces::ShellSurfaces
+pub use crownui::surfaces::Waker
+pub trait crownui::surfaces::Surfaces: 'static
+pub fn crownui::surfaces::Surfaces::attach(&mut self, windowing::platform::Waker)
+pub fn crownui::surfaces::Surfaces::build(&mut self, &windowing::wayland::output::snapshot::Output) -> alloc::vec::Vec<(view::view::AnyView, runtime::config::AppConfig)>
+pub fn crownui::surfaces::Surfaces::outputs(&mut self, &[windowing::wayland::output::snapshot::Output])
+pub fn crownui::surfaces::Surfaces::placement(&mut self, &windowing::wayland::output::snapshot::Output) -> core::option::Option<u64>
+pub fn crownui::surfaces::run_surfaces(impl crownui::Surfaces) -> core::result::Result<(), runtime::runner::RunError>
+pub trait crownui::Surfaces: 'static
+pub fn crownui::Surfaces::attach(&mut self, windowing::platform::Waker)
+pub fn crownui::Surfaces::build(&mut self, &windowing::wayland::output::snapshot::Output) -> alloc::vec::Vec<(view::view::AnyView, runtime::config::AppConfig)>
+pub fn crownui::Surfaces::outputs(&mut self, &[windowing::wayland::output::snapshot::Output])
+pub fn crownui::Surfaces::placement(&mut self, &windowing::wayland::output::snapshot::Output) -> core::option::Option<u64>
 pub fn crownui::run(impl view::view::View, runtime::config::AppConfig) -> core::result::Result<(), runtime::runner::RunError>
+pub fn crownui::run_surfaces(impl crownui::Surfaces) -> core::result::Result<(), runtime::runner::RunError>
 pub fn crownui::run_windows(alloc::vec::Vec<(view::view::AnyView, runtime::config::AppConfig)>) -> core::result::Result<(), runtime::runner::RunError>
