@@ -32,15 +32,81 @@ use crate::{
 const AREA_BACKGROUND: Color = Color::new(0.5, 0.5, 0.5, 0.12);
 const PLACEHOLDER_COLOR: Color = Color::new(0.31, 0.31, 0.34, 1.0);
 
+/// Given the document and collapsed caret byte offset, return a start offset
+/// and replacement for the bytes from there up to the caret. None inserts a plain newline.
+pub type LineBreak = fn(&str, usize) -> Option<(usize, String)>;
+
+/// Editing commands for a single mounted text area. Commands do nothing
+/// when unmounted, disabled or composing with an input method.
+#[derive(Clone, Copy)]
+pub struct TextAreaHandle(reactive::Signal<Option<(Editor, reactive::Signal<bool>)>>);
+
+impl TextAreaHandle {
+    /// Create an unattached handle in the enclosing view.
+    pub fn new(cx: &mut Cx) -> Self {
+        Self(cx.signal(None))
+    }
+
+    fn active(self, rt: &mut reactive::Runtime) -> Option<Editor> {
+        let (editor, disabled) = self.0.try_get(rt)??;
+        if !editor.selection.is_alive(rt)
+            || disabled.try_get(rt)?
+            || editor.preedit.with(rt, Option::is_some)
+        {
+            return None;
+        }
+        Some(editor)
+    }
+
+    /// Whether Cut and Copy have text to operate on.
+    pub fn has_selection(self, rt: &mut reactive::Runtime) -> bool {
+        self.active(rt)
+            .is_some_and(|editor| !editor.selection_now(rt).range().is_empty())
+    }
+
+    /// Copy the selection to the clipboard.
+    pub fn copy(self, cx: &mut Cx) {
+        if let Some(editor) = self.active(cx) {
+            editor.shortcut(cx, 'c');
+        }
+    }
+
+    /// Copy the selection and delete it through the normal editing path.
+    pub fn cut(self, cx: &mut Cx) {
+        if let Some(editor) = self.active(cx) {
+            editor.shortcut(cx, 'x');
+        }
+    }
+
+    /// Select the entire document.
+    pub fn select_all(self, cx: &mut Cx) {
+        if let Some(editor) = self.active(cx) {
+            editor.shortcut(cx, 'a');
+        }
+    }
+}
+
 /// The kind behind [`text_area`].
 pub struct TextAreaKind {
     value: reactive::Signal<String>,
     placeholder: String,
     scroll: Option<ScrollHandle>,
     submit_on_enter: bool,
+    handle: Option<TextAreaHandle>,
+    line_break: Option<LineBreak>,
 }
 
 impl TextAreaKind {
+    /// Connect editing commands to this area.
+    pub fn handle(&mut self, handle: TextAreaHandle) {
+        self.handle = Some(handle);
+    }
+
+    /// Customize a newline at a collapsed selection. Submissions are unaffected.
+    pub fn line_break(&mut self, handler: LineBreak) {
+        self.line_break = Some(handler);
+    }
+
     /// Submit on unmodified Enter as well as Ctrl+Enter. Shift+Enter still
     /// inserts a newline. Disabled by default for document editing.
     pub fn submit_on_enter(&mut self, enabled: bool) {
@@ -67,6 +133,8 @@ impl Kind for TextAreaKind {
             placeholder,
             scroll,
             submit_on_enter,
+            handle,
+            line_break,
         } = self;
         let end = value.with(cx, String::len);
         let editor = Editor {
@@ -78,6 +146,9 @@ impl Kind for TextAreaKind {
         };
         let focused = cx.signal(false);
         let disabled = cx.observe_disabled(node);
+        if let Some(handle) = handle {
+            handle.0.set(cx, Some((editor, disabled)));
+        }
         let scroll = scroll.unwrap_or_else(|| ScrollHandle::new(cx));
 
         cx.set_role(node, Role::TextField);
@@ -193,7 +264,13 @@ impl Kind for TextAreaKind {
             node,
             Listener::KeyDown(Box::new(move |cx, event| {
                 let visible = scroll.size().get(cx).height / LINE_HEIGHT;
-                editor.key_down(cx, event, (visible as isize).max(1), submit_on_enter);
+                editor.key_down(
+                    cx,
+                    event,
+                    (visible as isize).max(1),
+                    submit_on_enter,
+                    line_break,
+                );
             })),
         );
         cx.add_listener(
@@ -240,5 +317,7 @@ pub fn text_area(
         placeholder: placeholder.into(),
         scroll: None,
         submit_on_enter: false,
+        handle: None,
+        line_break: None,
     })
 }

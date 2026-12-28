@@ -30,9 +30,9 @@ pub mod prelude {
         show,
     };
     pub use widgets::{
-        LazyListOptions, ScrollOptions, button, canvas, cover_image, divider, hstack, icon, image,
-        lazy_grid, lazy_list, lazy_vstack, popover, scroll_view, spacer, svg, text, text_area,
-        text_field, toggle, variable_list, vstack, zstack,
+        LazyListOptions, ScrollOptions, TextAreaHandle, button, canvas, cover_image, divider,
+        hstack, icon, image, lazy_grid, lazy_list, lazy_vstack, popover, scroll_view, spacer, svg,
+        text, text_area, text_field, toggle, variable_list, vstack, zstack,
     };
     pub use windowing::{
         Anchor, AppWindows, Capabilities, ClipboardData, CursorIcon, DndAction, DndActions,

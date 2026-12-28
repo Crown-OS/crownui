@@ -209,3 +209,27 @@ fn plain_enter_can_submit_without_interfering_with_composition() {
     app.press_key("Enter");
     assert_eq!(app.text_of(text_query("sent=[")), "sent=[a\n文]");
 }
+
+#[test]
+fn menu_commands_and_custom_breaks_share_the_live_selection() {
+    let mut app = TestApp::new(component(|cx| {
+        let value = cx.signal("xy".to_owned());
+        let handle = widgets::TextAreaHandle::new(cx);
+        vstack((
+            text_area(value, "Notes").configure(move |kind| {
+                kind.handle(handle);
+                kind.line_break(|_, caret| Some((caret, "\n- ".to_owned())));
+            }),
+            button("All").on_click(move |cx, _| handle.select_all(cx)),
+            button("Cut").on_click(move |cx, _| handle.cut(cx)),
+            text(bind(move |rt| format!("value=[{}]", value.get(rt)))),
+        ))
+    }));
+    app.focus(role(Role::TextField));
+    app.press_key("ArrowLeft");
+    app.press_key("Shift+Enter");
+    assert_eq!(echoed(&mut app), "value=[x\n- y]");
+    app.click(role(Role::Button).name("All"));
+    app.click(role(Role::Button).name("Cut"));
+    assert_eq!(echoed(&mut app), "value=[]");
+}

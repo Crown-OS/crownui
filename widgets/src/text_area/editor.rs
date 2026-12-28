@@ -133,7 +133,7 @@ impl Editor {
         true
     }
 
-    fn shortcut(self, cx: &mut Cx, character: char) -> bool {
+    pub(super) fn shortcut(self, cx: &mut Cx, character: char) -> bool {
         match character.to_ascii_lowercase() {
             'a' => {
                 let all = self.value.with(cx, |text| Selection::all(text));
@@ -160,6 +160,7 @@ impl Editor {
         event: &mut Event<KeyboardEvent>,
         page: isize,
         submit_on_enter: bool,
+        line_break: Option<super::LineBreak>,
     ) {
         // The input method owns the keyboard while it composes.
         if self.preedit.with(cx, Option::is_some) {
@@ -195,7 +196,25 @@ impl Editor {
                 cx.emit_change(self.node, value.clone());
                 cx.emit_submit(self.node, value);
             }
-            Key::Named(NamedKey::Enter) => self.insert(cx, "\n"),
+            Key::Named(NamedKey::Enter) => self.edit(cx, |text, selection| {
+                let caret = selection.caret;
+                if selection.range().is_empty()
+                    && let Some((start, replacement)) =
+                        line_break.and_then(|handler| handler(text, caret))
+                    && start <= caret
+                    && text.is_char_boundary(start)
+                {
+                    let span = Selection {
+                        anchor: start,
+                        caret,
+                    }
+                    .clamped(text);
+                    if span.anchor == start {
+                        return span.replace(text, &multiline(&replacement));
+                    }
+                }
+                selection.replace(text, "\n")
+            }),
             Key::Named(NamedKey::Space) => {
                 self.insert(cx, event.text.as_deref().unwrap_or(" "));
             }

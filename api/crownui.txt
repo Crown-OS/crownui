@@ -120,6 +120,7 @@ pub use crownui::prelude::Spring
 pub use crownui::prelude::Store
 pub use crownui::prelude::Styled
 pub use crownui::prelude::TRANSPARENT
+pub use crownui::prelude::TextAreaHandle
 pub use crownui::prelude::Vector
 pub use crownui::prelude::View
 pub use crownui::prelude::ViewSeq

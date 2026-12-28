@@ -38,7 +38,7 @@ pub use spacer::{SpacerKind, spacer};
 pub use stack::{StackAxis, StackKind, hstack, vstack, zstack};
 pub use svg::{SvgKind, icon, svg};
 pub use text::{TextKind, text};
-pub use text_area::{TextAreaKind, text_area};
+pub use text_area::{LineBreak, TextAreaHandle, TextAreaKind, text_area};
 pub use text_field::{TextFieldKind, text_field};
 pub use toggle::{ToggleKind, toggle};
 pub use variable_list::{VariableListKind, variable_list};
