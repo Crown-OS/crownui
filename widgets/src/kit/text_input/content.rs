@@ -142,10 +142,12 @@ pub(super) fn mount_content(cx: &mut Cx, input: ContentInput) -> Content {
         };
         let caret_x = before_size.get(runtime).width + selected_width;
         let current = scroll.with_untracked(runtime, |offset| *offset);
+        // The caret sits in a zero-width wrapper, so the row can end before the bar does.
+        let caret_right = caret_x + CARET_WIDTH;
         let following = current
-            .max(caret_x + CARET_WIDTH - viewport_width)
+            .max(caret_right - viewport_width)
             .min(caret_x)
-            .min(content_width - viewport_width)
+            .min(content_width.max(caret_right) - viewport_width)
             .max(0.0);
         if following != current {
             scroll.set(runtime, following);

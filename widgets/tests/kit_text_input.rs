@@ -511,12 +511,30 @@ fn dragging_across_the_text_selects_it() {
 }
 
 #[test]
+fn the_caret_fits_when_the_text_alone_fills_the_viewport() {
+    // Ten 8.4px advances and 10px of padding on each side.
+    let mut app = app("", |field| field.width(104.0));
+    typed(&mut app, "1234567890");
+    app.settle();
+    let frame = app.frame_snapshot();
+    assert!(frame.contains("layer at -1.5,"), "{frame}");
+    assert!(frame.contains("fill 0,0 1.5x16.8 #7170ffff"), "{frame}");
+
+    app.press_key("ArrowLeft");
+    app.settle();
+    let frame = app.frame_snapshot();
+    assert!(!frame.contains("layer at -"), "{frame}");
+    assert!(frame.contains("fill 0,0 1.5x16.8 #7170ffff"), "{frame}");
+}
+
+#[test]
 fn long_text_scrolls_so_the_caret_stays_inside_the_field() {
     let mut app = app("", |field| field);
     typed(&mut app, "the quick brown fox jumps over the lazy dog");
     app.settle();
     let frame = app.frame_snapshot();
     assert!(frame.contains("layer at -"), "{frame}");
+    assert!(frame.contains("fill 0,0 1.5x16.8 #7170ffff"), "{frame}");
     app.press_key("Home");
     app.settle();
     assert!(
