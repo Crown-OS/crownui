@@ -17,6 +17,7 @@ pub(crate) fn premultiplied_rgba(straight: &[u8]) -> Vec<u8> {
 }
 
 /// Turns a GL readback (bottom row first, premultiplied) into top-down straight-alpha RGBA8.
+#[cfg(any(target_os = "linux", test))]
 pub(crate) fn straight_top_down(width: u32, bottom_up_premultiplied: &[u8]) -> Vec<u8> {
     let divide = |channel: u8, alpha: u8| {
         ((u16::from(channel) * 255 + u16::from(alpha) / 2) / u16::from(alpha)).min(255) as u8

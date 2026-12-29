@@ -1,3 +1,5 @@
+#![cfg(target_os = "linux")]
+
 //! Renders into a GBM buffer on a real GPU and reads it back through the CPU mapping.
 
 use std::{fs::OpenOptions, os::fd::AsFd, path::Path};

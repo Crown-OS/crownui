@@ -1406,6 +1406,10 @@ dependencies = [
  "impellers",
  "input",
  "khronos-egl",
+ "libloading",
+ "objc2 0.6.4",
+ "objc2-metal 0.3.2",
+ "objc2-quartz-core 0.3.2",
  "png",
  "raw-window-handle",
  "rustc-hash",
@@ -1413,6 +1417,7 @@ dependencies = [
  "tracing",
  "wayland-egl",
  "windowing",
+ "x11-dl",
 ]
 
 [[package]]
@@ -1586,6 +1591,7 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "6aae1df220ece3c0ada96b8153459b67eebe9ae9212258bb0134ae60416fdf76"
 dependencies = [
  "libc",
+ "libloading",
  "pkg-config",
 ]
 

@@ -45,6 +45,7 @@ fn compile(compiler: &Path, source: &Path, output_directory: &Path, check: bool)
         "--runtime-stage-gles".to_owned(),
         "--runtime-stage-gles3".to_owned(),
         "--runtime-stage-vulkan".to_owned(),
+        "--runtime-stage-metal".to_owned(),
         "--iplr".to_owned(),
         "--input-type=frag".to_owned(),
         format!("--input={}", source.display()),
@@ -86,21 +87,58 @@ fn compile(compiler: &Path, source: &Path, output_directory: &Path, check: bool)
 fn impellerc(root: &Path) -> Result<PathBuf> {
     let cache = std::env::var_os(IMPELLER_CACHE_ENV)
         .map_or_else(|| root.join(DEFAULT_IMPELLER_CACHE), PathBuf::from);
-    let compiler = std::fs::read_dir(&cache)
-        .with_context(|| {
-            format!(
-                "no Impeller SDK in {}; build the impeller crate first",
-                cache.display()
-            )
-        })?
-        .filter_map(|entry| {
-            entry
-                .ok()
-                .map(|entry| entry.path().join("bin").join("impellerc"))
-        })
-        .find(|path| path.is_file());
-    match compiler {
-        Some(compiler) => Ok(compiler),
-        None => bail!("no impellerc under {}", cache.display()),
+    let compiler = cache.join(compiler_path(std::env::consts::OS, std::env::consts::ARCH)?);
+    if !compiler.is_file() {
+        bail!(
+            "missing {}; build the impeller crate for the host first",
+            compiler.display()
+        );
+    }
+    Ok(compiler)
+}
+
+fn compiler_path(os: &str, architecture: &str) -> Result<PathBuf> {
+    let platform = match os {
+        "linux" => "linux",
+        "macos" => "darwin",
+        "windows" => "windows",
+        _ => bail!("unsupported shader compiler host {os}"),
+    };
+    let suffix = match architecture {
+        "x86_64" => "x64",
+        "aarch64" => "arm64",
+        _ => bail!("unsupported shader compiler architecture {architecture}"),
+    };
+    let executable = if os == "windows" {
+        "impellerc.exe"
+    } else {
+        "impellerc"
+    };
+    Ok(PathBuf::from(format!("{platform}_{suffix}"))
+        .join("bin")
+        .join(executable))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn compiler_matches_the_build_host_even_for_android_targets() -> Result<()> {
+        for (os, platform, executable) in [
+            ("linux", "linux", "impellerc"),
+            ("windows", "windows", "impellerc.exe"),
+            ("macos", "darwin", "impellerc"),
+        ] {
+            for (arch, suffix) in [("x86_64", "x64"), ("aarch64", "arm64")] {
+                assert_eq!(
+                    compiler_path(os, arch)?,
+                    PathBuf::from(format!("{platform}_{suffix}/bin/{executable}"))
+                );
+            }
+        }
+        assert!(compiler_path("android", "aarch64").is_err());
+        assert!(compiler_path("linux", "riscv64").is_err());
+        Ok(())
     }
 }

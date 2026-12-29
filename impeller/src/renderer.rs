@@ -2,28 +2,29 @@ use std::borrow::Cow;
 
 use rustc_hash::FxHashMap;
 
+#[cfg(target_os = "linux")]
+use crate::{
+    dmabuf::DmabufImage,
+    error::InitError,
+    pixels::Pixels,
+    target::{DmabufTarget, OffscreenTarget},
+};
 use geometry::CornerShape;
 use graphics::{
     BoundaryId, Composition, DrawList, GraphicsError, ImageId, Renderer, StreamFrame, TextLayoutId,
 };
 use impellers::DisplayList;
-use raw_window_handle::{HasDisplayHandle, HasWindowHandle};
 
 use crate::{
     composite::{Viewport, compose_frame},
-    dmabuf::DmabufImage,
-    error::InitError,
-    pixels::Pixels,
     resources::{DrawResources, UploadedTexture},
-    target::{
-        DmabufTarget, OffscreenTarget, RenderApi, RenderTarget, WaylandSurfacePointers, frame_error,
-    },
+    target::{RenderApi, RenderTarget, frame_error},
     text::ImpellerTextLayout,
     translate::translate_draw_list,
     util::pixels::premultiplied_rgba,
 };
 
-/// Draws compositions with Impeller on one Wayland surface. Lives on the render thread.
+/// Draws compositions with Impeller on one native surface. Lives on the render thread.
 pub struct ImpellerRenderer {
     resources: DrawResources,
     boundaries: FxHashMap<BoundaryId, DisplayList>,
@@ -31,16 +32,11 @@ pub struct ImpellerRenderer {
     viewport: Viewport,
     corners: CornerShape,
     frames_presented: u64,
+    required_device: Option<String>,
 }
 
+#[cfg(target_os = "linux")]
 impl ImpellerRenderer {
-    pub(crate) fn new<S: HasWindowHandle + HasDisplayHandle>(
-        surface: &S,
-    ) -> Result<Self, InitError> {
-        let window = WaylandSurfacePointers::from_window(surface)?;
-        Ok(Self::with_target(RenderTarget::create(window)?))
-    }
-
     pub(crate) fn offscreen(width: u32, height: u32) -> Result<Self, InitError> {
         Ok(Self::with_target(RenderTarget::Offscreen(
             OffscreenTarget::new(width, height)?,
@@ -88,17 +84,6 @@ impl ImpellerRenderer {
         }
     }
 
-    fn with_target(target: RenderTarget) -> Self {
-        Self {
-            resources: DrawResources::with_shader_programs(),
-            boundaries: FxHashMap::default(),
-            target,
-            viewport: Viewport::default(),
-            corners: CornerShape::default(),
-            frames_presented: 0,
-        }
-    }
-
     /// The last rendered frame as straight-alpha RGBA8, top row first. Only offscreen renderers
     /// (see [`crate::Offscreen`]) keep their frames readable.
     pub fn read_pixels(&self) -> Result<Pixels, GraphicsError> {
@@ -114,6 +99,27 @@ impl ImpellerRenderer {
     /// is not left current on a thread that exits; the next draw makes it current again.
     pub fn release_context(&self) -> Result<(), GraphicsError> {
         self.target.release_offscreen().map_err(frame_error)
+    }
+}
+
+impl ImpellerRenderer {
+    pub(crate) fn window(target: RenderTarget) -> Result<Self, GraphicsError> {
+        let required_device = crate::target::required_device(&target)?;
+        let mut renderer = Self::with_target(target);
+        renderer.required_device = required_device;
+        Ok(renderer)
+    }
+
+    fn with_target(target: RenderTarget) -> Self {
+        Self {
+            resources: DrawResources::with_shader_programs(),
+            boundaries: FxHashMap::default(),
+            target,
+            viewport: Viewport::default(),
+            corners: CornerShape::default(),
+            frames_presented: 0,
+            required_device: None,
+        }
     }
 
     /// The GPU API frames are presented with.
@@ -167,6 +173,7 @@ impl ImpellerRenderer {
     }
 
     fn activate(&self) {
+        #[cfg(not(target_os = "macos"))]
         if let Err(error) = self.target.activate() {
             tracing::warn!(%error, "making the EGL context current failed");
         }
@@ -265,6 +272,8 @@ impl Renderer for ImpellerRenderer {
         if self.viewport.is_empty() {
             return Ok(());
         }
+        #[cfg(not(target_os = "macos"))]
+        self.target.prepare_frame()?;
         let shader = self.resources.shape_shader(self.target.context());
         let frame = compose_frame(
             composition,
@@ -274,11 +283,13 @@ impl Renderer for ImpellerRenderer {
             shader,
         )
         .ok_or_else(|| frame_error("Impeller failed to build the frame display list"))?;
-        self.target.activate().map_err(frame_error)?;
         if !self.target.present(&frame)? {
             return Err(frame_error("no surface image to draw the frame on"));
         }
         self.frames_presented += 1;
+        if let Some(device) = self.required_device.take() {
+            eprintln!("CrownUI presented via {:?} on {device}", self.api());
+        }
         Ok(())
     }
 }
@@ -286,6 +297,7 @@ impl Renderer for ImpellerRenderer {
 impl Drop for ImpellerRenderer {
     fn drop(&mut self) {
         self.activate();
+        #[cfg(target_os = "linux")]
         self.target.release_swapchain();
         self.boundaries.clear();
         self.resources.clear();
