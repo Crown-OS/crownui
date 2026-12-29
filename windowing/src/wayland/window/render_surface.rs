@@ -28,7 +28,10 @@ use crate::{
 /// Frame-callback state dispatched on the render thread's own queue.
 #[derive(Debug, Default)]
 pub struct FramePacer {
+    /// The next frame waits for the open callback.
     frame_pending: bool,
+    /// The compositor has a callback to answer. It stays open after a failed frame.
+    callback_open: bool,
     last_frame_time: Option<Duration>,
     pub(super) presented_at: Option<Duration>,
     pub(super) refresh: Option<Duration>,
@@ -45,6 +48,7 @@ impl Dispatch<WlCallback, ()> for FramePacer {
     ) {
         if let wl_callback::Event::Done { callback_data } = event {
             pacer.frame_pending = false;
+            pacer.callback_open = false;
             pacer.last_frame_time = Some(Duration::from_millis(u64::from(callback_data)));
         }
     }
@@ -155,14 +159,19 @@ fn wait_error(error: Error) -> SurfaceError {
 }
 
 impl PlatformSurface for RenderSurface {
+    /// The requests of a failed frame still wait for a commit, so its retry uses them.
     fn pre_present_notify(&mut self) {
+        let retries_failed_frame = self.pacer.callback_open && !self.pacer.frame_pending;
+        self.pacer.frame_pending = true;
+        if retries_failed_frame {
+            return;
+        }
         if let Some(presentation) = &self.handle.presentation {
             presentation.feedback(self.handle.wl_surface(), &self.queue.handle(), ());
         }
-        if std::mem::replace(&mut self.pacer.frame_pending, true) {
-            return;
+        if !std::mem::replace(&mut self.pacer.callback_open, true) {
+            self.handle.wl_surface().frame(&self.queue.handle(), ());
         }
-        self.handle.wl_surface().frame(&self.queue.handle(), ());
     }
 
     /// The compositor answers a frame callback only after a commit, and a failed frame has none.
@@ -271,3 +280,6 @@ impl HasDisplayHandle for RenderSurface {
         self.handle.display_handle()
     }
 }
+
+#[cfg(test)]
+mod tests;
