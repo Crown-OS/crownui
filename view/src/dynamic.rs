@@ -377,8 +377,10 @@ where
         let failure = cx.store(None::<String>);
         let commands = cx.commands;
         cx.set_error_boundary(scope, move |runtime, panic| {
-            let message = panic.message.clone();
-            failure.update(runtime, |slot| *slot = Some(message));
+            // Later panics are often a result of the first one.
+            failure.update(runtime, |first| {
+                first.get_or_insert_with(|| panic.message.clone());
+            });
             commands.update(runtime, |queue| queue.push(Command::Rebuild(node)));
         });
         let mut mounted = Some((scope, root));
