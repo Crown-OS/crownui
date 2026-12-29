@@ -23,7 +23,7 @@ fn share_link(url: Signal<String>) -> impl View {
 }
 ```
 
-`cx.copy_to_clipboard(text)` puts the text on the system clipboard. `cx.paste_from_clipboard()` asks for the clipboard's text and delivers it to the focused element as a paste. The paste arrives as a `TextInputEvent::Commit` through `on_text_input`, so a focused `text_field` inserts it at the caret.
+`cx.copy_to_clipboard(text)` puts the text on the system clipboard. `cx.paste_from_clipboard()` asks for the clipboard's text and delivers it to the focused element as a paste. The paste arrives as a `TextInputEvent::Commit` through `on_text_input`, so a focused `text_field` inserts it at the caret. Nothing arrives when the clipboard holds no text.
 
 A Paste button next to a field has one catch. Pressing the button moves focus to the button on pointer down, before `on_click` runs on release, so the paste would go to the button. Keep focus in the field by calling `prevent_default` in the button's `on_pointer_down`:
 

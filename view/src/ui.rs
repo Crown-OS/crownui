@@ -258,6 +258,8 @@ impl Ui {
             WindowEvent::KeyDown(key) => self.key_down(key, false),
             WindowEvent::KeyUp(key) => self.key_up(key, false),
             WindowEvent::TextInput(text) => self.text_input(text, false),
+            // An empty commit would delete the selected text.
+            WindowEvent::ClipboardText(pasted) if pasted.is_empty() => {}
             WindowEvent::ClipboardText(pasted) => {
                 self.text_input(&input::TextInputEvent::Commit(pasted.clone()), false)
             }
