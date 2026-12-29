@@ -25,6 +25,9 @@ const STRUCTURE_HEIGHT: u32 = 1 << 31;
 
 type Compute = Box<dyn FnMut(&mut Runtime) -> bool>;
 
+/// Fills the slot of a memo until its first run gives it a value.
+struct NoValue;
+
 struct SignalSlot {
     value: Box<dyn Any>,
     subscribers: SmallVec<[ObserverId; 4]>,
@@ -200,7 +203,7 @@ impl Runtime {
         &mut self,
         mut compute: impl FnMut(&mut Self) -> T + 'static,
     ) -> Memo<T> {
-        let output = self.insert_value(Box::new(()), 0);
+        let output = self.insert_value(Box::new(NoValue), 0);
         let wrapped: Compute = Box::new(move |runtime: &mut Runtime| {
             let value = compute(runtime);
             let Some(slot) = runtime.signals.get_mut(output) else {
@@ -467,6 +470,12 @@ impl Runtime {
     }
 
     pub(crate) fn dead_handle_message(&self, signal: SignalId) -> String {
+        if self.value::<NoValue>(signal).is_some() {
+            return format!(
+                "CUI0003: memo {signal:?} has no value because its closure panicked on its first \
+                 run; fix that panic, or read the memo with try_get"
+            );
+        }
         format!(
             "CUI0001: reactive handle {signal:?} was used after its scope was disposed; \
              use try_get/try_set for values that may outlive their component"
