@@ -31,7 +31,7 @@ fn the_semantic_tree_stays_current_while_the_display_wants_no_frames() -> anyhow
     let mut window = WindowRunner::<RecordingBackend, _>::new(
         counting_label(),
         TaffyEngine::new(),
-        AppConfig::new("Stalled"),
+        AppConfig::new("Stalled").accessibility(false),
     )?;
     let epoch = Instant::now();
     window.open(&mut platform, epoch)?;
@@ -59,7 +59,7 @@ fn repeated_resume_preserves_the_same_window_and_mounted_state() -> anyhow::Resu
     let mut window = WindowRunner::<RecordingBackend, _>::new(
         counting_label(),
         TaffyEngine::new(),
-        AppConfig::new("Lifecycle"),
+        AppConfig::new("Lifecycle").accessibility(false),
     )?;
     let epoch = Instant::now();
     let id = window.open(&mut platform, epoch)?;
@@ -118,8 +118,11 @@ fn suspend_cancels_contact_once_and_releases_the_surface() -> anyhow::Result<()>
         let _ = send.send(());
     });
     let mut platform = ThrottledPlatform::default();
-    let mut window =
-        WindowRunner::<RecordingBackend, _>::new(root, TaffyEngine::new(), AppConfig::default())?;
+    let mut window = WindowRunner::<RecordingBackend, _>::new(
+        root,
+        TaffyEngine::new(),
+        AppConfig::default().accessibility(false),
+    )?;
     let epoch = Instant::now();
     let id = window.open(&mut platform, epoch)?;
     assert!(wait_until(|| platform.presented() == 1));
@@ -149,8 +152,11 @@ fn replacement_frame_replays_text_images_and_painted_canvases() -> anyhow::Resul
         .w(12.0)
         .h(12.0),
     ));
-    let mut window =
-        WindowRunner::<RecordingBackend, _>::new(root, TaffyEngine::new(), AppConfig::default())?;
+    let mut window = WindowRunner::<RecordingBackend, _>::new(
+        root,
+        TaffyEngine::new(),
+        AppConfig::default().accessibility(false),
+    )?;
     window.ui.set_viewport(Size::new(300.0, 180.0));
     for _ in 0..3 {
         let (batch, _) = crate::frame::build_batch(
