@@ -156,7 +156,7 @@ mod tests {
     }
 
     #[test]
-    fn a_task_that_panics_is_logged_and_forgotten_and_the_next_one_runs() {
+    fn a_task_that_panics_is_logged_and_forgotten_and_the_next_one_runs() -> anyhow::Result<()> {
         let (woken, wakes) = mpsc::channel();
         let config = AppConfig {
             accessibility: false,
@@ -180,7 +180,7 @@ mod tests {
                 let _ = never_done.send(output);
             },
         );
-        wakes.recv_timeout(PATIENCE).unwrap();
+        wakes.recv_timeout(PATIENCE)?;
         tracing::subscriber::with_default(ErrorLog(log), || bridges.poll(&mut ui));
         assert_eq!(ui.pending_tasks(), 0);
         let errors: Vec<String> = errors.try_iter().collect();
@@ -191,8 +191,9 @@ mod tests {
         ui.cx().spawn(async { 7 }, move |_, output| {
             let _ = done.send(output);
         });
-        wakes.recv_timeout(PATIENCE).unwrap();
+        wakes.recv_timeout(PATIENCE)?;
         bridges.poll(&mut ui);
         assert_eq!(outputs.try_iter().collect::<Vec<_>>(), vec![7]);
+        Ok(())
     }
 }

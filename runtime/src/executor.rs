@@ -92,33 +92,37 @@ mod tests {
 
     const PATIENCE: Duration = Duration::from_secs(5);
 
-    fn start() -> (TokioExecutor, Receiver<TaskOutput>, mpsc::Receiver<()>) {
+    type TestExecutor = (TokioExecutor, Receiver<TaskOutput>, mpsc::Receiver<()>);
+
+    fn start() -> std::io::Result<TestExecutor> {
         let (woken, wakes) = mpsc::channel();
         let wake = Box::new(move || {
             let _ = woken.send(());
         });
-        let (executor, outputs) = TokioExecutor::start(wake).unwrap();
-        (executor, outputs, wakes)
+        let (executor, outputs) = TokioExecutor::start(wake)?;
+        Ok((executor, outputs, wakes))
     }
 
     #[test]
-    fn a_task_that_panics_wakes_the_window() {
-        let (mut executor, _outputs, wakes) = start();
+    fn a_task_that_panics_wakes_the_window() -> std::io::Result<()> {
+        let (mut executor, _outputs, wakes) = start()?;
         executor.spawn(TaskId(2), Box::pin(async { panic!("the task failed") }));
         assert!(
             wakes.recv_timeout(PATIENCE).is_ok(),
             "a panicking task never reports back"
         );
+        Ok(())
     }
 
     #[test]
-    fn a_cancelled_task_reports_nothing() {
-        let (mut executor, outputs, wakes) = start();
+    fn a_cancelled_task_reports_nothing() -> std::io::Result<()> {
+        let (mut executor, outputs, wakes) = start()?;
         executor.spawn(TaskId(1), Box::pin(std::future::pending()));
         executor.cancel(TaskId(1));
         executor.spawn(TaskId(2), Box::pin(async { Box::new(()) as _ }));
         assert!(wakes.recv_timeout(PATIENCE).is_ok());
         let reported: Vec<TaskId> = outputs.try_iter().map(|(id, _)| id).collect();
         assert_eq!(reported, vec![TaskId(2)]);
+        Ok(())
     }
 }

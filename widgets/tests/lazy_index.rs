@@ -172,3 +172,60 @@ fn a_scroll_view_follows_a_handle_driven_from_app_code() {
     app.scroll(text_query("tall"), -300.0);
     assert!(app.exists(text_query("at 500")));
 }
+
+#[test]
+fn ensure_visible_keeps_an_already_visible_row_still_in_a_padded_grid() {
+    let mut app = TestApp::with_size(
+        component(|cx| {
+            let count = cx.signal(10_usize);
+            let revision = cx.signal(0_u64);
+            let handle = ScrollHandle::new(cx);
+            let offset = handle.offset();
+            vstack((
+                hstack((
+                    button("preset").on_click(move |cx, _| {
+                        handle.scroll_to_offset(cx, Vector::new(0.0, 110.0));
+                    }),
+                    button("ensure3").on_click(move |cx, _| handle.ensure_visible(cx, 3)),
+                    button("ensure9").on_click(move |cx, _| handle.ensure_visible(cx, 9)),
+                    text(bind(move |rt| format!("y={}", offset.get(rt).y))),
+                ))
+                .h(40.0),
+                lazy_grid(
+                    count,
+                    revision,
+                    Size::new(100.0, 100.0),
+                    (0.0, 10.0),
+                    |_, index| text(format!("cell {index}")),
+                )
+                .content_padding(20.0)
+                .scroll_handle(handle)
+                .h(110.0),
+            ))
+        }),
+        360.0,
+        200.0,
+    );
+
+    // Row 1 (cells 3..6) spans [130, 230]. Offset 120 shows [120, 230], so cell 3 is already visible.
+    app.click(role(Role::Button).name("preset"));
+    let viewport = app.find(role(Role::ScrollView)).bounds;
+    app.scroll(text_query("cell 0"), 10.0);
+    assert!(app.exists(text_query("y=120")));
+    let before = app.find(text_query("cell 3")).bounds;
+    assert!(before.min_y() >= viewport.min_y() && before.max_y() <= viewport.max_y());
+
+    app.click(role(Role::Button).name("ensure3"));
+    assert!(app.exists(text_query("y=120")));
+    let after = app.find(text_query("cell 3")).bounds;
+    assert_eq!(after, before);
+
+    // Partial final row (cell 9) spans [350, 450]; ensure_visible(9) shows it whole without clipping.
+    app.click(role(Role::Button).name("ensure9"));
+    assert!(app.exists(text_query("y=340")));
+    let last = app.find(text_query("cell 9")).bounds;
+    assert!(
+        last.min_y() >= viewport.min_y() && last.max_y() <= viewport.max_y(),
+        "last={last:?} viewport={viewport:?}"
+    );
+}
