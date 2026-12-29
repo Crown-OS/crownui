@@ -42,8 +42,8 @@ The workspace is split into layers in `layers.toml`. A crate may depend only on 
 |---|---|
 | base | `geometry` |
 | foundations | `input`, `reactive`, `motion`, `inspect`, `crownconfig`, `audio` |
-| contracts | `windowing`, `graphics`, `layouting`, `semantics`, `gesture` |
-| implementations | `impeller`, `taffy-layout`, `accessibility`, `mcp` |
+| contracts | `windowing`, `graphics`, `layouting`, `semantics`, `gesture`, `media` |
+| implementations | `impeller`, `taffy-layout`, `accessibility`, `mcp`, `camera` |
 | core | `view`, `runtime` |
 | components | `widgets` |
 | public | `crownui`, `crowntest`, `crownmcp`, `crowndev`, `capture` |
@@ -53,7 +53,7 @@ The allowed same-layer edges are `runtime` on `view`, `crowndev` on `crownui` an
 
 ### api
 
-`cargo xtask api` writes `api/<crate>.txt` for `crownui`, `view`, `widgets`, `reactive`, `graphics`, `windowing` and `audio` with `cargo public-api`. Install it with `cargo install cargo-public-api`. It needs a nightly toolchain. Commit the snapshot with any change to a public signature, so reviewers see the API change as a diff. `--check` fails when the snapshot is out of date.
+`cargo xtask api` writes `api/<crate>.txt` for `crownui`, `view`, `widgets`, `reactive`, `graphics`, `windowing`, `audio`, `media` and `camera` with `cargo public-api`. Install it with `cargo install cargo-public-api`. It needs a nightly toolchain. Commit the snapshot with any change to a public signature, so reviewers see the API change as a diff. `--check` fails when the snapshot is out of date.
 
 ### snapshot
 
