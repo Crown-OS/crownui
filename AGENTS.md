@@ -15,7 +15,7 @@ render thread, and a semantic tree shared by accessibility, MCP agents and tests
 | Compare with GPUI, Qt, Electron and Tauri (startup, memory, list scrolling, animation, a settings window; see `benchmarks/README.md`) | `cargo xtask compare [--frameworks a,b] [--scenarios a,b] [--runs N] [--duration S] [--uncapped] [--no-build]` |
 | Recompile `impeller/shaders/*.frag` (or `--check` they are current) | `cargo xtask shaders [--check]` |
 | Assemble the single publishable `crownui` crate (every library as `crownui::<crate>`; deps in `xtask/bundle/manifest.toml`) | `cargo xtask bundle`, then `cargo publish --manifest-path target/bundle/crownui/Cargo.toml` |
-| Run an example | `cargo run -p crownui --example counter` (`todo`, `glass_card`, `gallery`, `kit_gallery`) |
+| Run an example | `cargo run -p crownui --example counter` (`todo`, `glass_card`, `gallery`, `kit_gallery`, `per_output`, and `camera` with `--features video`) |
 | Render a kit widget | `cargo xtask preview --list`, `cargo xtask preview <name> [--png <path>]` |
 | Drive a running app as an agent | `claude mcp add crownui -- crownmcp`, then `list_apps`, `ui_tree`, `ui_query`, `ui_act` |
 | One crate's gates | `cargo clippy -p <crate> --all-targets -- -D warnings && cargo test -p <crate>` |

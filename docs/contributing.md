@@ -4,7 +4,7 @@ CrownUI changes go through `cargo xtask`, keep a short list of invariants and fo
 
 ## Toolchain
 
-The workspace pins Rust 1.97 in `rust-toolchain.toml`, with `rustfmt` and `clippy`. `rustup` picks it up on the first `cargo` command. Building the default features needs the Wayland client libraries. The Impeller renderer is downloaded as a prebuilt library by the `impellers` crate.
+The workspace pins its Rust version in `rust-toolchain.toml`, with `rustfmt` and `clippy`. `rustup` picks it up on the first `cargo` command. Building the default features needs the Wayland client libraries. The Impeller renderer is downloaded as a prebuilt library by the `impellers` crate.
 
 ## Workspace commands
 
