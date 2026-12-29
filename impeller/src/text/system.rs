@@ -72,6 +72,7 @@ impl TextSystem for ImpellerTextSystem {
 
 #[cfg(test)]
 mod tests {
+    use anyhow::Context;
     use geometry::Point;
     use graphics::{TextAlign, TextLayout};
 
@@ -128,16 +129,23 @@ mod tests {
     }
 
     #[test]
-    fn a_point_hits_the_nearest_edge_between_characters() {
-        const FLOAT_AND_KERNING_NOISE: f32 = 1.0;
+    fn a_point_hits_the_nearest_edge_between_characters() -> anyhow::Result<()> {
+        const ROUNDING_TOLERANCE: f32 = 1.0;
         let mut text = ImpellerTextSystem::new();
         for sample in ["illicit WWW", "192.168.1.1"] {
-            let mut edge = |end: usize| {
-                let shaped = text.layout(&sample[..end], &body_style(), None);
-                shaped.max_intrinsic_width()
-            };
-            let edges: Vec<f32> = (0..=sample.len()).map(&mut edge).collect();
             let layout = text.layout(sample, &body_style(), None);
+            let paragraph = layout.paragraph().context("expected a shaped paragraph")?;
+            // Kerning depends on adjacent glyphs. A prefix can have a different final advance.
+            let mut advance = 0.0;
+            let mut edges = vec![advance];
+            for index in 0..sample.len() {
+                let glyph = paragraph
+                    .create_glyph_info_at_code_unit_index_utf16(index)
+                    .with_context(|| format!("missing glyph at {index} in {sample:?}"))?;
+                advance += glyph.get_grapheme_cluster_bounds().size.width;
+                edges.push(advance);
+            }
+            assert!((advance - layout.max_intrinsic_width()).abs() < ROUNDING_TOLERANCE);
             for x in 0..layout.size().width as usize {
                 let x = x as f32;
                 let caret = layout.hit_test(sample, Point::new(x, 5.0)).caret();
@@ -146,11 +154,12 @@ mod tests {
                     .map(|edge| (edge - x).abs())
                     .fold(f32::MAX, f32::min);
                 assert!(
-                    (edges[caret] - x).abs() <= nearest + FLOAT_AND_KERNING_NOISE,
+                    (edges[caret] - x).abs() <= nearest + ROUNDING_TOLERANCE,
                     "{sample:?} at {x}: caret {caret}"
                 );
             }
         }
+        Ok(())
     }
 
     #[test]
