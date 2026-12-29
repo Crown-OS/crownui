@@ -103,7 +103,7 @@ surface.pre_present_notify();
 renderer.render(&composition)
 ```
 
-If the frame fails, the loop tells the surface with `present_failed` and tries again after 250 ms.
+If the frame fails, the loop tells the surface with `present_failed` and tries again after 250 ms. Each more failure in a row doubles the delay, up to 2 s. Messages are applied during the wait, and `Shutdown` ends it.
 
 After each frame, it sends a report with the frame number, the recording and rendering time, the time the frame was sampled at and the display's refresh interval. Devtools read those reports through the MCP bridge.
 

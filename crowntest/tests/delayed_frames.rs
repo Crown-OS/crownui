@@ -47,7 +47,7 @@ fn a_delayed_callback_runs_once_on_the_first_frame_after_its_delay() {
 }
 
 #[test]
-fn callbacks_run_in_the_order_their_delays_end() {
+fn callbacks_run_in_the_order_their_delays_end() -> Result<(), graphics::GraphicsError> {
     let (mut app, reports) = reporting(|sender| {
         button("Start").on_click(move |cx, _| {
             report_after(cx, DELAY, "second", &sender);
@@ -56,9 +56,10 @@ fn callbacks_run_in_the_order_their_delays_end() {
     });
     app.click(role(Role::Button).name("Start"));
     let late = app.inline().now() + DELAY * 2;
-    app.inline().frame_at(late).expect("the frame renders");
+    app.inline().frame_at(late)?;
     let names: Vec<_> = reports.try_iter().map(|(name, _)| name).collect();
     assert_eq!(names, ["first", "second"]);
+    Ok(())
 }
 
 #[test]

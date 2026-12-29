@@ -103,7 +103,7 @@ where
                         existing
                     }
                     None => {
-                        let (scope, root, item_signal) = cx.mount_row(item, &mut row);
+                        let (scope, root, item_signal) = cx.mount_row(&item_key, item, &mut row);
                         cx.set_default_style(root, StyleProp::Position(Position::Absolute));
                         cx.set_default_style(root, StyleProp::Inset(Edges::Horizontal, 0.0));
                         cx.set_default_style(

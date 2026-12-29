@@ -199,6 +199,11 @@ impl RenderTree {
         self.drop_missing_children();
     }
 
+    /// Whether a node, one that plays its exit included, draws `image`.
+    pub(crate) fn draws_image(&self, image: graphics::ImageId) -> bool {
+        self.uses.draws_image(image)
+    }
+
     /// Re-records every node that draws `image`, whose pixels changed.
     pub(crate) fn image_changed(&mut self, image: graphics::ImageId) {
         for (&key, node) in &mut self.nodes {
