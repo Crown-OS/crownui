@@ -34,11 +34,14 @@ const MAX_REBUILD_ROUNDS: usize = 256;
 /// A deferred change produced by reactive effects and applied to the tree after each flush.
 pub(crate) enum Command {
     Style(NodeId, StyleProp),
+    DefaultStyle(NodeId, StyleProp),
+    TransferFocus(NodeId, NodeId),
     Text(NodeId, String),
     Label(NodeId, String),
     Value(NodeId, String),
     Disabled(NodeId, bool),
     Checked(NodeId, bool),
+    Expanded(NodeId, bool),
     VariantProp(NodeId, usize, usize, StyleProp),
     Canvas(NodeId, DrawList),
     RefreshVariants(NodeId),
@@ -50,6 +53,8 @@ pub(crate) enum Command {
 /// runtime (it derefs to [`Runtime`], so `signal.get(cx)` works) and the element tree.
 pub struct Cx {
     runtime: Runtime,
+    mounting: Option<NodeId>,
+    pending_defaults: Vec<(StyleProp, reactive::EffectId)>,
     pub(crate) tree: ElementTree,
     pub(crate) commands: Store<Vec<Command>>,
     pub(crate) transaction: Option<Transaction>,
@@ -144,6 +149,8 @@ impl Cx {
         let output_size = runtime.signal(None);
         Self {
             runtime,
+            mounting: None,
+            pending_defaults: Vec::new(),
             tree: ElementTree::default(),
             commands,
             transaction: None,
@@ -244,6 +251,44 @@ impl Cx {
             node,
             scrolls: true,
         });
+    }
+
+    /// When a pane hides its focused control, move focus to the first control of its peer.
+    /// Bind this after the visibility of both panes.
+    pub fn transfer_focus_when(
+        &mut self,
+        from: NodeId,
+        to: NodeId,
+        mut hidden: impl FnMut(&mut Runtime) -> bool + 'static,
+    ) {
+        let commands = self.commands;
+        self.runtime.effect(move |runtime| {
+            if hidden(runtime) {
+                commands.update(runtime, |queue| {
+                    queue.push(Command::TransferFocus(from, to))
+                });
+            }
+        });
+    }
+
+    fn focus_target(&self, pane: NodeId, find_current: bool) -> Option<NodeId> {
+        let mut pending = vec![pane];
+        while let Some(id) = pending.pop() {
+            let element = self.tree.get(id)?;
+            if !find_current && !element.is_shown() {
+                continue;
+            }
+            let matches = if find_current {
+                element.interaction.focused
+            } else {
+                element.is_focusable()
+            };
+            if matches {
+                return Some(id);
+            }
+            pending.extend(element.children.iter().rev().copied());
+        }
+        None
     }
 
     /// Like [`request_focus`](Self::request_focus), but leaves every scroll position alone, as
@@ -392,10 +437,14 @@ impl Cx {
         node: NodeId,
         compute: impl FnMut(&mut Runtime) -> StyleProp + 'static,
     ) {
-        if let Some(first) =
-            self.track_value(Box::new(compute), move |prop| Command::Style(node, prop))
-        {
+        let (first, effect) = self.track_effect(Box::new(compute), move |prop| {
+            Command::DefaultStyle(node, prop)
+        });
+        if let Some(first) = first {
             self.apply_style(node, &first);
+            if self.mounting == Some(node) {
+                self.pending_defaults.push((first, effect));
+            }
         }
     }
 
@@ -421,6 +470,20 @@ impl Cx {
             Command::Checked(node, checked)
         });
         self.set_checked(node, first);
+    }
+
+    /// Binds the expanded state of a disclosure or combo box.
+    pub fn bind_expanded(
+        &mut self,
+        node: NodeId,
+        compute: impl FnMut(&mut Runtime) -> bool + 'static,
+    ) {
+        let first = self.track_value(Box::new(compute), move |value| {
+            Command::Expanded(node, value)
+        });
+        if let Some(element) = self.tree.get_mut(node) {
+            element.expanded = first;
+        }
     }
 
     /// Creates a signal that lives as long as `node`, whichever component asked for it first.
@@ -568,12 +631,16 @@ impl Cx {
     ) -> NodeId {
         let scope = self.runtime.current_scope();
         let node = self.tree.insert(ElementNode::new(None, scope, K::NAME));
+        let previous = self.mounting.replace(node);
+        let first_default = self.pending_defaults.len();
         kind.mount(self, node);
+        self.mounting = previous;
         let mut has_variants = false;
         for modifier in modifiers {
             has_variants |= matches!(modifier, Modifier::Variant(..));
-            self.apply_modifier(node, modifier);
+            self.apply_modifier(node, modifier, first_default);
         }
+        self.pending_defaults.truncate(first_default);
         if has_variants {
             self.watch_color_scheme(node);
         }
@@ -581,14 +648,30 @@ impl Cx {
         node
     }
 
-    fn apply_modifier(&mut self, node: NodeId, modifier: Modifier) {
+    fn explicit_style(&mut self, node: NodeId, prop: &StyleProp, first_default: usize) {
+        // A later signal update must not put an overridden default back on the node.
+        for index in (first_default..self.pending_defaults.len()).rev() {
+            if prop.replaces(&self.pending_defaults[index].0) {
+                let (_, effect) = self.pending_defaults.swap_remove(index);
+                self.runtime.dispose_effect(effect);
+            }
+        }
+        if first_default != self.pending_defaults.len()
+            && let Some(element) = self.tree.get_mut(node)
+        {
+            element.explicit_parts |= prop.parts();
+        }
+        self.apply_style(node, prop);
+    }
+
+    fn apply_modifier(&mut self, node: NodeId, modifier: Modifier, first_default: usize) {
         match modifier {
-            Modifier::Style(prop) => self.apply_style(node, &prop),
+            Modifier::Style(prop) => self.explicit_style(node, &prop, first_default),
             Modifier::Bound(compute) => {
                 if let Some(first) =
                     self.track_value(compute, move |prop| Command::Style(node, prop))
                 {
-                    self.apply_style(node, &first);
+                    self.explicit_style(node, &first, first_default);
                 }
             }
             Modifier::Variant(variant, props) => self.add_variant(node, variant, props),
@@ -731,13 +814,21 @@ impl Cx {
     /// Evaluates `compute` once now (tracked) and queues `command` with each later result.
     fn track_value<T: 'static>(
         &mut self,
-        mut compute: Box<dyn FnMut(&mut Runtime) -> T>,
+        compute: Box<dyn FnMut(&mut Runtime) -> T>,
         command: impl Fn(T) -> Command + 'static,
     ) -> Option<T> {
+        self.track_effect(compute, command).0
+    }
+
+    fn track_effect<T: 'static>(
+        &mut self,
+        mut compute: Box<dyn FnMut(&mut Runtime) -> T>,
+        command: impl Fn(T) -> Command + 'static,
+    ) -> (Option<T>, reactive::EffectId) {
         let commands = self.commands;
         let first = self.runtime.store(None::<T>);
         let mut primed = false;
-        self.runtime.effect(move |runtime| {
+        let effect = self.runtime.effect(move |runtime| {
             let value = compute(runtime);
             if std::mem::replace(&mut primed, true) {
                 commands.update(runtime, |queue| queue.push(command(value)));
@@ -745,7 +836,7 @@ impl Cx {
                 first.update(runtime, |slot| *slot = Some(value));
             }
         });
-        first.update(&mut self.runtime, Option::take)
+        (first.update(&mut self.runtime, Option::take), effect)
     }
 
     fn watch_color_scheme(&mut self, node: NodeId) {
@@ -946,6 +1037,21 @@ impl Cx {
     fn apply_command(&mut self, command: Command) {
         match command {
             Command::Style(node, prop) => self.apply_style(node, &prop),
+            Command::DefaultStyle(node, prop) => {
+                let explicit = self
+                    .tree
+                    .get(node)
+                    .map_or(0, |element| element.explicit_parts);
+                prop.uncovered(explicit, |part| self.apply_style(node, part));
+            }
+            Command::TransferFocus(from, to) => {
+                if self.focus_request.is_none()
+                    && self.focus_target(from, true).is_some()
+                    && let Some(target) = self.focus_target(to, false)
+                {
+                    self.request_focus(target);
+                }
+            }
             Command::Text(node, text) => {
                 let changed =
                     self.tree
@@ -995,6 +1101,12 @@ impl Cx {
                         });
                 if painted {
                     self.tree.mark_render(node);
+                }
+            }
+            Command::Expanded(node, expanded) => {
+                if let Some(element) = self.tree.get_mut(node) {
+                    element.expanded = Some(expanded);
+                    self.semantics_changed = true;
                 }
             }
             Command::Checked(node, checked) => {

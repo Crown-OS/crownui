@@ -21,6 +21,10 @@ impl Kind for ToggleKind {
 
     fn mount(self, cx: &mut Cx, node: NodeId) {
         let on = self.on;
+        if crate::kit::use_control_style(cx).adaptive() {
+            crate::kit::ToggleKind::plain(on).mount(cx, node);
+            return;
+        }
         cx.set_role(node, Role::Switch);
         for prop in [
             StyleProp::Size(

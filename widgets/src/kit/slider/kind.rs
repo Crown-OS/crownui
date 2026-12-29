@@ -27,6 +27,8 @@ impl Kind for SliderKind {
         let (value, scale) = (self.value, self.scale);
         let size = cx.observe_size(node);
 
+        let style = crate::kit::use_control_style(cx);
+        style.bind_height(cx, node, |_| HEIGHT);
         cx.set_role(node, Role::Slider);
         for prop in [
             StyleProp::Position(Position::Relative),
@@ -34,7 +36,6 @@ impl Kind for SliderKind {
             StyleProp::Size(SizeProperty::Width, Dimension::Percent(1.0)),
             StyleProp::Size(SizeProperty::MinWidth, Dimension::Length(MIN_WIDTH)),
             StyleProp::Size(SizeProperty::MaxWidth, Dimension::Length(MAX_WIDTH)),
-            StyleProp::Size(SizeProperty::Height, Dimension::Length(HEIGHT)),
             StyleProp::Shrink(1.0),
             StyleProp::Cursor(CursorIcon::Pointer),
         ] {
@@ -66,12 +67,14 @@ impl Kind for SliderKind {
             .absolute()
             .left(THUMB_HALF_WIDTH)
             .right(THUMB_HALF_WIDTH)
-            .top((HEIGHT - TRACK_HEIGHT) / 2.0)
+            .top(bind(move |runtime| {
+                (size.get(runtime).height - TRACK_HEIGHT) / 2.0
+            }))
             .h(TRACK_HEIGHT)
             .rounded(TRACK_HEIGHT / 2.0)
             .overflow_hidden();
 
-        let thumb = cx.build(thumb(theme, bind(travel)));
+        let thumb = cx.build(thumb(theme, size, bind(travel)));
         let track = cx.build(track);
         cx.adopt_children(node, vec![track, thumb]);
     }

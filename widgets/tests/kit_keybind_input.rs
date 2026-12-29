@@ -1,3 +1,4 @@
+#![cfg(target_os = "linux")]
 use crownconfig::{KeyCode, Keybind, Mods};
 use crowntest::{Role, TestApp, role, text as text_query};
 use input::{Key, KeyboardEvent, Modifiers, NamedKey, PhysicalKey};

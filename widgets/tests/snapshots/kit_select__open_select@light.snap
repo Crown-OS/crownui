@@ -59,20 +59,21 @@ layer at 24,24
                 stroke1 0.5,0.5 241x29 r14.5 #8f6dfbff
             layer
               layer
-                layer at 8,6.6
-                  text "Next.js" at 0,0
-              layer at 0,30
-                layer at 8,6.6
-                  text "SvelteKit" at 0,0
-              layer at 0,60
-                layer at 8,6.6
-                  text "Nuxt.js" at 0,0
-              layer at 0,90
-                layer at 8,6.6
-                  text "Remix" at 0,0
-              layer at 0,120
-                layer at 8,6.6
-                  text "Astro" at 0,0
+                layer
+                  layer at 8,6.6
+                    text "Next.js" at 0,0
+                layer at 0,30
+                  layer at 8,6.6
+                    text "SvelteKit" at 0,0
+                layer at 0,60
+                  layer at 8,6.6
+                    text "Nuxt.js" at 0,0
+                layer at 0,90
+                  layer at 8,6.6
+                    text "Remix" at 0,0
+                layer at 0,120
+                  layer at 8,6.6
+                    text "Astro" at 0,0
             layer at 218,67
               save
               transform [0.6666667, 0.0, 0.0, 0.6666667, 0.0, 0.0]

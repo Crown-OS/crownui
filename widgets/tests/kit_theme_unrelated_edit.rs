@@ -1,3 +1,4 @@
+#![cfg(target_os = "linux")]
 use std::{any::Any, fs, path::PathBuf, sync::mpsc, time::Duration};
 
 use crowntest::TestApp;

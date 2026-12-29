@@ -14,8 +14,7 @@ use super::{
 };
 use crate::{
     kit::{
-        ClearButton, FieldShape, INTER_FAMILY, TEXT_SIZE, TextInputKind, icons,
-        text_input::{FIELD_HEIGHT, FieldWidth},
+        ClearButton, FieldShape, TextInputKind, icons, text_input::FieldWidth, use_control_style,
         use_theme,
     },
     stack::vstack,
@@ -89,12 +88,11 @@ impl Kind for SearchKind {
             StyleProp::Position(Position::Relative),
             StyleProp::AlignSelf(align),
             StyleProp::Shrink(0.0),
-            StyleProp::TextSize(TEXT_SIZE),
-            StyleProp::FontFamily(INTER_FAMILY.to_owned()),
         ] {
             cx.set_default_style(node, prop);
         }
 
+        use_control_style(cx).bind_type(cx, node);
         let source = suggestions.unwrap_or_else(|| cx.signal(Vec::new()));
         cx.effect(move |runtime| {
             let rows = source.with(runtime, |rows| {
@@ -172,6 +170,7 @@ impl Kind for SearchKind {
             })),
         );
 
+        let field_size = cx.observe_size(field);
         let popup = cx.build(
             show(
                 bind(move |runtime| state.is_open(runtime)),
@@ -181,7 +180,9 @@ impl Kind for SearchKind {
             .absolute()
             .left(0.0)
             .right(0.0)
-            .top(FIELD_HEIGHT + PANEL_GAP)
+            .top(bind(move |runtime| {
+                field_size.get(runtime).height + PANEL_GAP
+            }))
             .top_layer(),
         );
         cx.adopt_children(node, vec![field, popup]);

@@ -17,7 +17,11 @@ enum BorderTone {
     Focused,
 }
 
-fn border_canvas(theme: Signal<Theme>, tone: BorderTone) -> impl Styled + View {
+fn border_canvas(
+    theme: Signal<Theme>,
+    style: crate::kit::ControlContext,
+    tone: BorderTone,
+) -> impl Styled + View {
     canvas(move |runtime, bounds, list| {
         let border = theme.with(runtime, |theme| match tone {
             BorderTone::Resting => Paint::solid(theme.popover.border),
@@ -26,7 +30,9 @@ fn border_canvas(theme: Signal<Theme>, tone: BorderTone) -> impl Styled + View {
         let half = BORDER_WIDTH / 2.0;
         list.stroke(
             Rect::new(Point::ZERO, bounds).inset(Insets::uniform(half)),
-            CornerRadii::uniform(TRIGGER_RADIUS - half),
+            CornerRadii::uniform(
+                (style.metrics(runtime).radius.unwrap_or(TRIGGER_RADIUS) - half).max(0.0),
+            ),
             BORDER_WIDTH,
             border,
         );
@@ -62,15 +68,23 @@ pub(super) fn build_skin(
         .items_center();
     cx.build(
         vstack((
-            border_canvas(theme, BorderTone::Resting),
-            border_canvas(theme, BorderTone::Focused).opacity(bind(move |runtime| {
-                if focused(runtime) { 1.0 } else { 0.0 }
-            })),
+            border_canvas(theme, handles.style, BorderTone::Resting),
+            border_canvas(theme, handles.style, BorderTone::Focused).opacity(bind(
+                move |runtime| {
+                    if focused(runtime) { 1.0 } else { 0.0 }
+                },
+            )),
             content,
         ))
         .absolute()
         .inset(0.0)
-        .rounded(TRIGGER_RADIUS)
+        .rounded(bind(move |runtime| {
+            handles
+                .style
+                .metrics(runtime)
+                .radius
+                .unwrap_or(TRIGGER_RADIUS)
+        }))
         .bg(themed(theme, |theme| theme.popover.trigger_bg))
         .transition(spring::snappy()),
     )

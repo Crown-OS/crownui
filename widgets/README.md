@@ -23,14 +23,40 @@ DOM listener and variant applies.
 | `svg(source)` / `icon(source, tint)` | `SvgKind` | vector art via usvg (solid fills/strokes) |
 | `popover(anchor, open, content)` | `PopoverKind` | overlay below the anchor; Escape closes |
 
-Defaults are deliberately plain (system-neutral colors, no theme); `widgets::kit` layers the CrownOS
-look on top. Adding a widget: see the recipe in the workspace `AGENTS.md`.
+## Adaptive controls
 
-## `kit`: the CrownOS widgets
+`kit::ControlStyle::Automatic` is the default. It selects Crown, Linux, Windows, Mac or
+Material from the window host. The processor architecture does not affect presentation.
+`crowntest::TestApp` uses a deterministic headless host with Crown geometry. Set
+`cx.provide(windowing::HostPlatform::Android)` inside a test component to simulate another host.
+
+- `kit::provide_control_style(cx, style)` returns a signal. Set it to change the mounted controls
+  in that scope. A nested scope can supply its own style. Explicit dimensions take precedence.
+- `kit::use_control_style(cx)` returns a `ControlContext`. Read `context.metrics(runtime)` inside
+  a binding or a painter. To extend a profile, copy `ControlStyle::Mac.metrics(context.host)`,
+  edit its fields, then provide `ControlStyle::Custom(metrics)`. Use positive dimensions and
+  leave room for the switch thumb inside its track.
+- `kit::window_header(title)` provides a heading and the Linux client window controls.
+  Changing a visual style never changes frame ownership or keyboard shortcuts.
+- `kit::navigation_split(show_detail, menu, detail)` uses one page below 600 logical pixels,
+  a compact sidebar from 600 to 839, and a full sidebar from 840. Set the Boolean signal on
+  selection and clear it on Back. Both views stay mounted.
+- `kit::select` opens a bottom sheet in compact touch windows and an anchored list elsewhere.
+  Use `.presentation(SelectPresentation::Anchored)` or `.presentation(SelectPresentation::Sheet)`
+  to override this choice. Resize keeps focus, the highlight and the committed selection.
+- `kit::setting_row` stacks the label above the editor when the row is narrower than 356 logical pixels.
+  Buttons, switches, text inputs, search and sliders use the common metrics. Other kit components
+  inherit the palette. Canvas and explicitly styled layout primitives keep their own geometry.
+
+Run `cargo run -p crownui --example preferences` for the shared screen. The preview catalog
+contains the window header and navigation split. See `tests/kit_adaptive.rs` for examples of
+style overrides, resizing and input tests.
+
+## Themed widgets
 
 Ported from `crownuikit` with its geometry, springs and palette. Every color comes from one `Theme`
 read through `use_theme(cx)`; `provide_theme(cx, theme)` sets it for a subtree and
-`provide_configured_theme(cx)` builds it from `appearance.ron` (mode, accent) and `theme.ron`
+on Linux, `provide_configured_theme(cx)` builds it from `appearance.ron` (mode, accent) and `theme.ron`
 (accent gradient and per-slot overrides) via `crownconfig`, following edits while mounted.
 
 - Options are chained on the element before listeners: `button("Save").variant(ButtonVariant::Primary)`.

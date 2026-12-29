@@ -1,14 +1,17 @@
 pub(crate) mod anchored_popup;
 pub(crate) mod arc;
 pub(crate) mod color;
+pub(crate) mod edit_commands;
 pub(crate) mod fit_parent;
 #[cfg(any(feature = "audio", feature = "video"))]
 pub(crate) mod follow_watch;
 pub(crate) mod glass;
 pub(crate) mod hsl;
 pub(crate) mod interaction;
+#[cfg(target_os = "linux")]
 pub(crate) mod keybind;
 pub(crate) mod mask;
+#[cfg(target_os = "linux")]
 pub(crate) mod physical_key;
 pub(crate) mod prop_value;
 pub(crate) mod row_navigation;

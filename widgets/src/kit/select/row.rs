@@ -45,7 +45,16 @@ impl Kind for SelectRowKind {
                 event.stop_propagation();
             })),
         );
-        cx.set_children(node, text(label).truncate().max_w(ROW_TEXT_WIDTH));
+        cx.set_children(
+            node,
+            text(label).truncate().max_w(view::bind(move |runtime| {
+                (handles.popup.width(runtime)
+                    - PANEL_PADDING * 2.0
+                    - ROW_H_PADDING * 2.0
+                    - CHECK_BOX)
+                    .max(0.0)
+            })),
+        );
     }
 }
 
@@ -63,7 +72,7 @@ pub(super) fn option_row(
     .focusable(false)
     .flex_col()
     .justify_center()
-    .h(ROW_HEIGHT)
+    .h(handles.row_height)
     .px(ROW_H_PADDING)
     .shrink(0.0)
 }
