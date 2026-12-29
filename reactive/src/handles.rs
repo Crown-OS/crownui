@@ -154,6 +154,10 @@ impl<T: 'static> Signal<T> {
 
 impl<T: 'static> Memo<T> {
     /// Clones the current value, subscribing the running observer.
+    ///
+    /// # Panics
+    /// Panics when the memo's scope was disposed or its first run panicked; use
+    /// [`try_get`](Self::try_get) when that can happen.
     pub fn get(self, runtime: &mut Runtime) -> T
     where
         T: Clone,
@@ -166,7 +170,7 @@ impl<T: 'static> Memo<T> {
         Signal::<T>::from_id(self.id).with(runtime, read)
     }
 
-    /// Clones the value, or `None` when the memo was disposed.
+    /// Clones the value, or `None` when the memo was disposed or its first run panicked.
     pub fn try_get(self, runtime: &mut Runtime) -> Option<T>
     where
         T: Clone,

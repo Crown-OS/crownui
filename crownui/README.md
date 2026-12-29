@@ -49,4 +49,5 @@ fn main() -> Result<(), crownui::RunError> {
   (off by default, implies `audio`: camera capture as `crownui::camera` and `crownui::media`, and
   `kit::use_camera` with `kit::camera_preview`).
 
-Examples: `cargo run -p crownui --example counter` (also `todo`, `glass_card`, `gallery`).
+Examples: `cargo run -p crownui --example counter` (also `todo`, `glass_card`, `gallery`,
+`kit_gallery`, `per_output`, and `camera` with `--features video`).

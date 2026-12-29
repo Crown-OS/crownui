@@ -130,15 +130,17 @@ fn a_slow_secondary_press_opens_a_context_menu_where_it_started() {
 }
 
 #[test]
-fn a_button_that_moves_away_while_it_is_pressed_still_clicks() {
-    let (log, events) = channel();
-    let mut app = TestApp::new(component(move |cx| {
-        let message_height = cx.signal(0.0);
-        vstack((
-            vstack(()).h(bind(move |runtime| message_height.get(runtime))),
-            save(&log).on_pointer_down(move |cx, _| message_height.set(cx, 60.0)),
-        ))
-    }));
-    press(&mut app, 100, INSIDE);
-    assert_eq!(heard(&events), ["click"]);
+fn a_moving_button_clicks_only_at_its_current_position() {
+    for (position, expected) in [(INSIDE, vec![]), (Point::new(10.0, 70.0), vec!["click"])] {
+        let (log, events) = channel();
+        let mut app = TestApp::new(component(move |cx| {
+            let message_height = cx.signal(0.0);
+            vstack((
+                vstack(()).h(bind(move |runtime| message_height.get(runtime))),
+                save(&log).on_pointer_down(move |cx, _| message_height.set(cx, 60.0)),
+            ))
+        }));
+        press(&mut app, 100, position);
+        assert_eq!(heard(&events), expected);
+    }
 }
