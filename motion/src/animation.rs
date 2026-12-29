@@ -40,7 +40,11 @@ impl<T: Animatable> Animation<T> {
         self.to
     }
 
-    /// Whether `part` of the value stays the same from start to end, on the way too.
+    /// Checks whether the selected components have equal endpoints and zero initial velocity.
+    ///
+    /// Use a linear projection such as `|point| point.x` or a tuple of fields. Only then
+    /// does a positive result imply that those components stay constant. For example,
+    /// `f32::abs` hides the change from -1 to 1 even though the value passes through zero.
     pub fn holds<P: PartialEq>(&self, part: impl Fn(T) -> P) -> bool {
         let rest = self.to.sub(self.to);
         part(self.from) == part(self.to) && part(self.initial_velocity) == part(rest)

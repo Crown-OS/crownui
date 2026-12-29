@@ -25,6 +25,9 @@ const STRUCTURE_HEIGHT: u32 = 1 << 31;
 
 type Compute = Box<dyn FnMut(&mut Runtime) -> bool>;
 
+/// Fills the slot of a memo until its first run gives it a value.
+struct NoValue;
+
 struct SignalSlot {
     value: Box<dyn Any>,
     subscribers: SmallVec<[ObserverId; 4]>,
@@ -40,6 +43,13 @@ struct ObserverSlot {
     queued: bool,
     queued_for_next_pass: bool,
     quarantined: bool,
+}
+
+/// An observer that runs now and the signals it has read so far.
+struct Run {
+    observer: ObserverId,
+    sources: SmallVec<[SignalId; 4]>,
+    is_tracking: bool,
 }
 
 /// What a flush did.
@@ -58,8 +68,8 @@ pub struct Runtime {
     scopes: SlotMap<ScopeId, ScopeSlot>,
     root: ScopeId,
     current_scope: ScopeId,
-    tracking: Option<SmallVec<[SignalId; 4]>>,
-    running_observer: Option<ObserverId>,
+    /// Innermost last. An observer created inside another one runs inside its run.
+    runs: Vec<Run>,
     dirty: BinaryHeap<Reverse<(u32, u64)>>,
     next_pass: Vec<ObserverId>,
     flushing: bool,
@@ -91,8 +101,7 @@ impl Runtime {
             scopes,
             root,
             current_scope: root,
-            tracking: None,
-            running_observer: None,
+            runs: Vec::new(),
             dirty: BinaryHeap::new(),
             next_pass: Vec::new(),
             flushing: false,
@@ -200,7 +209,7 @@ impl Runtime {
         &mut self,
         mut compute: impl FnMut(&mut Self) -> T + 'static,
     ) -> Memo<T> {
-        let output = self.insert_value(Box::new(()), 0);
+        let output = self.insert_value(Box::new(NoValue), 0);
         let wrapped: Compute = Box::new(move |runtime: &mut Runtime| {
             let value = compute(runtime);
             let Some(slot) = runtime.signals.get_mut(output) else {
@@ -256,9 +265,14 @@ impl Runtime {
 
     /// Runs `read` without subscribing the running observer to anything it reads.
     pub fn untrack<R>(&mut self, read: impl FnOnce(&mut Self) -> R) -> R {
-        let saved = self.tracking.take();
+        let Some(run) = self.runs.last_mut() else {
+            return read(self);
+        };
+        let was_tracking = std::mem::replace(&mut run.is_tracking, false);
         let result = read(self);
-        self.tracking = saved;
+        if let Some(run) = self.runs.last_mut() {
+            run.is_tracking = was_tracking;
+        }
         result
     }
 
@@ -414,10 +428,11 @@ impl Runtime {
     }
 
     pub(crate) fn track(&mut self, signal: SignalId) {
-        if let Some(sources) = self.tracking.as_mut()
-            && !sources.contains(&signal)
+        if let Some(run) = self.runs.last_mut()
+            && run.is_tracking
+            && !run.sources.contains(&signal)
         {
-            sources.push(signal);
+            run.sources.push(signal);
         }
     }
 
@@ -467,6 +482,12 @@ impl Runtime {
     }
 
     pub(crate) fn dead_handle_message(&self, signal: SignalId) -> String {
+        if self.value::<NoValue>(signal).is_some() {
+            return format!(
+                "CUI0003: memo {signal:?} has no value because its closure panicked on its first \
+                 run; fix that panic, or read the memo with try_get"
+            );
+        }
         format!(
             "CUI0001: reactive handle {signal:?} was used after its scope was disposed; \
              use try_get/try_set for values that may outlive their component"
@@ -526,16 +547,23 @@ impl Runtime {
             return;
         };
         let subscribers = slot.subscribers.clone();
-        let from_running_effect = self.running_observer.is_some() && !from_memo;
-        for observer in subscribers {
-            if from_running_effect {
-                if let Some(slot) = self.observers.get_mut(observer)
-                    && !std::mem::replace(&mut slot.queued_for_next_pass, true)
-                {
-                    self.next_pass.push(observer);
-                }
-            } else {
+        if self.runs.is_empty() || from_memo {
+            for observer in subscribers {
                 self.enqueue(observer);
+            }
+            return;
+        }
+        // A run subscribes to its new sources only when it ends.
+        let new_readers = self
+            .runs
+            .iter()
+            .filter(|run| run.sources.contains(&signal))
+            .map(|run| run.observer);
+        for observer in subscribers.into_iter().chain(new_readers) {
+            if let Some(slot) = self.observers.get_mut(observer)
+                && !std::mem::replace(&mut slot.queued_for_next_pass, true)
+            {
+                self.next_pass.push(observer);
             }
         }
     }
@@ -552,15 +580,17 @@ impl Runtime {
             return false;
         };
         let scope = slot.scope;
-        let saved_tracking = self.tracking.replace(SmallVec::new());
-        let saved_observer = self.running_observer.replace(observer);
+        self.runs.push(Run {
+            observer,
+            sources: SmallVec::new(),
+            is_tracking: true,
+        });
         let saved_scope = std::mem::replace(&mut self.current_scope, scope);
 
         let outcome = catch_unwind(AssertUnwindSafe(|| compute(self)));
 
         self.current_scope = saved_scope;
-        self.running_observer = saved_observer;
-        let sources = std::mem::replace(&mut self.tracking, saved_tracking).unwrap_or_default();
+        let sources = self.runs.pop().map(|run| run.sources).unwrap_or_default();
 
         let Some(slot) = self.observers.get_mut(observer) else {
             return false;

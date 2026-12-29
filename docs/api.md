@@ -123,16 +123,16 @@ Problems that do not stop the app are logged through `tracing` with a stable cod
 
 ## Cargo features
 
-Default features are `wayland`, `impeller`, `tokio`, `mcp` and `accessibility`. `static` and `audio`
-are off. `run` and `run_windows` exist only with `wayland` and `impeller` on, and `cx.spawn` needs
-`tokio`.
+Default features are `wayland`, `impeller`, `tokio`, `mcp` and `accessibility`. `static`, `audio`
+and `video` are off. `run` and `run_windows` exist only with `wayland` and `impeller` on, and
+`cx.spawn` needs `tokio`.
 
 ## Stability
 
 CrownUI is pre-1.0. Under Cargo's semver rules for 0.x crates, a minor release such as
-0.2 can change any API on these pages. The repository keeps a snapshot of every crate's public API
-in `api/*.txt`, and `cargo xtask api --check` fails when the API changes without the snapshot being
-updated, so every API change is visible in review. Check the changelog on the CrownUI website
+0.2 can change any API on these pages. The repository keeps snapshots of the public API of the main
+crates in `api/*.txt`, and `cargo xtask api --check` fails when such an API changes without its
+snapshot, so the change is visible in review. Check the changelog on the CrownUI website
 before you upgrade.
 
 ## Reference

@@ -605,6 +605,16 @@ fn input_method_events_commit_delete_around_the_caret_and_ignore_composition() {
 }
 
 #[test]
+fn an_empty_paste_keeps_the_selected_text() {
+    let mut app = app("abc", |field| field);
+    app.focus(field());
+    app.press_key("Ctrl+A");
+    app.press_key("Ctrl+V");
+    deliver(&mut app, WindowEvent::ClipboardText(String::new()));
+    assert_eq!(echoed(&mut app), "value=[abc]");
+}
+
+#[test]
 fn a_pasted_clipboard_inserts_at_the_caret() {
     let mut app = app("ad", |field| field);
     app.focus(field());
