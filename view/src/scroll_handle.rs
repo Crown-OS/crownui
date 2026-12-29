@@ -107,18 +107,26 @@ impl ScrollHandle {
         else {
             return;
         };
+        if placement.count == 0 {
+            return;
+        }
         let layout = placement.layout;
-        let top = layout.row_top(placement.row_of(index)) - layout.padding;
-        let bottom = top + layout.height + 2.0 * layout.padding;
+        let top = layout.row_top(placement.row_of(index));
+        let bottom = top + layout.height;
         let offset = self.offset.with_untracked(runtime, |offset| *offset);
         let height = self.size.with_untracked(runtime, |size| size.height);
-        let y = if top < offset.y {
-            top
-        } else if bottom > offset.y + height {
-            bottom - height
+        let (min_y, max_y) = if layout.height <= height {
+            (bottom - height, top)
         } else {
-            return;
+            (top, bottom - height)
         };
+        if !min_y.is_finite() || !max_y.is_finite() || min_y > max_y {
+            return;
+        }
+        let y = offset.y.clamp(min_y, max_y);
+        if y == offset.y {
+            return;
+        }
         self.scroll_to_offset(runtime, Vector::new(offset.x, y));
     }
 
@@ -211,6 +219,158 @@ impl Cx {
             None => {
                 if let Some(element) = self.tree.get_mut(node) {
                     element.size_signal = Some(signal);
+                }
+            }
+        }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn setup_handle(
+        layout: ItemLayout,
+        columns: usize,
+        count: usize,
+        viewport: f32,
+        y: f32,
+    ) -> (Runtime, ScrollHandle) {
+        let mut runtime = Runtime::new();
+        let handle = ScrollHandle::new(&mut runtime);
+        handle.size().set(&mut runtime, Size::new(400.0, viewport));
+        handle.place_items(
+            &mut runtime,
+            ItemPlacement {
+                layout,
+                columns,
+                count,
+            },
+        );
+        handle.scroll_to_offset(&mut runtime, Vector::new(0.0, y));
+        (runtime, handle)
+    }
+
+    #[test]
+    fn ensure_visible_does_not_scroll_or_clip_already_visible_row_in_padded_grid() {
+        let layout = ItemLayout::cells(Size::new(100.0, 100.0), (0.0, 0.0)).with_padding(20.0);
+        let (mut runtime, handle) = setup_handle(layout, 3, 9, 110.0, 110.0);
+
+        handle.ensure_visible(&mut runtime, 3);
+        assert_eq!(handle.offset().get(&mut runtime).y, 110.0);
+    }
+
+    #[test]
+    fn ensure_visible_scrolls_minimally_when_padded_row_is_partially_clipped() {
+        let layout = ItemLayout::cells(Size::new(100.0, 100.0), (0.0, 0.0)).with_padding(20.0);
+
+        // Row 1 is [120, 220]; viewport at 105 shows [105, 215], clipping bottom 5px.
+        let (mut runtime, handle) = setup_handle(layout, 3, 9, 110.0, 105.0);
+        handle.ensure_visible(&mut runtime, 3);
+        assert_eq!(handle.offset().get(&mut runtime).y, 110.0);
+
+        // Viewport at 130 shows [130, 240], clipping top 10px.
+        let (mut runtime, handle) = setup_handle(layout, 3, 9, 110.0, 130.0);
+        handle.ensure_visible(&mut runtime, 3);
+        assert_eq!(handle.offset().get(&mut runtime).y, 120.0);
+    }
+
+    #[test]
+    fn ensure_visible_reveals_partial_final_row_with_gap_and_padding() {
+        let layout = ItemLayout::cells(Size::new(100.0, 100.0), (0.0, 10.0)).with_padding(20.0);
+        // 10 items in 3 columns -> 4 rows; row 3 (item 9) spans [350, 450].
+        let (mut runtime, handle) = setup_handle(layout, 3, 10, 110.0, 220.0);
+        handle.ensure_visible(&mut runtime, 9);
+        assert_eq!(handle.offset().get(&mut runtime).y, 340.0);
+    }
+
+    #[test]
+    fn ensure_visible_handles_row_zero_and_oversized_rows_without_oscillating() {
+        let layout = ItemLayout::cells(Size::new(100.0, 100.0), (0.0, 10.0)).with_padding(20.0);
+
+        // Row 0 is [20, 120]; already visible in [10, 160].
+        let (mut runtime, handle) = setup_handle(layout, 3, 9, 150.0, 10.0);
+        handle.ensure_visible(&mut runtime, 0);
+        assert_eq!(handle.offset().get(&mut runtime).y, 10.0);
+
+        // Row 0 partially clipped at top when offset=50 -> minimal scroll to 20.
+        let (mut runtime, handle) = setup_handle(layout, 3, 9, 150.0, 50.0);
+        handle.ensure_visible(&mut runtime, 0);
+        assert_eq!(handle.offset().get(&mut runtime).y, 20.0);
+
+        // Oversized row: viewport 60 < row height 100. Row 1 spans [130, 230].
+        let (mut runtime, handle) = setup_handle(layout, 3, 9, 60.0, 115.0);
+        handle.ensure_visible(&mut runtime, 3);
+        let after_first = handle.offset().get(&mut runtime).y;
+        assert!(
+            (130.0..=170.0).contains(&after_first),
+            "oversized row must align inside [130, 170], not waste outer padding: {after_first}"
+        );
+        handle.ensure_visible(&mut runtime, 3);
+        assert_eq!(
+            handle.offset().get(&mut runtime).y,
+            after_first,
+            "repeated ensure_visible must be idempotent"
+        );
+    }
+
+    #[test]
+    fn ensure_visible_preserves_visibility_minimality_and_idempotence_across_grid_matrix() {
+        let mut runtime = Runtime::new();
+        let handle = ScrollHandle::new(&mut runtime);
+        for padding in [0.0_f32, 12.0, 24.0] {
+            for gap in [0.0_f32, 8.0] {
+                for height in [40.0_f32, 100.0] {
+                    let layout = ItemLayout::cells(Size::new(80.0, height), (0.0, gap))
+                        .with_padding(padding);
+                    for viewport in [30.0_f32, 40.0, 110.0, 260.0] {
+                        let count = 10;
+                        let columns = 3;
+                        let rows = ItemLayout::row_count(count, columns);
+                        let max_offset = (layout.content_height(rows) - viewport).max(0.0);
+                        handle.size().set(&mut runtime, Size::new(400.0, viewport));
+                        handle.place_items(
+                            &mut runtime,
+                            ItemPlacement {
+                                layout,
+                                columns,
+                                count,
+                            },
+                        );
+                        for index in [0_usize, 3, 9] {
+                            let row = index / columns;
+                            let top = layout.row_top(row);
+                            let bottom = top + height;
+                            for step in 0..=8 {
+                                let start = (max_offset * step as f32 / 8.0).round();
+                                handle.offset().set(&mut runtime, Vector::new(0.0, start));
+                                handle.ensure_visible(&mut runtime, index);
+                                let actual = handle.offset().get(&mut runtime).y;
+                                assert!(
+                                    actual >= 0.0 && actual <= max_offset,
+                                    "out of bounds: {actual} not in [0, {max_offset}]"
+                                );
+                                if height <= viewport {
+                                    assert!(
+                                        actual <= top && actual + viewport >= bottom,
+                                        "row [{top}, {bottom}] clipped at offset {actual} (viewport {viewport}, padding {padding}, gap {gap})"
+                                    );
+                                    if start <= top && start + viewport >= bottom {
+                                        assert_eq!(
+                                            actual, start,
+                                            "already visible row [{top}, {bottom}] moved from {start} to {actual}"
+                                        );
+                                    }
+                                }
+                                handle.ensure_visible(&mut runtime, index);
+                                assert_eq!(
+                                    handle.offset().get(&mut runtime).y,
+                                    actual,
+                                    "ensure_visible must be idempotent"
+                                );
+                            }
+                        }
+                    }
                 }
             }
         }

@@ -605,6 +605,16 @@ fn input_method_events_commit_delete_around_the_caret_and_ignore_composition() {
 }
 
 #[test]
+fn an_empty_paste_keeps_the_selected_text() {
+    let mut app = app("abc", |field| field);
+    app.focus(field());
+    app.press_key("Ctrl+A");
+    app.press_key("Ctrl+V");
+    deliver(&mut app, WindowEvent::ClipboardText(String::new()));
+    assert_eq!(echoed(&mut app), "value=[abc]");
+}
+
+#[test]
 fn a_pasted_clipboard_inserts_at_the_caret() {
     let mut app = app("ad", |field| field);
     app.focus(field());
@@ -750,4 +760,18 @@ fn a_click_on_a_bullet_places_the_caret_at_the_cluster_it_hides() {
     click(&mut app, 34.0 + 0.9 * bullet);
     app.press_key("x");
     assert_eq!(echoed(&mut app), "value=[\u{1F468}\u{200D}\u{1F469}xbc]");
+}
+
+#[test]
+fn a_paste_of_only_line_separators_keeps_the_selection() {
+    let mut app = app("abc", |field| field);
+    app.focus(field());
+    app.press_key("Ctrl+A");
+    deliver(
+        &mut app,
+        WindowEvent::ClipboardText("\u{2028}\u{2029}".into()),
+    );
+    assert_eq!(echoed(&mut app), "value=[abc]");
+    typed(&mut app, "d");
+    assert_eq!(echoed(&mut app), "value=[d]");
 }
