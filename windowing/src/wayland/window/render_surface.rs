@@ -12,7 +12,11 @@ use sctk::reexports::client::{
     },
 };
 
-use super::{SurfaceHandle, scaling::BufferMapping};
+use super::{
+    SurfaceHandle,
+    region::{covered_pixels, touched_pixels},
+    scaling::BufferMapping,
+};
 use crate::{
     FrameTiming, FrameWaitStopper, Material, PlatformSurface, SurfaceError, SurfaceState,
     wayland::{
@@ -134,17 +138,17 @@ impl RenderSurface {
         }
     }
 
-    fn region(&self, rects: &[Rect]) -> WlRegion {
+    fn region(&self, pixels: impl Iterator<Item = Rect>) -> WlRegion {
         let region = self
             .handle
             .compositor
             .create_region(&self.queue.handle(), ());
-        for rect in rects {
+        for rect in pixels {
             region.add(
-                rect.min_x().round() as i32,
-                rect.min_y().round() as i32,
-                rect.size.width.round() as i32,
-                rect.size.height.round() as i32,
+                rect.min_x() as i32,
+                rect.min_y() as i32,
+                rect.size.width as i32,
+                rect.size.height as i32,
             );
         }
         region
@@ -247,7 +251,7 @@ impl PlatformSurface for RenderSurface {
             }
         }
         if let Some(rects) = &state.input_region {
-            let region = self.region(rects);
+            let region = self.region(touched_pixels(rects));
             surface.set_input_region(Some(&region));
             region.destroy();
         }
@@ -255,7 +259,7 @@ impl PlatformSurface for RenderSurface {
             self.handle.set_keyboard_interactivity(keyboard);
         }
         if let Some(rects) = &state.opaque_region {
-            let region = self.region(rects);
+            let region = self.region(covered_pixels(rects));
             surface.set_opaque_region(Some(&region));
             region.destroy();
         }
