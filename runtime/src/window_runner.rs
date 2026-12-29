@@ -30,11 +30,13 @@ const STALLED_FRAME_INTERVAL: Duration = Duration::from_secs(1);
 /// One window of a running app: its UI, layout and text state, and the render thread presenting it.
 pub(crate) struct WindowRunner<G: GraphicsBackend, L: LayoutEngine> {
     config: AppConfig,
+    last_system_dark: Option<bool>,
     ui: Ui,
     layout: LayoutState<L>,
     text: TextCache<G::TextSystem>,
     window: Option<WindowId>,
     render: Option<RenderThread<G::TextLayout>>,
+    images: Option<rustc_hash::FxHashMap<graphics::ImageId, view::ImageUpload>>,
     bridges: crate::bridges::Bridges,
     frames: crate::frame_stats::FrameHistory,
     last_ui_us: u32,
@@ -67,11 +69,13 @@ impl<G: GraphicsBackend, L: LayoutEngine> WindowRunner<G, L> {
         ui.set_color_scheme(config.color_scheme);
         Ok(Self {
             config,
+            last_system_dark: None,
             ui,
             layout: LayoutState::new(engine),
             text,
             window: None,
             render: None,
+            images: None,
             bridges: crate::bridges::Bridges::default(),
             frames: crate::frame_stats::FrameHistory::default(),
             last_ui_us: 0,
@@ -95,16 +99,40 @@ impl<G: GraphicsBackend, L: LayoutEngine> WindowRunner<G, L> {
         self.window
     }
 
+    /// Join before the host invalidates the surface, including a blocked frame wait.
+    pub(crate) fn suspend(&mut self) {
+        if self.render.take().is_none() {
+            return;
+        }
+        self.ui.cancel_pointers();
+        self.frame_in_flight = false;
+        self.frame_due = None;
+        self.render_wakes_ui = false;
+        self.obscured = false;
+        self.text_input = None;
+    }
+
     /// Creates the platform window and its render thread, then shows the first frame.
     pub(crate) fn open<P>(&mut self, platform: &mut P, epoch: Instant) -> Result<WindowId, RunError>
     where
         P: Platform,
         G: CreateRenderer<P::Surface>,
     {
-        let window = platform
-            .create_window(self.config.window_attributes())
-            .map_err(|error| RunError::Platform(error.to_string()))?;
-        self.window = Some(window);
+        let first_open = self.window.is_none();
+        let window = match self.window {
+            Some(id) if self.render.is_some() => return Ok(id),
+            Some(id) => id,
+            None => {
+                let id = platform
+                    .create_window(self.config.window_attributes())
+                    .map_err(|error| RunError::Platform(error.to_string()))?;
+                self.window = Some(id);
+                if platform.window(id).is_some_and(WindowControl::can_suspend) {
+                    self.images = Some(Default::default());
+                }
+                id
+            }
+        };
         self.sync_capabilities(platform);
         let surface = platform
             .surface(window)
@@ -121,9 +149,18 @@ impl<G: GraphicsBackend, L: LayoutEngine> WindowRunner<G, L> {
             epoch,
             platform.waker(),
         )?);
-        self.bridges
-            .start(&self.config, &mut self.ui, &|| platform.waker());
-        if self.config.mcp {
+        if first_open {
+            self.bridges
+                .start(&self.config, &mut self.ui, &|| platform.waker());
+        } else {
+            self.ui.reset_presentation();
+            self.text.reset_presentation();
+            if let Some(images) = self.images.as_mut() {
+                self.ui
+                    .restore_images(images.drain().map(|(_, upload)| upload));
+            }
+        }
+        if first_open && self.config.mcp {
             let app_id = self
                 .config
                 .app_id
@@ -145,6 +182,20 @@ impl<G: GraphicsBackend, L: LayoutEngine> WindowRunner<G, L> {
     /// Hands the platform's capabilities to the UI: at open, and again whenever the platform
     /// reports an event that may have changed them, such as the compositor withdrawing its blur.
     pub(crate) fn sync_capabilities<P: Platform>(&mut self, platform: &P) {
+        if self.config.follow_system_appearance
+            && let Some(dark) = self
+                .window
+                .and_then(|id| platform.window(id))
+                .and_then(WindowControl::dark_mode)
+            && self.last_system_dark != Some(dark)
+        {
+            self.last_system_dark = Some(dark);
+            self.ui.set_color_scheme(if dark {
+                view::ColorScheme::Dark
+            } else {
+                view::ColorScheme::Light
+            });
+        }
         let capabilities = platform.capabilities();
         let layer = capabilities.layer_shell && self.config.layer.is_some();
         self.ui.set_emulate_materials(!capabilities.materials);
@@ -158,7 +209,10 @@ impl<G: GraphicsBackend, L: LayoutEngine> WindowRunner<G, L> {
         platform: &mut P,
         epoch: Instant,
     ) -> Result<(), RunError> {
-        if !self.ui.needs_frame() && self.render.is_some() {
+        if self.render.is_none() {
+            return Ok(());
+        }
+        if !self.ui.needs_frame() {
             self.bridges.after_frame(&mut self.ui);
             self.sync_platform_services(platform);
             return Ok(());
@@ -186,6 +240,14 @@ impl<G: GraphicsBackend, L: LayoutEngine> WindowRunner<G, L> {
         self.sync_platform_services(platform);
         if batch.is_empty() {
             return Ok(());
+        }
+        if let Some(images) = &mut self.images {
+            for image in &batch.images {
+                images.insert(image.id, image.clone());
+            }
+            for id in &batch.image_releases {
+                images.remove(id);
+            }
         }
         let delivered = self
             .render
@@ -476,6 +538,9 @@ impl<G: GraphicsBackend, L: LayoutEngine> WindowRunner<G, L> {
         epoch: Instant,
     ) -> Result<Option<Instant>, RunError> {
         self.poll();
+        if self.render.is_none() {
+            return Ok(None);
+        }
         self.receive_reports()?;
         self.run_animation_frames(epoch);
         let awaits_long_press = self.ui.poll_long_press(epoch.elapsed());

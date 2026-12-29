@@ -21,6 +21,8 @@ pub struct AppConfig {
     pub clear_color: Color,
     /// Initial color scheme.
     pub color_scheme: ColorScheme,
+    /// Follow the system appearance when the host reports it.
+    pub follow_system_appearance: bool,
     /// Fonts to register before the first layout: bytes and an optional family alias.
     pub fonts: Vec<(Vec<u8>, Option<String>)>,
     /// Serve the semantic tree and actions to agents over MCP.
@@ -48,6 +50,7 @@ impl Default for AppConfig {
             material: None,
             clear_color: geometry::WHITE,
             color_scheme: ColorScheme::Light,
+            follow_system_appearance: true,
             fonts: Vec::new(),
             mcp: false,
             accessibility: true,
@@ -99,8 +102,9 @@ impl AppConfig {
         self
     }
 
-    /// Starts in `scheme`.
+    /// Pins the appearance to `scheme` instead of following system changes.
     pub fn color_scheme(mut self, scheme: ColorScheme) -> Self {
+        self.follow_system_appearance = false;
         self.color_scheme = scheme;
         self
     }

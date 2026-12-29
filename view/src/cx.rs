@@ -74,6 +74,7 @@ pub struct Cx {
     pub(crate) close_requests: CloseRequests,
     pub(crate) capabilities: Signal<windowing::Capabilities>,
     pub(crate) scale_factor: Signal<f32>,
+    pub(crate) window_size: Signal<Size>,
     pub(crate) output_size: Signal<Option<Size>>,
     pub(crate) drag_request: Option<windowing::DragSource>,
     pub(crate) window_requests: Vec<crate::WindowRequest>,
@@ -139,6 +140,7 @@ impl Cx {
         let color_scheme = runtime.provide(ColorScheme::Light);
         let capabilities = runtime.signal(windowing::Capabilities::default());
         let scale_factor = runtime.signal(1.0);
+        let window_size = runtime.signal(Size::ZERO);
         let output_size = runtime.signal(None);
         Self {
             runtime,
@@ -166,6 +168,7 @@ impl Cx {
             close_requests: CloseRequests::default(),
             capabilities,
             scale_factor,
+            window_size,
             output_size,
             drag_request: None,
             window_requests: Vec::new(),
@@ -188,6 +191,11 @@ impl Cx {
     /// Device pixels per logical pixel of the window, so pixel art can be made at the size it shows.
     pub fn scale_factor(&self) -> Signal<f32> {
         self.scale_factor
+    }
+
+    /// Logical content size of this window. Zero until the first viewport arrives.
+    pub fn window_size(&self) -> Signal<Size> {
+        self.window_size
     }
 
     /// Logical size of the output the window is shown on, once the platform has said; a layer

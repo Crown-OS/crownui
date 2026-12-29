@@ -234,6 +234,9 @@ impl Ui {
             self.viewport_resized = true;
             self.layout_needed = true;
             self.mark_semantics_dirty();
+            let signal = self.cx.window_size;
+            signal.set(&mut self.cx, size);
+            self.cx.apply_pending();
         }
     }
 
@@ -419,6 +422,35 @@ impl Ui {
     /// The exclusive zone the app last asked for (see [`Cx::set_layer_exclusive_zone`]).
     pub fn layer_exclusive_zone_request(&self) -> Option<i32> {
         self.cx.layer_exclusive_zone
+    }
+
+    /// Restores live image data before sending any pending edits to a new renderer.
+    pub fn restore_images(&mut self, images: impl Iterator<Item = crate::ImageUpload>) {
+        self.cx.image_uploads.splice(..0, images);
+    }
+
+    /// Rebuilds the display list after the host replaces a window surface.
+    /// Keeps the mounted tree, focus, selection and application signals.
+    pub fn reset_presentation(&mut self) {
+        self.sent_material = None;
+        self.sent_cursor = None;
+        self.sent_input_region = None;
+        self.sent_keyboard = None;
+        self.removed_for_render.clear();
+        self.layout_needed = true;
+        let nodes: Vec<_> = self.cx.tree.iter().map(|(id, _)| id).collect();
+        for id in nodes {
+            if let Some(node) = self.cx.tree.get_mut(id) {
+                node.sent = Default::default();
+                if let crate::NodeContent::Canvas(canvas) = &node.content {
+                    let size = canvas.size;
+                    // The previous frame took the draw list. Ask the painter to record it again.
+                    size.update(&mut self.cx, |_| {});
+                }
+            }
+            self.cx.tree.mark_render(id);
+        }
+        self.cx.apply_pending();
     }
 
     /// Whether anything waits to be laid out or rendered.

@@ -60,6 +60,14 @@ pub trait WindowControl {
     fn inner_size(&self) -> PhysicalSize;
     /// Current scale factor.
     fn scale_factor(&self) -> ScaleFactor;
+    /// The current system appearance, if the host reports one.
+    fn dark_mode(&self) -> Option<bool> {
+        None
+    }
+    /// Whether the host can discard and later recreate its rendering surface.
+    fn can_suspend(&self) -> bool {
+        true
+    }
     /// Logical size of the output the window is shown on, when the platform knows it.
     fn output_size(&self) -> Option<LogicalSize> {
         None
@@ -99,7 +107,7 @@ pub trait WindowControl {
 }
 
 /// A windowing backend; the runtime is generic over it.
-pub trait Platform: Sized + 'static {
+pub trait Platform: Sized {
     /// The backend's window type.
     type Window: WindowControl;
     /// The render-thread surface handle.
@@ -178,8 +186,11 @@ pub type Waker = Box<dyn Fn() + Send + Sync>;
 
 /// Callbacks a backend's event loop drives.
 pub trait ApplicationHandler<P: Platform> {
-    /// Called once when windows can be created.
+    /// Called when windows can be created, including after a suspension.
     fn resumed(&mut self, platform: &mut P);
+
+    /// Release all rendering surfaces before returning. The host can invalidate them next.
+    fn suspended(&mut self, _platform: &mut P) {}
 
     /// A window reported an event.
     fn window_event(&mut self, platform: &mut P, window_id: WindowId, event: WindowEvent);

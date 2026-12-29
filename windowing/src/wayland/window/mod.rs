@@ -442,6 +442,10 @@ impl Drop for Window {
 }
 
 impl WindowControl for Window {
+    fn can_suspend(&self) -> bool {
+        false
+    }
+
     fn id(&self) -> WindowId {
         self.id
     }
