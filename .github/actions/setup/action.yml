@@ -32,7 +32,7 @@ runs:
         sudo apt-get update
         sudo apt-get install -y --no-install-recommends \
           build-essential pkg-config \
-          libwayland-dev wayland-protocols libxkbcommon-dev \
+          libwayland-dev wayland-protocols libxkbcommon-dev libxkbcommon-x11-dev \
           libvulkan-dev mesa-common-dev libegl1-mesa-dev libgbm-dev \
           libfontconfig-dev libfreetype-dev \
           libdbus-1-dev libbluetooth-dev \

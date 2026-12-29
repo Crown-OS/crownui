@@ -11,4 +11,4 @@ name = "crownui_preferences"
 crate-type = ["cdylib"]
 
 [dependencies]
-crownui = { path = "../../crownui", default-features = false, features = ["native", "impeller"] }
+crownui = { path = "../../crownui", default-features = false, features = ["native", "impeller", "gpu-probe"] }

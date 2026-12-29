@@ -104,6 +104,19 @@ def open_preferences(previous=None):
     raise AssertionError("Preferences failed to focus and draw the expected form")
 
 
+def verify_presentations(pid, minimum):
+    if not pid.isdigit():
+        raise AssertionError("The sample has no single application process")
+    messages = adb("logcat", "-d", "--pid=" + pid.decode(), "-s", "CrownUIProbe:I", "-v", "raw")
+    devices = re.findall(rb"^Gles: (.+)$", messages, re.M)
+    if len(devices) < minimum:
+        raise AssertionError("No first-frame report from a fresh EGL surface")
+    if DEVICE and not all(re.search(rb"\bAdreno\b", name, re.I) for name in devices):
+        raise AssertionError("The sample did not present on Adreno")
+    print("CrownUI first-frame reports", devices)
+    return len(devices)
+
+
 def main():
     validate_device()
     assert_libraries(APK)
@@ -111,11 +124,13 @@ def main():
     try:
         frame = open_preferences()
         pid = adb("shell", "pidof", PACKAGE).strip()
+        before_home = verify_presentations(pid, 1)
         adb("shell", "input", "keyevent", "KEYCODE_HOME")
         time.sleep(2)
         open_preferences(frame)
         if not pid or pid != adb("shell", "pidof", PACKAGE).strip():
             raise AssertionError("The activity process restarted during resume")
+        verify_presentations(pid, before_home + 1)
         print("Both ABIs packaged. Preferences drew before and after resume.")
     finally:
         adb("shell", "am", "force-stop", PACKAGE)

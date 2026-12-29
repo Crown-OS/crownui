@@ -71,6 +71,7 @@ pub(crate) fn module_declarations(crates: &[BundledCrate]) -> String {
                 | "accessibility"
                 | "audio"
                 | "camera"
+                | "media"
         ) {
             gate.push_str("#[cfg(target_os = \"linux\")]\n");
         }
@@ -148,6 +149,11 @@ mod tests {
             "mcp",
             "accessibility",
             "crownos_protocols",
+            "crownos_ipc",
+            "voice_protocol",
+            "camera",
+            "media",
+            "audio",
         ] {
             let service = BundledCrate { module, ..VIEW };
             let declarations = module_declarations(&[service]);

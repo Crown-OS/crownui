@@ -31,6 +31,7 @@ jobs:
           - { device: linux-x64, target: x86_64-unknown-linux-gnu, api: Gles }
           - { device: linux-arm64, target: aarch64-unknown-linux-gnu, api: Vulkan }
           - { device: linux-arm64, target: aarch64-unknown-linux-gnu, api: Gles }
+          - { device: snapdragon-linux, target: aarch64-unknown-linux-gnu, api: Vulkan }
           - { device: windows-x64, target: x86_64-pc-windows-msvc, api: Gles }
           - { device: snapdragon-x, target: aarch64-pc-windows-msvc, api: Gles }
           - { device: mac-intel, target: x86_64-apple-darwin, api: Metal }
@@ -46,6 +47,9 @@ jobs:
       - name: Present on the expected GPU
         shell: bash
         run: |
+          if [[ "${{ matrix.device }}" == snapdragon-* ]]; then
+            export CROWNUI_TEST_GPU=Adreno
+          fi
           mkdir -p candidate
           tar -C candidate -xzf candidate.tar.gz
           python3 scripts/gpu-test.py '${{ matrix.target }}' '${{ matrix.api }}' 2>&1 | tee qualification.log

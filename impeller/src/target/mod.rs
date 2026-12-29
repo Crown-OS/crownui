@@ -1,3 +1,5 @@
+#[cfg(all(target_os = "android", feature = "gpu-probe"))]
+pub(crate) mod android_probe;
 mod api;
 mod device;
 #[cfg(target_os = "linux")]

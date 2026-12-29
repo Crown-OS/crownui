@@ -25,7 +25,7 @@ android {
 val rustLibraries by tasks.registering(Exec::class) {
     environment("IMPELLER_CACHE_DIR", impellerCache.absolutePath)
     commandLine(
-        "cargo", "ndk", "-p", "26", "-t", "arm64-v8a", "-t", "x86_64",
+        "cargo", "ndk", "--platform", "26", "-t", "arm64-v8a", "-t", "x86_64",
         "-o", nativeLibraries.absolutePath, "build", "--locked", "--release"
     )
     doLast {

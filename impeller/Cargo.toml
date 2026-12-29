@@ -35,6 +35,7 @@ objc2-metal = { version = "0.3", default-features = false, features = ["MTLDevic
 objc2-quartz-core = { version = "0.3", default-features = false, features = ["CALayer", "CAMetalLayer", "objc2-metal", "objc2-core-foundation"] }
 
 [features]
+gpu-probe = []
 static = ["impellers/static_link"]
 
 [target.'cfg(target_os = "linux")'.dev-dependencies]

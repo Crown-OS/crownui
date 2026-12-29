@@ -287,6 +287,10 @@ impl Renderer for ImpellerRenderer {
             return Err(frame_error("no surface image to draw the frame on"));
         }
         self.frames_presented += 1;
+        #[cfg(all(target_os = "android", feature = "gpu-probe"))]
+        if self.frames_presented == 1 {
+            crate::target::android_probe::report(&self.target);
+        }
         if let Some(device) = self.required_device.take() {
             eprintln!("CrownUI presented via {:?} on {device}", self.api());
         }

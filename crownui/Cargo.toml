@@ -8,13 +8,10 @@ publish.workspace = true
 description = "CrownUI: a SwiftUI-style declarative UI toolkit for Rust, rendered by Impeller, styled with Tailwind names."
 
 [dependencies]
-audio = { path = "../audio", optional = true }
-camera = { path = "../camera", optional = true }
 geometry = { path = "../geometry" }
 gesture = { path = "../gesture" }
 graphics = { path = "../graphics" }
 impeller = { path = "../impeller", optional = true }
-media = { path = "../media", optional = true }
 input = { path = "../input" }
 layouting = { path = "../layouting" }
 motion = { path = "../motion" }
@@ -27,7 +24,13 @@ view = { path = "../view" }
 widgets = { path = "../widgets" }
 windowing = { path = "../windowing", default-features = false }
 
+[target.'cfg(target_os = "linux")'.dependencies]
+audio = { path = "../audio", optional = true }
+camera = { path = "../camera", optional = true }
+media = { path = "../media", optional = true }
+
 [features]
+gpu-probe = ["impeller", "impeller/gpu-probe"]
 native = ["windowing/native"]
 x11 = ["native"]
 default = ["wayland", "native", "impeller", "tokio", "mcp", "accessibility"]

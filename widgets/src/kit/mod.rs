@@ -4,7 +4,7 @@ mod badge;
 mod button;
 mod calendar;
 mod callout;
-#[cfg(feature = "video")]
+#[cfg(all(target_os = "linux", feature = "video"))]
 mod camera;
 mod card;
 mod choice_list;
@@ -18,7 +18,7 @@ mod icon;
 mod keybind_input;
 mod layouts;
 mod level_meter;
-#[cfg(feature = "audio")]
+#[cfg(all(target_os = "linux", feature = "audio"))]
 mod microphone;
 mod pane;
 mod path_bar;
@@ -59,7 +59,7 @@ pub use button::{
 };
 pub use calendar::{CalendarDate, CalendarKind, calendar};
 pub use callout::{CalloutKind, CalloutOptions, callout};
-#[cfg(feature = "video")]
+#[cfg(all(target_os = "linux", feature = "video"))]
 pub use camera::{
     CameraPreviewKind, CameraPreviewOptions, CameraSignals, camera_preview, use_camera,
 };
@@ -89,7 +89,7 @@ pub use layouts::{
     wizard_rail, wizard_scroll,
 };
 pub use level_meter::{LevelMeterKind, LevelMeterOptions, level_meter};
-#[cfg(feature = "audio")]
+#[cfg(all(target_os = "linux", feature = "audio"))]
 pub use microphone::{MicrophoneSignals, use_microphone};
 pub use pane::{PaneFill, PaneKind, PaneOptions, Radii, pane};
 pub use path_bar::{PathBarKind, PathBarOptions, PathSegment, path_bar};

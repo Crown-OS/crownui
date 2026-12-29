@@ -10,6 +10,24 @@ import smoke_test as smoke
 
 
 class SmokeTests(unittest.TestCase):
+    def test_hardware_needs_an_app_report_from_each_surface(self):
+        adreno = b"Gles: Adreno (TM) 740\n"
+        with patch.object(smoke, "DEVICE", "enrolled"), patch.object(smoke, "adb") as adb:
+            adb.return_value = adreno
+            with self.assertRaises(AssertionError):
+                smoke.verify_presentations(b"42", 2)
+            adb.return_value += b"Gles: SwiftShader\n"
+            with self.assertRaises(AssertionError):
+                smoke.verify_presentations(b"42", 2)
+            adb.return_value = adreno * 2
+            before_home = smoke.verify_presentations(b"42", 1)
+            with self.assertRaises(AssertionError):
+                smoke.verify_presentations(b"42", before_home + 1)
+            adb.return_value += adreno
+            smoke.verify_presentations(b"42", before_home + 1)
+            self.assertIn("--pid=42", adb.call_args.args)
+
+
     def validate(self, requested="", serial=b"fixture", emulator=False,
                  abi=b"arm64-v8a", graphics=b"GLES: Qualcomm, Adreno (TM) 740, OpenGL ES 3.2"):
         responses = {
