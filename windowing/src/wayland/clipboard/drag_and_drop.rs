@@ -91,9 +91,12 @@ impl WaylandPlatform {
         let reader_offer = offer.clone();
         let reading = self.read_pipe(pipe, move |state, data, end| {
             // `finish` lets the source of a move delete its data, also the part that never came.
-            if end == ReadEnd::Complete {
-                reader_offer.finish();
+            if end == ReadEnd::CutOff {
+                reader_offer.destroy();
+                state.push_window_event(window, WindowEvent::DragLeave);
+                return;
             }
+            reader_offer.finish();
             reader_offer.destroy();
             state.push_window_event(
                 window,
