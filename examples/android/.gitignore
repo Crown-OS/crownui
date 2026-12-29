@@ -1,0 +1,6 @@
+/.gradle
+/.impeller_cache
+/build
+/target
+/local.properties
+/__pycache__

@@ -1,3 +1,4 @@
+#[cfg(target_os = "linux")]
 use crate::util::pixels::straight_top_down;
 
 /// A straight-alpha RGBA8 image, top row first.
@@ -12,6 +13,7 @@ pub struct Pixels {
 }
 
 impl Pixels {
+    #[cfg(target_os = "linux")]
     pub(crate) fn from_gl_readback(
         width: u32,
         height: u32,

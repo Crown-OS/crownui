@@ -43,3 +43,34 @@ pub(crate) unsafe fn destroy_surface(
     unsafe { ash::khr::surface::Instance::new(entry, &instance).destroy_surface(surface, None) };
     Ok(())
 }
+
+pub(crate) fn device_name(context: &impellers::Context) -> Result<String, InitError> {
+    let info = context.get_vulkan_info().map_err(InitError::Impeller)?;
+    if info.vk_instance.is_null() || info.vk_physical_device.is_null() {
+        return Err(InitError::Impeller("missing Vulkan device"));
+    }
+    let entry = entry()?;
+    // SAFETY: the live context owns both Vulkan handles for the duration of the query.
+    let properties = unsafe {
+        let instance = ash::Instance::load(
+            entry.static_fn(),
+            vk::Instance::from_raw(info.vk_instance as u64),
+        );
+        instance.get_physical_device_properties(vk::PhysicalDevice::from_raw(
+            info.vk_physical_device as u64,
+        ))
+    };
+    let name = properties
+        .device_name_as_c_str()
+        .map_err(|_| InitError::Impeller("invalid Vulkan device name"))?
+        .to_string_lossy()
+        .into_owned();
+    if matches!(
+        properties.device_type,
+        vk::PhysicalDeviceType::DISCRETE_GPU | vk::PhysicalDeviceType::INTEGRATED_GPU
+    ) {
+        Ok(name)
+    } else {
+        Err(InitError::UnqualifiedDevice(name))
+    }
+}

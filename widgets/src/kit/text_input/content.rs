@@ -27,7 +27,7 @@ pub(super) struct ContentInput {
     pub(super) disabled: Signal<bool>,
     pub(super) placeholder: String,
     pub(super) inset_left: f32,
-    pub(super) inset_right: f32,
+    pub(super) inset_right: view::Prop<f32>,
 }
 
 fn caret(

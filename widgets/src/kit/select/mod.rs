@@ -10,7 +10,7 @@ mod type_ahead;
 mod value_label;
 
 pub use kind::SelectKind;
-pub use options::SelectOptions;
+pub use options::{SelectOptions, SelectPresentation};
 pub use panel::SelectPanelKind;
 pub use row::SelectRowKind;
 

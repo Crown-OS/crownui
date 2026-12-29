@@ -1,0 +1,61 @@
+---
+source: widgets/tests/kit_previews.rs
+expression: app.snapshot()
+---
+## semantics
+window @0,0 480x320
+  heading "Preferences" @16,14.4 105.6x19.2
+  button "Move window" @121.6,10 268.4x28
+  button "Maximize" @390,10 28x28
+  button "Minimize" @418,10 28x28
+  button "Close" @446,10 28x28
+
+## layout
+stack @0,0 480x320 w-100% h-100%
+stack > kit_window_header @0,0 480x48 flex-row pt-10 pr-6 pb-10 pl-16
+stack > kit_window_header > text @16,14.4 105.6x19.2 
+stack > kit_window_header > kit_title_bar_spacer[1] @121.6,10 268.4x28 grow-1
+stack > kit_window_header > stack[2] @390,10 84x28 flex-row
+stack > kit_window_header > stack[2] > kit_window_control @390,10 28x28 w-28 h-28
+stack > kit_window_header > stack[2] > kit_window_control > stack @396,16 16x16 w-16 h-16 bg-#34343aff rounded-8
+stack > kit_window_header > stack[2] > kit_window_control > stack > svg @399.53,19.53 8.93x8.93 w-8.93 h-8.93
+stack > kit_window_header > stack[2] > kit_window_control[1] @418,10 28x28 w-28 h-28
+stack > kit_window_header > stack[2] > kit_window_control[1] > stack @424,16 16x16 w-16 h-16 bg-#34343aff rounded-8
+stack > kit_window_header > stack[2] > kit_window_control[1] > stack > svg @426.26,18.26 11.49x11.49 w-11.49 h-11.49
+stack > kit_window_header > stack[2] > kit_window_control[2] @446,10 28x28 w-28 h-28
+stack > kit_window_header > stack[2] > kit_window_control[2] > stack @452,16 16x16 w-16 h-16 bg-#34343aff rounded-8
+stack > kit_window_header > stack[2] > kit_window_control[2] > stack > svg @453.3,17.3 13.4x13.4 w-13.4 h-13.4
+
+## frame
+clear #00000000
+layer
+  layer
+    layer at 16,14.4
+      text "Preferences" at 0,0
+    layer at 121.6,10
+    layer at 390,10
+      layer
+        layer at 6,6
+          fill 0,0 16x16 r8 #34343aff
+          layer at 3.53,3.53
+            save
+            transform [0.3722222, 0.0, 0.0, 0.3722222, 0.0, 0.0]
+            stroke3.87 path[10] 3,3 18x18 #d0d6e0ff
+            restore
+      layer at 28,0
+        layer at 6,6
+          fill 0,0 16x16 r8 #34343aff
+          layer at 2.26,2.26
+            save
+            transform [0.4785714, 0.0, 0.0, 0.4785714, 0.0, 0.0]
+            stroke3.01 path[2] 5,12 14x0 #d0d6e0ff
+            restore
+      layer at 56,0
+        layer at 6,6
+          fill 0,0 16x16 r8 #34343aff
+          layer at 1.3,1.3
+            save
+            transform [0.5583333, 0.0, 0.0, 0.5583333, 0.0, 0.0]
+            stroke2.58 path[2] 6,6 12x12 #d0d6e0ff
+            stroke2.58 path[2] 6,6 12x12 #d0d6e0ff
+            restore

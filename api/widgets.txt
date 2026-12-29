@@ -19,6 +19,18 @@ pub widgets::kit::ButtonVariant::Tinted
 pub enum widgets::kit::ClearButton
 pub widgets::kit::ClearButton::Hidden
 pub widgets::kit::ClearButton::Visible
+pub enum widgets::kit::ControlStyle
+pub widgets::kit::ControlStyle::Automatic
+pub widgets::kit::ControlStyle::Crown
+pub widgets::kit::ControlStyle::Custom(widgets::kit::ControlMetrics)
+pub widgets::kit::ControlStyle::Linux
+pub widgets::kit::ControlStyle::Mac
+pub widgets::kit::ControlStyle::Material
+pub widgets::kit::ControlStyle::Windows
+impl widgets::kit::ControlStyle
+pub const fn widgets::kit::ControlStyle::metrics(self, windowing::host_platform::HostPlatform) -> widgets::kit::ControlMetrics
+impl widgets::kit::ControlStyle
+pub const fn widgets::kit::ControlStyle::resolve(self, windowing::host_platform::HostPlatform) -> Self
 pub enum widgets::kit::FieldShape
 pub widgets::kit::FieldShape::Pill
 pub widgets::kit::FieldShape::Rounded
@@ -35,6 +47,10 @@ pub enum widgets::kit::PaneFill
 pub widgets::kit::PaneFill::Color(geometry::color::Color)
 pub widgets::kit::PaneFill::None
 pub widgets::kit::PaneFill::Stops(widgets::kit::GradientStops)
+pub enum widgets::kit::SelectPresentation
+pub widgets::kit::SelectPresentation::Anchored
+pub widgets::kit::SelectPresentation::Automatic
+pub widgets::kit::SelectPresentation::Sheet
 pub enum widgets::kit::SidebarItemVariant
 pub widgets::kit::SidebarItemVariant::Brand
 pub widgets::kit::SidebarItemVariant::GroupHeader
@@ -115,6 +131,23 @@ pub struct widgets::kit::ControlColors
 pub widgets::kit::ControlColors::knob: geometry::color::Color
 pub widgets::kit::ControlColors::knob_shadow: geometry::color::Color
 pub widgets::kit::ControlColors::track: geometry::color::Color
+pub struct widgets::kit::ControlContext
+pub widgets::kit::ControlContext::host: windowing::host_platform::HostPlatform
+impl widgets::kit::ControlContext
+pub fn widgets::kit::ControlContext::get(self, &mut reactive::runtime::Runtime) -> widgets::kit::ControlStyle
+pub fn widgets::kit::ControlContext::metrics(self, &mut reactive::runtime::Runtime) -> widgets::kit::ControlMetrics
+pub struct widgets::kit::ControlMetrics
+pub widgets::kit::ControlMetrics::button_height: f32
+pub widgets::kit::ControlMetrics::field_height: f32
+pub widgets::kit::ControlMetrics::font_family: &'static str
+pub widgets::kit::ControlMetrics::radius: core::option::Option<f32>
+pub widgets::kit::ControlMetrics::row_inset: f32
+pub widgets::kit::ControlMetrics::small_height: f32
+pub widgets::kit::ControlMetrics::text_size: f32
+pub widgets::kit::ControlMetrics::thumb_padding: f32
+pub widgets::kit::ControlMetrics::touch_target: f32
+pub widgets::kit::ControlMetrics::track_height: f32
+pub widgets::kit::ControlMetrics::track_width: f32
 pub struct widgets::kit::DialogKind<F>
 impl<F, C> view::element::Kind for widgets::kit::DialogKind<F> where F: core::ops::function::FnMut() -> C + 'static, C: view::view::ViewSeq
 pub const widgets::kit::DialogKind<F>::NAME: &'static str
@@ -206,6 +239,10 @@ pub struct widgets::kit::MenuSeparatorKind
 impl view::element::Kind for widgets::kit::MenuSeparatorKind
 pub const widgets::kit::MenuSeparatorKind::NAME: &'static str
 pub fn widgets::kit::MenuSeparatorKind::mount(self, &mut view::cx::Cx, view::node::NodeId)
+pub struct widgets::kit::NavigationSplitKind<Menu, Detail>
+impl<Menu: view::view::View, Detail: view::view::View> view::element::Kind for widgets::kit::NavigationSplitKind<Menu, Detail>
+pub const widgets::kit::NavigationSplitKind<Menu, Detail>::NAME: &'static str
+pub fn widgets::kit::NavigationSplitKind<Menu, Detail>::mount(self, &mut view::cx::Cx, view::node::NodeId)
 pub struct widgets::kit::PaneKind<C>
 impl<C: view::view::ViewSeq> view::element::Kind for widgets::kit::PaneKind<C>
 pub const widgets::kit::PaneKind<C>::NAME: &'static str
@@ -431,6 +468,10 @@ pub widgets::kit::SurfaceColors::hover: geometry::color::Color
 pub widgets::kit::SurfaceColors::raised: geometry::color::Color
 pub widgets::kit::SurfaceColors::shadow: geometry::color::Color
 pub widgets::kit::SurfaceColors::sunken: geometry::color::Color
+pub struct widgets::kit::SwipeNavigationKind<V, F>
+impl<V: view::view::View, F: core::ops::function::Fn(&mut view::cx::Cx, widgets::kit::SwipeDirection) + core::marker::Copy + 'static> view::element::Kind for widgets::kit::SwipeNavigationKind<V, F>
+pub const widgets::kit::SwipeNavigationKind<V, F>::NAME: &'static str
+pub fn widgets::kit::SwipeNavigationKind<V, F>::mount(self, &mut view::cx::Cx, view::node::NodeId)
 pub struct widgets::kit::TagChipKind
 impl view::element::Kind for widgets::kit::TagChipKind
 pub const widgets::kit::TagChipKind::NAME: &'static str
@@ -540,6 +581,10 @@ pub struct widgets::kit::WindowControlKind
 impl view::element::Kind for widgets::kit::WindowControlKind
 pub const widgets::kit::WindowControlKind::NAME: &'static str
 pub fn widgets::kit::WindowControlKind::mount(self, &mut view::cx::Cx, view::node::NodeId)
+pub struct widgets::kit::WindowHeaderKind
+impl view::element::Kind for widgets::kit::WindowHeaderKind
+pub const widgets::kit::WindowHeaderKind::NAME: &'static str
+pub fn widgets::kit::WindowHeaderKind::mount(self, &mut view::cx::Cx, view::node::NodeId)
 pub struct widgets::kit::WindowRadius(pub f32)
 impl widgets::kit::WindowRadius
 pub fn widgets::kit::WindowRadius::concentric(self, f32) -> f32
@@ -559,6 +604,7 @@ pub const widgets::kit::CARD_BORDER_WIDTH: f32
 pub const widgets::kit::CARD_RADIUS: f32
 pub const widgets::kit::DEFAULT_ACCENT: widgets::kit::GradientStops
 pub const widgets::kit::DEFAULT_PLACEHOLDER: &str
+pub const widgets::kit::FRAME_GLASS: windowing::material::Material
 pub const widgets::kit::HERO_CARD_RADIUS: f32
 pub const widgets::kit::HERO_COLUMN_WIDTH: f32
 pub const widgets::kit::INTER_FAMILY: &str
@@ -701,9 +747,11 @@ impl widgets::kit::SegmentedBarOptions for view::element::Element<widgets::kit::
 pub fn view::element::Element<widgets::kit::SegmentedBarKind>::segments_from(self, impl core::ops::function::FnMut(&mut reactive::runtime::Runtime) -> alloc::vec::Vec<widgets::kit::Segment> + 'static) -> Self
 pub trait widgets::kit::SelectOptions: core::marker::Sized
 pub fn widgets::kit::SelectOptions::placeholder(self, impl core::convert::Into<alloc::string::String>) -> Self
+pub fn widgets::kit::SelectOptions::presentation(self, widgets::kit::SelectPresentation) -> Self
 pub fn widgets::kit::SelectOptions::start_open(self) -> Self
 impl widgets::kit::SelectOptions for view::element::Element<widgets::kit::SelectKind>
 pub fn view::element::Element<widgets::kit::SelectKind>::placeholder(self, impl core::convert::Into<alloc::string::String>) -> Self
+pub fn view::element::Element<widgets::kit::SelectKind>::presentation(self, widgets::kit::SelectPresentation) -> Self
 pub fn view::element::Element<widgets::kit::SelectKind>::start_open(self) -> Self
 pub trait widgets::kit::SidebarItemOptions: core::marker::Sized
 pub fn widgets::kit::SidebarItemOptions::trailing(self, impl view::view::View) -> Self
@@ -713,6 +761,10 @@ impl widgets::kit::SidebarItemOptions for view::element::Element<widgets::kit::S
 pub fn view::element::Element<widgets::kit::SidebarItemKind>::trailing(self, impl view::view::View) -> Self
 pub fn view::element::Element<widgets::kit::SidebarItemKind>::trailing_icon(self, &'static str) -> Self
 pub fn view::element::Element<widgets::kit::SidebarItemKind>::trailing_text(self, impl view::prop::IntoProp<alloc::string::String>) -> Self
+pub trait widgets::kit::SidebarOptions: core::marker::Sized
+pub fn widgets::kit::SidebarOptions::compact(self, impl view::prop::IntoProp<bool>) -> Self
+impl<Children: view::view::ViewSeq> widgets::kit::SidebarOptions for view::element::Element<widgets::kit::SidebarShellKind<Children>>
+pub fn view::element::Element<widgets::kit::SidebarShellKind<Children>>::compact(self, impl view::prop::IntoProp<bool>) -> Self
 pub trait widgets::kit::SliderOptions: core::marker::Sized
 pub fn widgets::kit::SliderOptions::range(self, f32, f32) -> Self
 pub fn widgets::kit::SliderOptions::step(self, f32) -> Self
@@ -783,6 +835,7 @@ pub fn widgets::kit::context_menu<Items: view::view::ViewSeq>(Items) -> view::el
 pub fn widgets::kit::context_menu_at<F, Items>(reactive::handles::Signal<core::option::Option<geometry::point::Point>>, F) -> view::element::Element<widgets::kit::ContextMenuAtKind<F>> where F: core::ops::function::FnMut() -> Items + 'static, Items: view::view::ViewSeq
 pub fn widgets::kit::dialog<F, C>(reactive::handles::Signal<bool>, F) -> view::element::Element<widgets::kit::DialogKind<F>> where F: core::ops::function::FnMut() -> C + 'static, C: view::view::ViewSeq
 pub fn widgets::kit::divider() -> view::element::Element<widgets::kit::DividerKind>
+pub fn widgets::kit::frame_glass_color(&mut view::cx::Cx) -> impl view::prop::IntoProp<geometry::color::Color> + use<>
 pub fn widgets::kit::hero_pane<C: view::view::ViewSeq>(C) -> view::element::Element<widgets::kit::PaneKind<view::element::Element<widgets::StackKind<C>>>>
 pub fn widgets::kit::hero_wizard<Hero, Content, Action>(Hero, widgets::kit::HeroStep, Content, Action) -> view::element::Element<widgets::kit::HeroWizardKind<Hero, Content, Action>> where Hero: view::view::ViewSeq, Content: view::view::ViewSeq, Action: view::view::ViewSeq + view::styled::Styled
 pub fn widgets::kit::icon(&'static str) -> view::element::Element<widgets::kit::IconKind>
@@ -799,6 +852,7 @@ pub fn widgets::kit::menu_item_disabled(impl core::convert::Into<alloc::string::
 pub fn widgets::kit::menu_item_selected(impl core::convert::Into<alloc::string::String>) -> view::element::Element<widgets::kit::MenuRowKind>
 pub fn widgets::kit::menu_separator() -> view::element::Element<widgets::kit::MenuSeparatorKind>
 pub fn widgets::kit::menu_submenu(impl core::convert::Into<alloc::string::String>) -> view::element::Element<widgets::kit::MenuRowKind>
+pub fn widgets::kit::navigation_split<Menu: view::view::View, Detail: view::view::View>(reactive::handles::Signal<bool>, Menu, Detail) -> view::element::Element<widgets::kit::NavigationSplitKind<Menu, Detail>>
 pub fn widgets::kit::pane<C: view::view::ViewSeq>(C) -> view::element::Element<widgets::kit::PaneKind<C>>
 pub fn widgets::kit::panel_action(impl core::convert::Into<alloc::string::String>) -> view::element::Element<widgets::kit::PanelActionKind>
 pub fn widgets::kit::panel_fill(&widgets::kit::Theme, f32) -> geometry::color::Color
@@ -817,6 +871,7 @@ pub fn widgets::kit::preview_menu() -> impl view::view::View
 pub fn widgets::kit::previews() -> alloc::vec::Vec<widgets::kit::Preview>
 pub fn widgets::kit::progress(impl view::prop::IntoProp<f32>) -> view::element::Element<widgets::kit::ProgressKind>
 pub fn widgets::kit::provide_configured_theme(&mut view::cx::Cx) -> reactive::handles::Signal<widgets::kit::Theme>
+pub fn widgets::kit::provide_control_style(&mut view::cx::Cx, widgets::kit::ControlStyle) -> reactive::handles::Signal<widgets::kit::ControlStyle>
 pub fn widgets::kit::provide_theme(&mut view::cx::Cx, widgets::kit::Theme) -> reactive::handles::Signal<widgets::kit::Theme>
 pub fn widgets::kit::provide_toasts(&mut view::cx::Cx) -> widgets::kit::Toasts
 pub fn widgets::kit::provide_window_radius(&mut view::cx::Cx, widgets::kit::WindowRadius) -> reactive::handles::Signal<widgets::kit::WindowRadius>
@@ -845,6 +900,7 @@ pub fn widgets::kit::spinner() -> view::element::Element<widgets::kit::SpinnerKi
 pub fn widgets::kit::status(impl view::prop::IntoProp<alloc::string::String>) -> view::element::Element<widgets::kit::StatusKind>
 pub fn widgets::kit::step_bar(usize, impl widgets::kit::IntoStep) -> view::element::Element<widgets::kit::StepBarKind>
 pub fn widgets::kit::suggestion(impl core::convert::Into<alloc::string::String>) -> widgets::kit::Suggestion
+pub fn widgets::kit::swipe_navigation<V: view::view::View>(V, impl view::prop::IntoProp<bool>, impl view::prop::IntoProp<bool>, impl core::ops::function::Fn(&mut view::cx::Cx, widgets::kit::SwipeDirection) + core::marker::Copy + 'static) -> view::element::Element<widgets::kit::SwipeNavigationKind<V, impl core::ops::function::Fn(&mut view::cx::Cx, widgets::kit::SwipeDirection) + core::marker::Copy + 'static>>
 pub fn widgets::kit::tag_chip(impl view::prop::IntoProp<alloc::string::String>, impl view::prop::IntoProp<geometry::color::Color>) -> view::element::Element<widgets::kit::TagChipKind>
 pub fn widgets::kit::text_input(reactive::handles::Signal<alloc::string::String>) -> view::element::Element<widgets::kit::TextInputKind>
 pub fn widgets::kit::title_bar_spacer() -> view::element::Element<widgets::kit::TitleBarSpacerKind>
@@ -853,16 +909,20 @@ pub fn widgets::kit::toast_host<V: view::view::View>(V) -> view::element::Elemen
 pub fn widgets::kit::toggle(reactive::handles::Signal<bool>) -> view::element::Element<widgets::kit::ToggleKind>
 pub fn widgets::kit::toggle_group(impl core::iter::traits::collect::IntoIterator<Item = widgets::kit::ToggleItem>, reactive::handles::Signal<usize>) -> view::element::Element<widgets::kit::ToggleGroupKind>
 pub fn widgets::kit::tooltip<V: view::view::View>(impl view::prop::IntoProp<alloc::string::String>, V) -> view::element::Element<widgets::kit::TooltipKind<V>>
+pub fn widgets::kit::use_control_style(&view::cx::Cx) -> widgets::kit::ControlContext
+pub fn widgets::kit::use_sidebar_compact(&mut view::cx::Cx) -> reactive::handles::Memo<bool>
 pub fn widgets::kit::use_theme(&mut view::cx::Cx) -> reactive::handles::Signal<widgets::kit::Theme>
 pub fn widgets::kit::use_toasts(&mut view::cx::Cx) -> widgets::kit::Toasts
 pub fn widgets::kit::waveform(impl view::prop::IntoProp<widgets::kit::WaveformPeaks>, impl view::prop::IntoProp<f32>) -> view::element::Element<widgets::kit::WaveformKind>
 pub fn widgets::kit::window_controls() -> view::element::Element<widgets::StackKind<(view::element::Element<widgets::kit::WindowControlKind>, view::element::Element<widgets::kit::WindowControlKind>, view::element::Element<widgets::kit::WindowControlKind>)>>
+pub fn widgets::kit::window_header(impl view::prop::IntoProp<alloc::string::String>) -> view::element::Element<widgets::kit::WindowHeaderKind>
 pub fn widgets::kit::wizard<Page: view::view::View, Footer: view::view::View>(impl core::iter::traits::collect::IntoIterator<Item = impl core::convert::Into<alloc::string::String>>, impl view::prop::IntoProp<usize>, Page, Footer) -> view::element::Element<widgets::kit::WizardKind<Page, Footer>>
 pub fn widgets::kit::wizard_footer<Secondary: view::view::View, Primary: view::view::View>(Secondary, Primary) -> view::element::Element<widgets::StackKind<(Secondary, view::element::Element<widgets::SpacerKind>, Primary)>>
 pub fn widgets::kit::wizard_page<Content: view::view::View>(impl view::prop::IntoProp<alloc::string::String>, core::option::Option<impl view::prop::IntoProp<alloc::string::String>>, Content) -> view::element::Element<widgets::kit::WizardPageKind<Content>>
 pub fn widgets::kit::wizard_rail(impl core::iter::traits::collect::IntoIterator<Item = impl core::convert::Into<alloc::string::String>>, impl view::prop::IntoProp<usize>) -> view::element::Element<widgets::kit::WizardRailKind>
 pub fn widgets::kit::wizard_scroll<Content: view::view::View>(Content) -> view::element::Element<widgets::ScrollViewKind<Content>>
 pub type widgets::kit::PanelGlyph = alloc::boxed::Box<dyn core::ops::function::FnOnce(reactive::handles::Memo<geometry::color::Color>) -> view::view::AnyView>
+pub type widgets::kit::SwipeDirection = gesture::overscroll::OverscrollDirection
 pub enum widgets::StackAxis
 pub widgets::StackAxis::Depth
 pub widgets::StackAxis::Horizontal

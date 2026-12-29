@@ -13,12 +13,11 @@ use super::{
     content::{Content, ContentInput, mount_content},
     editor::Editor,
     metrics::{
-        CLEAR_GAP, CLEAR_ICON, DEFAULT_WIDTH, FIELD_HEIGHT, H_PADDING, ICON_STROKE, LEADING_GAP,
-        LEADING_ICON,
+        CLEAR_GAP, CLEAR_ICON, DEFAULT_WIDTH, H_PADDING, ICON_STROKE, LEADING_GAP, LEADING_ICON,
     },
 };
 use crate::{
-    kit::{INTER_FAMILY, TEXT_SIZE, icon::tinted_icon, icons, use_theme},
+    kit::{icon::tinted_icon, icons, use_control_style, use_theme},
     util::text_edit::Selection,
 };
 
@@ -90,7 +89,22 @@ impl Kind for TextInputKind {
             node,
             Listener::Blur(Box::new(move |cx, _| focused.set(cx, false))),
         );
-        let radius = self.shape.radius();
+        let size = cx.observe_size(node);
+        let style = use_control_style(cx);
+        let radius = move |runtime: &mut reactive::Runtime| {
+            let metrics = style.metrics(runtime);
+            match self.shape {
+                FieldShape::Pill => {
+                    let measured = size.get(runtime).height;
+                    if measured > 0.0 {
+                        measured / 2.0
+                    } else {
+                        metrics.field_height.max(metrics.touch_target) / 2.0
+                    }
+                }
+                FieldShape::Rounded => metrics.radius.unwrap_or_else(|| self.shape.radius()),
+            }
+        };
         let (inset_left, inset_right) = (self.text_inset(), self.trailing_inset());
         let value = self.value;
         let initial_end = value.with(cx, String::len);
@@ -98,6 +112,7 @@ impl Kind for TextInputKind {
             .selection
             .unwrap_or_else(|| cx.signal(Selection::at(initial_end)));
         let editor = Editor {
+            host: style.host,
             node,
             value,
             selection,
@@ -105,7 +120,6 @@ impl Kind for TextInputKind {
             read_only: self.read_only,
             completion: self.completion,
         };
-        let size = cx.observe_size(node);
 
         cx.set_role(node, self.role);
         cx.bind_value(node, move |runtime| value.get(runtime));
@@ -119,16 +133,17 @@ impl Kind for TextInputKind {
             StyleProp::AlignSelf(align),
             StyleProp::Position(Position::Relative),
             StyleProp::Size(SizeProperty::Width, width),
-            StyleProp::Size(SizeProperty::Height, Dimension::Length(FIELD_HEIGHT)),
             StyleProp::Overflow(Overflow::Clip),
-            StyleProp::Radius(Corners::All, radius),
             StyleProp::Shrink(0.0),
             StyleProp::Cursor(CursorIcon::Text),
-            StyleProp::TextSize(TEXT_SIZE),
-            StyleProp::FontFamily(INTER_FAMILY.to_owned()),
         ] {
             cx.set_default_style(node, prop);
         }
+        style.bind_type(cx, node);
+        style.bind_height(cx, node, |metrics| metrics.field_height);
+        cx.bind_style(node, move |runtime| {
+            StyleProp::Radius(Corners::All, radius(runtime))
+        });
         cx.bind_style(node, move |runtime| {
             let disabled = disabled.get(runtime);
             StyleProp::TextColor(theme.with(runtime, |theme| {
@@ -149,6 +164,14 @@ impl Kind for TextInputKind {
         };
         let mut layers = mount_chrome(cx, theme, radius, ring).to_vec();
 
+        let clearable = self.clear_button == ClearButton::Visible;
+        let trailing = move |runtime: &mut reactive::Runtime| {
+            if clearable {
+                style.metrics(runtime).touch_target.max(inset_right)
+            } else {
+                inset_right
+            }
+        };
         let content = mount_content(
             cx,
             ContentInput {
@@ -158,7 +181,7 @@ impl Kind for TextInputKind {
                 disabled,
                 placeholder: self.placeholder,
                 inset_left,
-                inset_right,
+                inset_right: view::IntoProp::into_prop(bind(trailing)),
             },
         );
         layers.push(content.viewport);
@@ -181,10 +204,11 @@ impl Kind for TextInputKind {
             .size(LEADING_ICON)
             .absolute()
             .left(H_PADDING)
-            .top((FIELD_HEIGHT - LEADING_ICON) / 2.0);
+            .top(bind(move |runtime| {
+                (size.get(runtime).height - LEADING_ICON) / 2.0
+            }));
             layers.push(cx.build(glyph));
         }
-        let clearable = self.clear_button == ClearButton::Visible;
         if clearable {
             let glyph = tinted_icon(
                 icons::CIRCLE_X,
@@ -193,8 +217,12 @@ impl Kind for TextInputKind {
             )
             .size(CLEAR_ICON)
             .absolute()
-            .right(H_PADDING)
-            .top((FIELD_HEIGHT - CLEAR_ICON) / 2.0)
+            .right(bind(move |runtime| {
+                H_PADDING.max((trailing(runtime) - CLEAR_ICON) / 2.0)
+            }))
+            .top(bind(move |runtime| {
+                (size.get(runtime).height - CLEAR_ICON) / 2.0
+            }))
             .hidden(bind(move |runtime| {
                 disabled.get(runtime) || value.with(runtime, String::is_empty)
             }));
@@ -223,7 +251,7 @@ impl Kind for TextInputKind {
             node,
             Listener::Click(Box::new(move |cx, event| {
                 let in_clear_button =
-                    event.position.x >= size.get(cx).width - inset_right && clearable;
+                    event.position.x >= size.get(cx).width - trailing(cx) && clearable;
                 let filled = value.with(cx, |text| !text.is_empty());
                 if in_clear_button && filled {
                     editor.clear(cx);

@@ -9,6 +9,13 @@ use taffy_layout::TaffyEngine;
 use view::{ColorScheme, Ui, View};
 use windowing::{WindowEvent, dpi::PhysicalSize};
 
+fn headless(root: impl View) -> impl View {
+    view::component(move |cx| {
+        cx.provide(windowing::HostPlatform::Headless);
+        root
+    })
+}
+
 const DEFAULT_SIZE: Size = Size::new(800.0, 600.0);
 
 /// A headless app under test, recorded as text by default; any [`GraphicsBackend`] renders it
@@ -26,7 +33,7 @@ impl TestApp {
 
     /// Mounts `root` in a window of the given size.
     pub fn with_size(root: impl View, width: f32, height: f32) -> Self {
-        match InlineApp::new(root, TaffyEngine::new(), Size::new(width, height)) {
+        match InlineApp::new(headless(root), TaffyEngine::new(), Size::new(width, height)) {
             Ok(app) => Self {
                 app,
                 clipboard: Vec::new(),
@@ -68,7 +75,7 @@ impl<G: GraphicsBackend> TestApp<G> {
         G: CreateRenderer<S>,
     {
         let app = InlineApp::with_surface(
-            root,
+            headless(root),
             TaffyEngine::new(),
             Size::new(width, height),
             scale,

@@ -1,3 +1,5 @@
+#![cfg(target_os = "linux")]
+
 use geometry::{CornerRadii, CornerShape, Point, Rect, WHITE, rgb};
 use graphics::{
     BoundaryId, Brush, CompositeOp, Composition, CreateRenderer, DrawCommand, DrawList,

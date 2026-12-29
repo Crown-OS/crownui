@@ -8,8 +8,10 @@ publish.workspace = true
 description = "The only door to crownos-config: appearance, theme overrides and keybinds, loaded and live-watched for CrownUI."
 
 [dependencies]
-crownos-config = { path = "../../crownos-config", default-features = false }
 serde = { workspace = true }
+
+[target.'cfg(target_os = "linux")'.dependencies]
+crownos-config = { path = "../../crownos-config", default-features = false }
 thiserror = { workspace = true }
 tokio = { workspace = true }
 

@@ -3,8 +3,8 @@ use reactive::Signal;
 use view::{IntoProp, Styled, View};
 
 use super::metrics::{
-    HEIGHT, THUMB_BACKDROP_BLUR, THUMB_FILL_ALPHA, THUMB_HEIGHT, THUMB_SHADOW_ALPHA,
-    THUMB_SHADOW_BLUR, THUMB_SHADOW_OFFSET, THUMB_WIDTH,
+    THUMB_BACKDROP_BLUR, THUMB_FILL_ALPHA, THUMB_HEIGHT, THUMB_SHADOW_ALPHA, THUMB_SHADOW_BLUR,
+    THUMB_SHADOW_OFFSET, THUMB_WIDTH,
 };
 use crate::{
     canvas::canvas,
@@ -28,7 +28,11 @@ fn inner_shadow(theme: &Theme) -> InnerShadow {
     }
 }
 
-pub(super) fn thumb(theme: Signal<Theme>, travel: impl IntoProp<Vector>) -> impl View {
+pub(super) fn thumb(
+    theme: Signal<Theme>,
+    size: Signal<geometry::Size>,
+    travel: impl IntoProp<Vector>,
+) -> impl View {
     let shade = canvas(move |runtime, bounds, list| {
         theme.with(runtime, inner_shadow).paint(
             list,
@@ -41,7 +45,9 @@ pub(super) fn thumb(theme: Signal<Theme>, travel: impl IntoProp<Vector>) -> impl
     vstack(shade)
         .absolute()
         .left(0.0)
-        .top((HEIGHT - THUMB_HEIGHT) / 2.0)
+        .top(view::bind(move |runtime| {
+            (size.get(runtime).height - THUMB_HEIGHT) / 2.0
+        }))
         .w(THUMB_WIDTH)
         .h(THUMB_HEIGHT)
         .rounded(THUMB_HEIGHT / 2.0)

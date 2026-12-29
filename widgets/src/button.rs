@@ -30,6 +30,29 @@ impl Kind for ButtonKind {
         ] {
             cx.set_default_style(node, prop);
         }
+        let style = crate::kit::use_control_style(cx);
+        if style.adaptive() {
+            style.bind_type(cx, node);
+            cx.bind_style(node, move |runtime| {
+                let minimum = style.metrics(runtime).touch_target;
+                let width = if minimum > 0.0 {
+                    layouting::Dimension::Length(minimum)
+                } else {
+                    layouting::Dimension::Auto
+                };
+                StyleProp::Size(view::SizeProperty::MinWidth, width)
+            });
+            style.bind_height(cx, node, |metrics| metrics.button_height);
+            cx.bind_style(node, move |runtime| {
+                let metrics = style.metrics(runtime);
+                let radius = if style.get(runtime) == crate::kit::ControlStyle::Material {
+                    metrics.button_height / 2.0
+                } else {
+                    metrics.radius.unwrap_or(8.0)
+                };
+                StyleProp::Radius(Corners::All, radius)
+            });
+        }
         cx.set_children(node, text(self.label));
     }
 }

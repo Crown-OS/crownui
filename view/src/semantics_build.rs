@@ -62,7 +62,7 @@ impl SemanticsBuilder<'_> {
             focusable: element.is_focusable(),
             disabled: element.disabled,
             checked: element.semantics.checked,
-            expanded: None,
+            expanded: element.expanded,
             selected: false,
             secure: element.semantics.secure,
             offscreen: self

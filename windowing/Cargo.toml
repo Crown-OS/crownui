@@ -5,13 +5,26 @@ edition.workspace = true
 rust-version.workspace = true
 license.workspace = true
 publish.workspace = true
-description = "Platform-neutral windowing contract for CrownUI with pluggable backends (Wayland, headless)."
+description = "Platform-neutral windowing contract for CrownUI with pluggable backends."
 
 [dependencies]
 geometry = { path = "../geometry" }
 input = { path = "../input" }
 raw-window-handle = { workspace = true }
 thiserror = { workspace = true }
+winit = { version = "0.30", default-features = false, features = ["rwh_06", "x11", "android-native-activity"], optional = true }
+
+[target.'cfg(not(target_os = "android"))'.dependencies]
+arboard = { version = "3.6", default-features = false, optional = true }
+
+[target.'cfg(target_os = "macos")'.dependencies]
+objc2 = { version = "0.6", optional = true }
+objc2-app-kit = { version = "0.3", default-features = false, features = ["NSResponder", "NSView", "objc2-quartz-core"], optional = true }
+objc2-foundation = { version = "0.3", default-features = false, features = ["NSGeometry"], optional = true }
+objc2-metal = { version = "0.3", default-features = false, features = ["MTLDevice", "MTLPixelFormat"], optional = true }
+objc2-quartz-core = { version = "0.3", default-features = false, features = ["CALayer", "CAMetalLayer", "objc2-metal", "objc2-core-foundation"], optional = true }
+
+[target.'cfg(target_os = "linux")'.dependencies]
 bitflags = { version = "2", optional = true }
 crownos-protocols = { path = "../../crownos-protocols", features = ["client"], optional = true }
 sctk = { package = "smithay-client-toolkit", version = "0.21", features = ["system"], optional = true }
@@ -19,7 +32,9 @@ motion = { path = "../motion", optional = true }
 rustix = { version = "1", features = ["event", "time"], optional = true }
 
 [features]
-default = ["wayland", "output-info"]
+default = ["wayland", "output-info", "native"]
+native = ["dep:winit", "dep:arboard", "dep:objc2", "dep:objc2-app-kit", "dep:objc2-foundation", "dep:objc2-metal", "dep:objc2-quartz-core"]
+x11 = ["native"]
 wayland = ["dep:sctk", "dep:crownos-protocols", "dep:bitflags", "dep:motion", "dep:rustix"]
 output-info = ["wayland"]
 headless = []
@@ -27,7 +42,9 @@ headless = []
 [dev-dependencies]
 anyhow = { workspace = true }
 input = { path = "../input" }
-softbuffer = { version = "0.4", default-features = false, features = ["wayland"] }
+
+[target.'cfg(target_os = "linux")'.dev-dependencies]
+softbuffer = { version = "0.4", default-features = false, features = ["wayland", "wayland-dlopen"] }
 
 [[example]]
 name = "window"

@@ -138,7 +138,7 @@ impl ApplicationHandler<WaylandPlatform> for App {
     }
 }
 
-fn main() -> anyhow::Result<()> {
+pub fn run() -> anyhow::Result<()> {
     EventLoop::new()?.run_app(&mut App::default())?;
     Ok(())
 }
