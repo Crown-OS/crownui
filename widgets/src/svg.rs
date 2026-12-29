@@ -59,7 +59,7 @@ fn convert_path(path: &usvg::Path) -> Option<SvgShape> {
     let fill = path
         .fill()
         .and_then(|fill| solid(fill.paint(), fill.opacity().get()));
-    let scale = (transform.sx.abs() + transform.sy.abs()) / 2.0;
+    let scale = (transform.sx.hypot(transform.ky) + transform.kx.hypot(transform.sy)) / 2.0;
     let stroke = path.stroke().and_then(|stroke| {
         let outline = Stroke {
             width: stroke.width().get() * scale,
@@ -271,5 +271,74 @@ mod tests {
             "{text}"
         );
         assert!(text.contains("#ffffffff"), "{text}");
+    }
+
+    fn parsed_stroke_width(source: &str) -> f32 {
+        let Ok(picture) = parse(source) else {
+            panic!("valid svg: {source}");
+        };
+        assert_eq!(picture.shapes.len(), 1);
+        picture.shapes[0]
+            .stroke
+            .map(|(outline, _)| outline.width)
+            .unwrap_or_else(|| panic!("expected stroke in {source}"))
+    }
+
+    #[test]
+    fn rotated_strokes_preserve_stroke_width() {
+        let quarter_turn = r##"<svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24"><g transform="rotate(90 12 12)"><path d="M4 12h16" fill="none" stroke="#000" stroke-width="2"/></g></svg>"##;
+        let Ok(picture) = parse(quarter_turn) else {
+            panic!("valid svg");
+        };
+        assert_eq!(picture.shapes.len(), 1);
+        let width = picture.shapes[0]
+            .stroke
+            .map(|(outline, _)| outline.width)
+            .unwrap_or_else(|| panic!("expected stroke"));
+        assert!((width - 2.0).abs() < 1e-4, "quarter-turn width={width}");
+        assert_eq!(picture.shapes[0].path.commands.len(), 2);
+        match (
+            &picture.shapes[0].path.commands[0],
+            &picture.shapes[0].path.commands[1],
+        ) {
+            (PathCommand::MoveTo(start), PathCommand::LineTo(end)) => {
+                assert!(
+                    (start.x - 12.0).abs() < 1e-4 && (start.y - 4.0).abs() < 1e-4,
+                    "{start:?}"
+                );
+                assert!(
+                    (end.x - 12.0).abs() < 1e-4 && (end.y - 20.0).abs() < 1e-4,
+                    "{end:?}"
+                );
+            }
+            other => panic!("unexpected commands: {other:?}"),
+        }
+
+        let eighth_turn = r##"<svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24"><path d="M4 12h16" transform="rotate(45 12 12)" fill="none" stroke="#000" stroke-width="2"/></svg>"##;
+        let width = parsed_stroke_width(eighth_turn);
+        assert!((width - 2.0).abs() < 1e-4, "eighth-turn width={width}");
+
+        let reverse_quarter = r##"<svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24"><path d="M4 12h16" transform="rotate(-90 12 12)" fill="none" stroke="#000" stroke-width="2"/></svg>"##;
+        let width = parsed_stroke_width(reverse_quarter);
+        assert!((width - 2.0).abs() < 1e-4, "reverse-quarter width={width}");
+
+        let half_turn = r##"<svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24"><path d="M4 12h16" transform="rotate(180 12 12)" fill="none" stroke="#000" stroke-width="2"/></svg>"##;
+        let width = parsed_stroke_width(half_turn);
+        assert!((width - 2.0).abs() < 1e-4, "half-turn width={width}");
+
+        let scaled_rotation = r##"<svg xmlns="http://www.w3.org/2000/svg" width="72" height="72" viewBox="0 0 72 72"><g transform="rotate(90 12 12) scale(3)"><path d="M4 12h16" fill="none" stroke="#000" stroke-width="2"/></g></svg>"##;
+        let width = parsed_stroke_width(scaled_rotation);
+        assert!((width - 6.0).abs() < 1e-4, "scaled-rotation width={width}");
+
+        let reflected_rotation = r##"<svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24"><g transform="rotate(90 12 12) scale(-1 1)"><path d="M4 12h16" fill="none" stroke="#000" stroke-width="2"/></g></svg>"##;
+        let width = parsed_stroke_width(reflected_rotation);
+        assert!(
+            (width - 2.0).abs() < 1e-4,
+            "reflected-rotation width={width}"
+        );
+
+        let nonuniform = r##"<svg xmlns="http://www.w3.org/2000/svg" width="48" height="96" viewBox="0 0 48 96"><path d="M4 12h16" transform="scale(2 4)" fill="none" stroke="#000" stroke-width="2"/></svg>"##;
+        let width = parsed_stroke_width(nonuniform);
+        assert!((width - 6.0).abs() < 1e-4, "nonuniform width={width}");
     }
 }

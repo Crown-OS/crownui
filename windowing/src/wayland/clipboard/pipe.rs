@@ -100,17 +100,26 @@ mod tests {
     fn a_turn_of_the_loop_takes_what_the_pipe_holds() -> anyhow::Result<()> {
         let text = vec![b'a'; 32 * 1024 * 1024];
         let (mut event_loop, mut writer) = paste()?;
-        let owned = text.clone();
-        thread::spawn(move || writer.write_all(&owned));
-
+        // Fill the pipe before each dispatch. Its capacity can be less than 64 KiB.
+        rustix::io::ioctl_fionbio(&writer, true)?;
         let mut pasted = None;
+        let mut sent = 0;
         let mut turns = 0;
-        while pasted.is_none() {
+        let capacity = writer.write(&text[..64 * 1024])?;
+        assert!(capacity > 0);
+        while sent < text.len() {
+            let count = capacity.min(text.len() - sent);
+            if sent != 0 {
+                assert_eq!(writer.write(&text[sent..sent + count])?, count);
+            }
+            sent += count;
             event_loop.dispatch(PROMPTLY, &mut pasted)?;
             turns += 1;
         }
+        drop(writer);
+        event_loop.dispatch(PROMPTLY, &mut pasted)?;
+        assert_eq!(turns, text.len().div_ceil(capacity));
         assert!(pasted == Some(text));
-        assert!(turns < 600, "{turns} turns");
         Ok(())
     }
 
