@@ -27,28 +27,28 @@ fn main() -> Result<(), crownui::RunError> {
 
 ## Installation
 
-CrownUI needs Rust 1.97 or newer and runs on Linux under a Wayland compositor.
+CrownUI needs Rust 1.97 or newer. This branch adds native Windows, macOS, Android and X11 hosts to the Wayland backend. See [platform setup and qualification](docs/platform-status.md) for build targets, GPU drivers and test coverage. These changes require this branch until a release includes them.
 
 ```sh
 cargo add crownui
 ```
 
-The first build downloads the Impeller SDK (about 23 MB) into `.impeller_cache/`. Set `IMPELLER_CACHE_DIR` to a vendored copy for offline builds, and enable the `static` feature to link Impeller into your binary.
+The first build downloads the Impeller SDK for the selected target into `.impeller_cache/`. Set `IMPELLER_CACHE_DIR` to a vendored copy for offline builds, and enable the `static` feature to link Impeller into your binary.
 
-Install the native libraries first.
+On Linux, install the native libraries first.
 
 Debian and Ubuntu:
 
 ```sh
 sudo apt install build-essential pkg-config libwayland-dev wayland-protocols \
-  libxkbcommon-dev libvulkan-dev libegl1-mesa-dev libgbm-dev \
+  libxkbcommon-dev libxkbcommon-x11-dev libx11-dev libvulkan-dev libegl1-mesa-dev libgbm-dev \
   libfontconfig-dev libfreetype-dev libdbus-1-dev
 ```
 
 Arch Linux:
 
 ```sh
-sudo pacman -S base-devel wayland wayland-protocols libxkbcommon \
+sudo pacman -S base-devel wayland wayland-protocols libxkbcommon libxkbcommon-x11 libx11 \
   vulkan-icd-loader vulkan-headers mesa fontconfig freetype2 dbus
 ```
 
@@ -56,22 +56,26 @@ sudo pacman -S base-devel wayland wayland-protocols libxkbcommon \
 
 | Feature | Default | What it adds |
 |---|---|---|
-| `wayland` | yes | The Wayland platform. |
-| `impeller` | yes | The Impeller renderer on Vulkan with a GLES fallback. |
+| `wayland` | yes | Linux Wayland and CrownOS shell surfaces. |
+| `native` | yes | Windows, macOS, Android and Linux X11 hosts. |
+| `x11` | no | Alias for `native` for explicit Linux builds. |
+| `impeller` | yes | Impeller on Vulkan, Metal, ANGLE or GLES. |
 | `tokio` | yes | Async tasks through `cx.spawn`. |
-| `mcp` | yes | An in-app MCP server so AI agents can drive the app. |
-| `accessibility` | yes | Screen reader support through AT-SPI. |
+| `mcp` | yes | On Linux, an in-app MCP server so AI agents can drive the app. |
+| `accessibility` | yes | Linux screen reader support through AT-SPI. |
 | `static` | no | Links libimpeller statically. |
 
 ## Setup from source
 
-The workspace depends on two sibling CrownOS repositories by path, so clone all three side by side.
+The workspace depends on four sibling CrownOS repositories by path. Clone them beside CrownUI.
 
 ```sh
 mkdir crownos && cd crownos
 git clone https://github.com/Crown-OS/crownui.git
 git clone https://github.com/Crown-OS/crownos-config.git
 git clone https://github.com/Crown-OS/crownos-protocols.git
+git clone https://github.com/Crown-OS/crownos-ipc.git
+git clone https://github.com/Crown-OS/crownos-voice.git
 cd crownui
 cargo xtask check
 ```
@@ -82,6 +86,8 @@ cargo xtask check
 
 | Example | What it shows |
 |---|---|
+| `preferences` | The same adaptive controls on desktop and [Android](examples/android/README.md). |
+| `platform_probe` | An animated window that exits after 60 animation callbacks. |
 | `counter` | Signals, buttons and hover and press variants. |
 | `todo` | Keyed lists, per-row signals, text input and delete actions. |
 | `gallery` | Buttons, toggles and a text field in styled sections with dark mode variants. |

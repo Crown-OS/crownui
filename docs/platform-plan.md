@@ -2,6 +2,8 @@
 
 **PROPOSED · Implementation plan · 29 December 2026**
 
+See [implementation status](platform-status.md) for the branch, test commands and remaining work. The audit below describes the starting revision.
+
 Build a settings screen once in Rust. On a phone, the user opens a page, taps a row and picks a value in a sheet. On a Mac, the user selects the same setting in a sidebar and uses a pop-up button. On Windows, a keyboard user can reach a combo box with Tab. CrownOS keeps its existing controls. All four actions update the same signal.
 
 Keep CrownUI's retained views, Taffy layout, semantic tree and Impeller renderer. Add native window hosts, GPU presentation targets and platform defaults to the existing controls. Use the OS for window management, text input, accessibility and system pickers. CrownUI draws ordinary controls. This gives applications the automatic, context-sensitive behavior of SwiftUI's [toggle styles](https://developer.apple.com/documentation/swiftui/togglestyle/automatic) and [picker styles](https://developer.apple.com/documentation/swiftui/pickerstyle/automatic). It does not require Swift or a native widget object for each view.
