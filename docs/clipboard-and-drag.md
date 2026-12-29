@@ -38,7 +38,7 @@ vstack((
 ))
 ```
 
-`text_field` already handles Ctrl+C, Ctrl+X and Ctrl+V on its own. Copy and cut take the whole value.
+`text_field` already handles Ctrl+C, Ctrl+X and Ctrl+V on its own. Copy and cut take the whole value. An empty field leaves the clipboard as it is.
 
 ## Several MIME types
 
