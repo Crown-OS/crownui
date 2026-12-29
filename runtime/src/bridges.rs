@@ -8,9 +8,9 @@ use crate::config::AppConfig;
 pub(crate) struct Bridges {
     #[cfg(feature = "tokio")]
     tasks: Option<crossbeam_channel::Receiver<crate::executor::TaskOutput>>,
-    #[cfg(feature = "mcp")]
+    #[cfg(all(target_os = "linux", feature = "mcp"))]
     mcp: Option<crate::mcp_bridge::McpBridge>,
-    #[cfg(feature = "accessibility")]
+    #[cfg(all(target_os = "linux", feature = "accessibility"))]
     accessibility: Option<crate::accessibility_bridge::AccessibilityBridge>,
 }
 
@@ -26,7 +26,7 @@ impl Bridges {
                 Err(error) => tracing::error!("CUI0407: task executor unavailable: {error}"),
             }
         }
-        #[cfg(feature = "accessibility")]
+        #[cfg(all(target_os = "linux", feature = "accessibility"))]
         if config.accessibility {
             self.accessibility = Some(crate::accessibility_bridge::AccessibilityBridge::start(
                 &config.title,
@@ -34,11 +34,15 @@ impl Bridges {
                 waker(),
             ));
         }
+        #[cfg(not(target_os = "linux"))]
+        if config.mcp {
+            tracing::warn!("The CrownOS MCP service is unavailable on this host");
+        }
         let _ = (config, ui, waker);
     }
 
     /// Starts the MCP server (after the platform granted agent access, or when it has no gate).
-    #[cfg(feature = "mcp")]
+    #[cfg(all(target_os = "linux", feature = "mcp"))]
     pub(crate) fn start_mcp(&mut self, title: &str, waker: Waker) {
         if self.mcp.is_none() {
             self.mcp = crate::mcp_bridge::McpBridge::start(title, waker);
@@ -46,12 +50,12 @@ impl Bridges {
     }
 
     /// Without the `mcp` feature there is no server to start.
-    #[cfg(not(feature = "mcp"))]
+    #[cfg(not(all(target_os = "linux", feature = "mcp")))]
     pub(crate) fn start_mcp(&mut self, _title: &str, _waker: Waker) {}
 
     /// Stops the MCP server and removes its socket.
     pub(crate) fn stop_mcp(&mut self) {
-        #[cfg(feature = "mcp")]
+        #[cfg(all(target_os = "linux", feature = "mcp"))]
         {
             self.mcp = None;
         }
@@ -64,11 +68,11 @@ impl Bridges {
                 ui.complete_task(id, output);
             }
         }
-        #[cfg(feature = "mcp")]
+        #[cfg(all(target_os = "linux", feature = "mcp"))]
         if let Some(mcp) = &mut self.mcp {
             mcp.poll(ui);
         }
-        #[cfg(feature = "accessibility")]
+        #[cfg(all(target_os = "linux", feature = "accessibility"))]
         if let Some(accessibility) = &mut self.accessibility {
             accessibility.poll(ui);
         }
@@ -76,11 +80,11 @@ impl Bridges {
     }
 
     pub(crate) fn after_frame(&mut self, ui: &mut Ui) {
-        #[cfg(feature = "mcp")]
+        #[cfg(all(target_os = "linux", feature = "mcp"))]
         if let Some(mcp) = &mut self.mcp {
             mcp.after_frame(ui);
         }
-        #[cfg(feature = "accessibility")]
+        #[cfg(all(target_os = "linux", feature = "accessibility"))]
         if let Some(accessibility) = &mut self.accessibility {
             accessibility.after_frame(ui);
         }
@@ -88,7 +92,7 @@ impl Bridges {
     }
 
     pub(crate) fn set_scale(&mut self, scale: f64) {
-        #[cfg(feature = "accessibility")]
+        #[cfg(all(target_os = "linux", feature = "accessibility"))]
         if let Some(accessibility) = &mut self.accessibility {
             accessibility.set_scale(scale);
         }
@@ -96,7 +100,7 @@ impl Bridges {
     }
 
     pub(crate) fn set_frames(&mut self, frames: &crate::frame_stats::FrameHistory) {
-        #[cfg(feature = "mcp")]
+        #[cfg(all(target_os = "linux", feature = "mcp"))]
         if let Some(mcp) = &mut self.mcp {
             mcp.set_frames(frames.snapshot());
         }
@@ -104,7 +108,7 @@ impl Bridges {
     }
 
     pub(crate) fn set_window_focused(&mut self, focused: bool) {
-        #[cfg(feature = "accessibility")]
+        #[cfg(all(target_os = "linux", feature = "accessibility"))]
         if let Some(accessibility) = &mut self.accessibility {
             accessibility.set_window_focused(focused);
         }

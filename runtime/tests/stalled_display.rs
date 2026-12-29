@@ -28,7 +28,8 @@ fn only_a_window_with_something_to_draw_wakes_for_a_stalled_display() -> anyhow:
     let mut runner = Runner::<RecordingBackend, TaffyEngine>::new(
         label,
         TaffyEngine::new(),
-        AppConfig::new("Stalled"),
+        // Only the display may wake this test. A running screen reader also sends a wake.
+        AppConfig::new("Stalled").accessibility(false),
     )?;
     runner.resumed(&mut platform);
     let window = WindowId::from_raw(1);
