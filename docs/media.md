@@ -20,7 +20,9 @@ default, so apps without a microphone or camera link no PipeWire.
 `Cx::image_stream()` returns an `ImageStream` (`Send`) whose `push(graphics::StreamFrame)` goes
 straight to the render thread. The render thread keeps the latest frame per stream, replaces the
 texture through `Renderer::replace_image` and re-records only the nodes that draw it. The UI thread
-is not woken. A video or waveform renderer can use it as the camera preview does.
+is not woken. A frame of an image that no node draws starts no window frame: it waits, and a newer one
+replaces it, until the window draws for another reason. A video or waveform renderer can use it as the
+camera preview does.
 
 ## Error codes
 `CUI07xx` covers audio (`docs/errors.md`). `CUI08xx` is reserved for video.

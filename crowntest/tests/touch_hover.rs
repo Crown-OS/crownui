@@ -1,6 +1,6 @@
 use std::sync::mpsc::channel;
 
-use crowntest::TestApp;
+use crowntest::{Role, TestApp, role};
 use geometry::{Color, Point};
 use input::{PointerButton, PointerEvent, PointerId, PointerType};
 use view::{Element, Listeners, Styled};
@@ -82,6 +82,15 @@ fn a_finger_leaves_once_after_it_lifts() {
             [("up", Some(PointerButton::Primary)), ("leave", None)]
         );
     }
+}
+
+#[test]
+fn a_finger_that_lifts_keeps_a_newer_semantic_hover() {
+    let mut app = save_and_cancel();
+    touch_and_move(&mut app, finger(1, SAVE));
+    app.hover(role(Role::Button).name("Cancel"));
+    app.deliver(WindowEvent::PointerUp(finger(1, SAVE)));
+    assert!(is_hovered(&mut app, CANCEL));
 }
 
 #[test]

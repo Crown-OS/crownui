@@ -686,3 +686,53 @@ fn the_keyboard_scrolls_a_long_panel_to_the_row_it_highlights() {
     let reopened = option_bounds(&mut app, "Option 99");
     assert!(panel.contains(reopened.center()), "{reopened:?}");
 }
+
+fn greek_select_app() -> TestApp {
+    TestApp::with_size(
+        component(|cx| {
+            provide_theme(cx, Theme::dark());
+            let options = cx.signal(["Προσωπικό", "Σύστημα"].map(String::from).to_vec());
+            let selected = cx.signal(None);
+            let changed = cx.signal(String::new());
+            vstack((
+                select(options, selected)
+                    .placeholder(PLACEHOLDER)
+                    .label(FRAMEWORK)
+                    .on_change(move |cx, event| changed.set(cx, event.value.clone())),
+                text(bind(move |runtime| {
+                    format!("Changed {}", changed.get(runtime))
+                })),
+            ))
+            .p(24.0)
+            .gap(12.0)
+        }),
+        480.0,
+        520.0,
+    )
+}
+
+#[test]
+fn uppercase_greek_typeahead_ending_in_sigma_keeps_the_intended_option_when_closed() {
+    let mut app = greek_select_app();
+    app.focus(combo());
+    app.press_key("Π")
+        .press_key("Ρ")
+        .press_key("Ο")
+        .press_key("Σ");
+    assert_eq!(changed(&mut app), "Changed Προσωπικό");
+    assert_eq!(app.find(combo()).value.as_deref(), Some("Προσωπικό"));
+}
+
+#[test]
+fn uppercase_greek_typeahead_ending_in_sigma_highlights_the_intended_option_when_open() {
+    let mut app = greek_select_app();
+    app.focus(combo());
+    app.press_key("ArrowDown");
+    app.press_key("Π")
+        .press_key("Ρ")
+        .press_key("Ο")
+        .press_key("Σ");
+    app.press_key("Enter");
+    assert_eq!(changed(&mut app), "Changed Προσωπικό");
+    assert_eq!(app.find(combo()).value.as_deref(), Some("Προσωπικό"));
+}
