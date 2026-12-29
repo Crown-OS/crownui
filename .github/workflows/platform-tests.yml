@@ -1,0 +1,160 @@
+name: Platform tests
+on:
+  workflow_call:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+env:
+  CARGO_INCREMENTAL: '0'
+  CARGO_PROFILE_DEV_DEBUG: '0'
+  RUST_BACKTRACE: '1'
+
+defaults:
+  run:
+    shell: bash
+    working-directory: crownui
+
+jobs:
+  package:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 35
+    env:
+      IMPELLER_CACHE_DIR: ${{ github.workspace }}/crownui/.impeller_cache
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          path: crownui
+      - uses: ./crownui/.github/actions/setup
+      - run: |
+          python3 -B scripts/test_qualification.py
+          python3 scripts/verify-sdk.py x86_64-unknown-linux-gnu
+          cargo xtask layers
+          cargo xtask bundle
+          tar -C target/bundle -czf candidate.tar.gz crownui
+      - uses: actions/upload-artifact@v7
+        with:
+          name: candidate
+          path: crownui/candidate.tar.gz
+          if-no-files-found: error
+
+  desktop:
+    name: Native tests on ${{ matrix.target }}
+    needs: package
+    timeout-minutes: 45
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { runner: ubuntu-24.04, target: x86_64-unknown-linux-gnu }
+          - { runner: ubuntu-24.04-arm, target: aarch64-unknown-linux-gnu }
+          - { runner: windows-2025, target: x86_64-pc-windows-msvc }
+          - { runner: windows-11-arm, target: aarch64-pc-windows-msvc }
+          - { runner: macos-26, target: aarch64-apple-darwin }
+          - { runner: macos-26-intel, target: x86_64-apple-darwin }
+    runs-on: ${{ matrix.runner }}
+    env:
+      CROWN_CONFIG_DIR: ${{ github.workspace }}/test-config
+      IMPELLER_CACHE_DIR: ${{ github.workspace }}/crownui/.impeller_cache
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          path: crownui
+      - uses: ./crownui/.github/actions/setup
+      - uses: actions/download-artifact@v8
+        with:
+          name: candidate
+          path: crownui
+      - name: Verify native toolchain and unpack candidate
+        run: |
+          rustc -vV | tee host.txt
+          grep -Fx 'host: ${{ matrix.target }}' host.txt
+          mkdir -p "$CROWN_CONFIG_DIR" candidate
+          tar -C candidate -xzf candidate.tar.gz
+          python3 scripts/verify-sdk.py '${{ matrix.target }}'
+      - name: Set up the native Impeller runtime
+        run: |
+          case "$RUNNER_OS" in
+            Windows) cygpath -aw .impeller_cache/windows_${RUNNER_ARCH,,}/lib >> "$GITHUB_PATH" ;;
+            macOS) echo "DYLD_LIBRARY_PATH=$IMPELLER_CACHE_DIR/darwin_$(echo "$RUNNER_ARCH" | tr A-Z a-z)/lib" >> "$GITHUB_ENV" ;;
+            Linux) echo "LD_LIBRARY_PATH=$IMPELLER_CACHE_DIR/linux_${RUNNER_ARCH,,}/lib" >> "$GITHUB_ENV" ;;
+          esac
+      - name: Run component and host tests
+        run: |
+          cargo test --locked --lib -p geometry -p input -p reactive -p motion -p graphics \
+            -p layouting -p semantics -p gesture -p taffy-layout -p crownconfig \
+            -p view -p widgets -p runtime -p windowing -p crowntest --features windowing/headless
+          cargo test --locked -p widgets --test kit_adaptive
+          cargo test --locked -p impeller --lib
+      - name: Link the standalone crate and its sample apps
+        run: |
+          cargo build --manifest-path candidate/crownui/Cargo.toml --example preferences --example platform_probe
+      - name: Exercise X11 presentation and resize
+        if: runner.os == 'Linux'
+        run: |
+          xvfb-run -a cargo test --locked -p impeller --test x11_window -- --ignored
+          xvfb-run -a cargo test --locked -p windowing --lib two_native_windows_open_redraw_and_close -- --ignored
+      - uses: actions/upload-artifact@v7
+        if: always()
+        with:
+          name: host-${{ matrix.target }}
+          path: crownui/host.txt
+
+  android:
+    runs-on: ubuntu-24.04
+    needs: package
+    timeout-minutes: 60
+    env:
+      IMPELLER_CACHE_DIR: ${{ github.workspace }}/crownui/.impeller_cache
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          path: crownui
+      - uses: ./crownui/.github/actions/setup
+        with:
+          native-packages: 'false'
+      - uses: actions/download-artifact@v8
+        with:
+          name: candidate
+          path: crownui
+      - uses: actions/setup-java@v6
+        with:
+          distribution: temurin
+          java-version: '17'
+      - uses: gradle/actions/setup-gradle@v6
+        with:
+          gradle-version: '8.13'
+      - name: Build both ABIs and check the packaged library
+        run: |
+          rustup target add aarch64-linux-android x86_64-linux-android
+          cargo install cargo-ndk --locked --version 4.1.2
+          mkdir -p candidate
+          tar -C candidate -xzf candidate.tar.gz
+          python3 scripts/verify-sdk.py aarch64-linux-android x86_64-linux-android
+          # Build the APK against the exact standalone candidate.
+          sed -i 's|path = "../../crownui"|path = "../../candidate/crownui"|' examples/android/Cargo.toml
+          cargo metadata --manifest-path examples/android/Cargo.toml --format-version 1 --filter-platform aarch64-linux-android > /dev/null
+          gradle -p examples/android assembleDebug
+          for target in aarch64-linux-android x86_64-linux-android; do
+            cargo check --manifest-path candidate/crownui/Cargo.toml --target "$target"
+          done
+      - uses: actions/upload-artifact@v7
+        with:
+          name: preferences-apk
+          path: crownui/examples/android/build/outputs/apk/debug/*.apk
+          if-no-files-found: error
+      - name: Set up emulator acceleration and screenshot checks
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y python3-pil
+          python3 -B examples/android/test_smoke.py
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+      - uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 35
+          arch: x86_64
+          disable-animations: true
+          script: cd crownui && python3 examples/android/smoke_test.py

@@ -1,0 +1,75 @@
+name: GPU qualification
+
+on:
+  workflow_call:
+
+permissions:
+  contents: read
+
+jobs:
+  inventory:
+    runs-on: ubuntu-24.04
+    steps:
+      - name: Require enrolled devices and trusted refs
+        env:
+          READY: ${{ vars.CROWNUI_GPU_LAB }}
+          PROTECTED: ${{ github.ref_protected }}
+        run: |
+          if [[ "$READY" != "enabled" || "$PROTECTED" != "true" ]]; then
+            echo "::error::Enroll the GPU lab and protect the release ref before qualification"
+            exit 1
+          fi
+
+  desktop:
+    needs: inventory
+    timeout-minutes: 35
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { device: linux-x64, target: x86_64-unknown-linux-gnu, api: Vulkan }
+          - { device: linux-x64, target: x86_64-unknown-linux-gnu, api: Gles }
+          - { device: linux-arm64, target: aarch64-unknown-linux-gnu, api: Vulkan }
+          - { device: linux-arm64, target: aarch64-unknown-linux-gnu, api: Gles }
+          - { device: windows-x64, target: x86_64-pc-windows-msvc, api: Gles }
+          - { device: snapdragon-x, target: aarch64-pc-windows-msvc, api: Gles }
+          - { device: mac-intel, target: x86_64-apple-darwin, api: Metal }
+          - { device: mac-arm64, target: aarch64-apple-darwin, api: Metal }
+    runs-on: [self-hosted, crownui-gpu, "${{ matrix.device }}"]
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@v8
+        with:
+          name: candidate
+      - name: Present on the expected GPU
+        shell: bash
+        run: |
+          mkdir -p candidate
+          tar -C candidate -xzf candidate.tar.gz
+          python3 scripts/gpu-test.py '${{ matrix.target }}' '${{ matrix.api }}' 2>&1 | tee qualification.log
+      - uses: actions/upload-artifact@v7
+        if: always()
+        with:
+          name: ${{ matrix.device }}-${{ matrix.api }}
+          path: qualification.log
+          if-no-files-found: error
+
+  android:
+    needs: inventory
+    runs-on: [self-hosted, crownui-gpu, snapdragon-android]
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@v8
+        with:
+          name: preferences-apk
+          path: examples/android/build/outputs/apk/debug
+      - name: Verify the enrolled Android handset
+        shell: bash
+        run: |
+          test -n "$CROWNUI_TEST_DEVICE_SERIAL"
+          python3 examples/android/smoke_test.py

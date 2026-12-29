@@ -6,8 +6,9 @@ name: CI
 
 on:
   push:
-    branches: [main]
+    branches: [main, feat/adaptive-platforms]
   pull_request:
+  merge_group:
 
 concurrency:
   group: ci-${{ github.ref }}
@@ -36,6 +37,18 @@ defaults:
     working-directory: crownui
 
 jobs:
+  platforms:
+    uses: ./.github/workflows/platform-tests.yml
+
+  required:
+    name: CrownUI / platform checks
+    if: always()
+    needs: [check, platforms]
+    runs-on: ubuntu-24.04
+    steps:
+      - working-directory: .
+        run: test "${{ needs.check.result }}" = success && test "${{ needs.platforms.result }}" = success
+
   check:
     name: fmt / clippy / test / bundle
     runs-on: ubuntu-latest
