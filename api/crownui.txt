@@ -122,6 +122,7 @@ pub use crownui::prelude::Spring
 pub use crownui::prelude::Store
 pub use crownui::prelude::Styled
 pub use crownui::prelude::TRANSPARENT
+pub use crownui::prelude::TextAreaHandle
 pub use crownui::prelude::Vector
 pub use crownui::prelude::View
 pub use crownui::prelude::ViewSeq
@@ -149,8 +150,10 @@ pub use crownui::prelude::show
 pub use crownui::prelude::spacer
 pub use crownui::prelude::svg
 pub use crownui::prelude::text
+pub use crownui::prelude::text_area
 pub use crownui::prelude::text_field
 pub use crownui::prelude::toggle
+pub use crownui::prelude::variable_list
 pub use crownui::prelude::vstack
 pub use crownui::prelude::zstack
 pub mod crownui::surfaces

@@ -975,6 +975,21 @@ pub struct widgets::SvgKind
 impl view::element::Kind for widgets::SvgKind
 pub const widgets::SvgKind::NAME: &'static str
 pub fn widgets::SvgKind::mount(self, &mut view::cx::Cx, view::node::NodeId)
+pub struct widgets::TextAreaHandle(_)
+impl widgets::TextAreaHandle
+pub fn widgets::TextAreaHandle::copy(self, &mut view::cx::Cx)
+pub fn widgets::TextAreaHandle::cut(self, &mut view::cx::Cx)
+pub fn widgets::TextAreaHandle::has_selection(self, &mut reactive::runtime::Runtime) -> bool
+pub fn widgets::TextAreaHandle::new(&mut view::cx::Cx) -> Self
+pub fn widgets::TextAreaHandle::select_all(self, &mut view::cx::Cx)
+pub struct widgets::TextAreaKind
+impl widgets::TextAreaKind
+pub fn widgets::TextAreaKind::handle(&mut self, widgets::TextAreaHandle)
+pub fn widgets::TextAreaKind::line_break(&mut self, widgets::LineBreak)
+pub fn widgets::TextAreaKind::submit_on_enter(&mut self, bool)
+impl view::element::Kind for widgets::TextAreaKind
+pub const widgets::TextAreaKind::NAME: &'static str
+pub fn widgets::TextAreaKind::mount(self, &mut view::cx::Cx, view::node::NodeId)
 pub struct widgets::TextFieldKind
 impl view::element::Kind for widgets::TextFieldKind
 pub const widgets::TextFieldKind::NAME: &'static str
@@ -987,14 +1002,22 @@ pub struct widgets::ToggleKind
 impl view::element::Kind for widgets::ToggleKind
 pub const widgets::ToggleKind::NAME: &'static str
 pub fn widgets::ToggleKind::mount(self, &mut view::cx::Cx, view::node::NodeId)
+pub struct widgets::VariableListKind<T, K, F>
+impl<T, K, F, V> view::element::Kind for widgets::VariableListKind<T, K, F> where T: core::clone::Clone + core::cmp::PartialEq + 'static, K: core::hash::Hash + core::cmp::Eq + core::clone::Clone + 'static, F: core::ops::function::FnMut(&mut view::cx::Cx, reactive::handles::Signal<T>) -> V + 'static, V: view::view::View
+pub const widgets::VariableListKind<T, K, F>::NAME: &'static str
+pub fn widgets::VariableListKind<T, K, F>::mount(self, &mut view::cx::Cx, view::node::NodeId)
 pub trait widgets::LazyListOptions: core::marker::Sized
 pub fn widgets::LazyListOptions::content_padding(self, f32) -> Self
 impl<F, V> widgets::LazyListOptions for view::element::Element<widgets::LazyListKind<F>> where F: core::ops::function::FnMut(&mut view::cx::Cx, usize) -> V + 'static, V: view::view::View
 pub fn view::element::Element<widgets::LazyListKind<F>>::content_padding(self, f32) -> Self
 pub trait widgets::ScrollOptions: core::marker::Sized
 pub fn widgets::ScrollOptions::scroll_handle(self, view::scroll_handle::ScrollHandle) -> Self
+impl widgets::ScrollOptions for view::element::Element<widgets::TextAreaKind>
+pub fn view::element::Element<widgets::TextAreaKind>::scroll_handle(self, view::scroll_handle::ScrollHandle) -> Self
 impl<F, V> widgets::ScrollOptions for view::element::Element<widgets::LazyListKind<F>> where F: core::ops::function::FnMut(&mut view::cx::Cx, usize) -> V + 'static, V: view::view::View
 pub fn view::element::Element<widgets::LazyListKind<F>>::scroll_handle(self, view::scroll_handle::ScrollHandle) -> Self
+impl<T, K, F, V> widgets::ScrollOptions for view::element::Element<widgets::VariableListKind<T, K, F>> where T: core::clone::Clone + core::cmp::PartialEq + 'static, K: core::hash::Hash + core::cmp::Eq + core::clone::Clone + 'static, F: core::ops::function::FnMut(&mut view::cx::Cx, reactive::handles::Signal<T>) -> V + 'static, V: view::view::View
+pub fn view::element::Element<widgets::VariableListKind<T, K, F>>::scroll_handle(self, view::scroll_handle::ScrollHandle) -> Self
 impl<V: view::view::View> widgets::ScrollOptions for view::element::Element<widgets::ScrollViewKind<V>>
 pub fn view::element::Element<widgets::ScrollViewKind<V>>::scroll_handle(self, view::scroll_handle::ScrollHandle) -> Self
 pub fn widgets::button(impl view::prop::IntoProp<alloc::string::String>) -> view::element::Element<widgets::ButtonKind>
@@ -1012,7 +1035,10 @@ pub fn widgets::scroll_view<V: view::view::View>(V) -> view::element::Element<wi
 pub fn widgets::spacer() -> view::element::Element<widgets::SpacerKind>
 pub fn widgets::svg(impl core::convert::Into<alloc::string::String>) -> view::element::Element<widgets::SvgKind>
 pub fn widgets::text(impl view::prop::IntoProp<alloc::string::String>) -> view::element::Element<widgets::TextKind>
+pub fn widgets::text_area(reactive::handles::Signal<alloc::string::String>, impl core::convert::Into<alloc::string::String>) -> view::element::Element<widgets::TextAreaKind>
 pub fn widgets::text_field(reactive::handles::Signal<alloc::string::String>, impl core::convert::Into<alloc::string::String>) -> view::element::Element<widgets::TextFieldKind>
 pub fn widgets::toggle(reactive::handles::Signal<bool>) -> view::element::Element<widgets::ToggleKind>
+pub fn widgets::variable_list<T, K, V, F>(reactive::handles::Signal<alloc::vec::Vec<T>>, fn(&T) -> K, f32, F) -> view::element::Element<widgets::VariableListKind<T, K, F>> where T: core::clone::Clone + core::cmp::PartialEq + 'static, K: core::hash::Hash + core::cmp::Eq + core::clone::Clone + 'static, V: view::view::View, F: core::ops::function::FnMut(&mut view::cx::Cx, reactive::handles::Signal<T>) -> V + 'static
 pub fn widgets::vstack<C: view::view::ViewSeq>(C) -> view::element::Element<widgets::StackKind<C>>
 pub fn widgets::zstack<C: view::view::ViewSeq>(C) -> view::element::Element<widgets::StackKind<C>>
+pub type widgets::LineBreak = fn(&str, usize) -> core::option::Option<(usize, alloc::string::String)>
