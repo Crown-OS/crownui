@@ -14,6 +14,13 @@ feature-gated modules.
 | `WindowEvent` | neutral events built on the `input` crate (DOM-style names) |
 
 Backends:
+- `native` (default) runs desktop windows on Windows, macOS and X11. The
+  `x11` feature also enables it. Windows and macOS use system decorations by
+  default. Android uses `native::run_android` with one NativeActivity window.
+  The application must release each rendering surface before `suspended`
+  returns. Obtain a new surface for the retained window on `resumed`.
+  Desktop clipboards support plain text. Android currently keeps text in
+  the app. Shell surfaces and compositor materials require Wayland.
 - `wayland` (default feature): CrownOS-first; `wayland::EventLoop` runs a `wayland::WaylandPlatform`.
   CrownOS-only protocols (screencast, input capture, virtual outputs) live on `WaylandPlatform`
   and arrive as `wayland::WaylandEvent`. `crownos_app_icon_manager_v1` backs the `Platform` app icon
@@ -48,6 +55,7 @@ Backends:
 Adding a backend: create a feature-gated module that implements `Platform`, `WindowControl` and
 `PlatformSurface`, plus a runner that drives `ApplicationHandler`. Nothing above this crate changes.
 
-Invariants: no `Mutex`, `Arc` or atomics in this crate's code; window state is owned by the
-platform value and reached through `&mut`. Nothing presents to a window before `is_configured`:
+The platform owns mutable window state. Only the UI thread changes it.
+An `Arc` keeps the native window alive while the render thread uses its handle.
+On macOS the renderer retains the Metal layer and the view stays on the UI thread. Nothing presents to a window before `is_configured`:
 the runtime holds the render thread's viewport until then, so no buffer is attached early.

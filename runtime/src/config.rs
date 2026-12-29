@@ -33,8 +33,8 @@ pub struct AppConfig {
     pub layer: Option<LayerOptions>,
     /// The curve every rounded corner in the window follows.
     pub corner_shape: CornerShape,
-    /// Who draws the window frame; client-side by default, with the kit's `window_controls`
-    /// in the app's own title bar and the window resizable from its edges.
+    /// The host draws the default frame on Windows and macOS. Use `window_header`
+    /// for controls on platforms with client-side decorations.
     pub decorations: Decorations,
     /// When frames are drawn; in step with the display by default.
     pub frame_pacing: FramePacing,
