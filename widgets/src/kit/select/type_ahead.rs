@@ -1,5 +1,15 @@
+fn fold_chars(text: &str) -> impl Iterator<Item = char> + '_ {
+    text.chars().flat_map(|character| {
+        character.to_lowercase().map(|lower| match lower {
+            'ς' => 'σ',
+            other => other,
+        })
+    })
+}
+
 fn starts_with_ignoring_case(option: &str, prefix: &str) -> bool {
-    option.to_lowercase().starts_with(&prefix.to_lowercase())
+    let mut option_chars = fold_chars(option);
+    fold_chars(prefix).all(|expected| option_chars.next() == Some(expected))
 }
 
 fn find_from(options: &[String], prefix: &str, start: usize) -> Option<usize> {
@@ -72,5 +82,74 @@ mod tests {
     fn a_letter_nothing_starts_with_finds_nothing() {
         let mut buffer = String::new();
         assert_eq!(type_ahead(&frameworks(), &mut buffer, 'z', Some(1)), None);
+    }
+
+    #[test]
+    fn uppercase_greek_prefix_ending_in_sigma_matches_medial_sigma() {
+        let options = ["Προσωπικό", "Σύστημα"].map(String::from).to_vec();
+
+        let mut upper_buffer = String::new();
+        let mut upper_current = None;
+        for ch in ['Π', 'Ρ', 'Ο', 'Σ'] {
+            upper_current = type_ahead(&options, &mut upper_buffer, ch, upper_current);
+        }
+
+        let mut lower_buffer = String::new();
+        let mut lower_current = None;
+        for ch in ['π', 'ρ', 'ο', 'σ'] {
+            lower_current = type_ahead(&options, &mut lower_buffer, ch, lower_current);
+        }
+
+        assert_eq!((upper_current, upper_buffer.as_str()), (Some(0), "ΠΡΟΣ"));
+        assert_eq!((lower_current, lower_buffer.as_str()), (Some(0), "προσ"));
+    }
+
+    #[test]
+    fn final_and_medial_sigma_match_equivalently() {
+        let options = ["Φως", "Φωτιά", "Προσωπικό"].map(String::from).to_vec();
+
+        let mut upper_to_final = String::new();
+        let mut current = None;
+        for ch in ['Φ', 'Ω', 'Σ'] {
+            current = type_ahead(&options, &mut upper_to_final, ch, current);
+        }
+        assert_eq!((current, upper_to_final.as_str()), (Some(0), "ΦΩΣ"));
+
+        let mut medial_to_final = String::new();
+        let mut current = None;
+        for ch in ['φ', 'ω', 'σ'] {
+            current = type_ahead(&options, &mut medial_to_final, ch, current);
+        }
+        assert_eq!((current, medial_to_final.as_str()), (Some(0), "φωσ"));
+
+        let mut final_to_medial = String::new();
+        let mut current = None;
+        for ch in ['π', 'ρ', 'ο', 'ς'] {
+            current = type_ahead(&options, &mut final_to_medial, ch, current);
+        }
+        assert_eq!((current, final_to_medial.as_str()), (Some(2), "προς"));
+    }
+
+    #[test]
+    fn repeated_greek_sigma_cycles_through_matching_options() {
+        let options = ["Σύστημα", "Σύνδεση", "Προσωπικό"]
+            .map(String::from)
+            .to_vec();
+        let mut buffer = String::new();
+        let first = type_ahead(&options, &mut buffer, 'Σ', None);
+        let second = type_ahead(&options, &mut buffer, 'Σ', first);
+        let third = type_ahead(&options, &mut buffer, 'σ', second);
+        assert_eq!((first, second, third), (Some(0), Some(1), Some(0)));
+    }
+
+    #[test]
+    fn prefix_longer_than_option_does_not_match() {
+        let options = ["Πρ", "Προσωπικό"].map(String::from).to_vec();
+        let mut buffer = String::new();
+        let mut current = None;
+        for ch in ['Π', 'Ρ', 'Ο', 'Σ'] {
+            current = type_ahead(&options, &mut buffer, ch, current);
+        }
+        assert_eq!((current, buffer.as_str()), (Some(1), "ΠΡΟΣ"));
     }
 }

@@ -94,13 +94,11 @@ impl DataSourceHandler for WaylandPlatform {
             .and_then(|selection| selection.bytes(&mime_type))
         {
             write_in_background(pipe, bytes.to_vec());
-        } else if let Some(bytes) = self
-            .drag
-            .as_ref()
-            .filter(|drag| drag.is(source))
-            .and_then(|drag| drag.bytes(&mime_type))
+        } else if let Some(drag) = self.drag.as_mut().filter(|drag| drag.is(source))
+            && let Some(bytes) = drag.bytes(&mime_type)
         {
-            write_in_background(pipe, bytes.to_vec());
+            let write = write_in_background(pipe, bytes.to_vec());
+            drag.writes.push(write);
         }
     }
 

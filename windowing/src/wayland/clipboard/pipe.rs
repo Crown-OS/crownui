@@ -2,6 +2,7 @@ use std::{
     fs::File,
     io::{ErrorKind, Read, Write},
     os::fd::OwnedFd,
+    sync::mpsc,
 };
 
 use sctk::{
@@ -50,9 +51,17 @@ impl WaylandPlatform {
 
 /// Writes `bytes` into `pipe` from a short-lived thread, so a slow reader never stalls the loop. The
 /// thread ends early when the reader stops reading.
-pub(crate) fn write_in_background(pipe: WritePipe, bytes: Vec<u8>) {
+pub(crate) fn write_in_background(pipe: WritePipe, bytes: Vec<u8>) -> mpsc::Receiver<()> {
+    let (completed, result) = mpsc::channel();
     let file = File::from(OwnedFd::from(pipe));
     let _ = std::thread::Builder::new()
         .name("clipboard-writer".to_owned())
-        .spawn(move || TimedWriter::new(file)?.write_all(&bytes));
+        .spawn(move || -> std::io::Result<()> {
+            let mut writer = TimedWriter::new(file)?;
+            writer.write_all(&bytes)?;
+            // The target can finish the move as soon as it sees EOF.
+            let _ = completed.send(());
+            Ok(())
+        });
+    result
 }
