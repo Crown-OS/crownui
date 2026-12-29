@@ -1,7 +1,7 @@
 use std::time::Duration;
 
 use geometry::Point;
-use input::{PointerButton, PointerEvent, PointerId, PointerType};
+use input::{Modifiers, PointerButton, PointerEvent, PointerId, PointerType};
 use sctk::{
     reexports::client::{
         Connection, QueueHandle,
@@ -26,14 +26,22 @@ pub(crate) struct TouchPoint {
 }
 
 impl TouchPoint {
-    fn pointer_event(&self, platform: &WaylandPlatform) -> PointerEvent {
+    fn pointer_event(&self, modifiers: Modifiers) -> PointerEvent {
         PointerEvent {
             pointer_id: PointerId(FIRST_TOUCH_POINTER + u64::from(self.id.unsigned_abs())),
             pointer_type: PointerType::Touch,
             position: self.position,
-            button: Some(PointerButton::Primary),
-            modifiers: platform.modifiers,
+            button: None,
+            modifiers,
             timestamp: self.timestamp,
+        }
+    }
+
+    /// The finger going down or up. A finger is the primary button of its pointer.
+    fn button_event(&self, modifiers: Modifiers) -> PointerEvent {
+        PointerEvent {
+            button: Some(PointerButton::Primary),
+            ..self.pointer_event(modifiers)
         }
     }
 }
@@ -64,7 +72,7 @@ impl TouchHandler for WaylandPlatform {
             position: point(position),
             timestamp: Duration::from_millis(u64::from(time)),
         };
-        let event = touch.pointer_event(self);
+        let event = touch.button_event(self.modifiers);
         self.push_window_event(window_id, WindowEvent::PointerDown(event));
         self.touch_points.push(touch);
     }
@@ -81,7 +89,7 @@ impl TouchHandler for WaylandPlatform {
         if let Some(index) = self.touch_points.iter().position(|touch| touch.id == id) {
             let mut touch = self.touch_points.swap_remove(index);
             touch.timestamp = Duration::from_millis(u64::from(time));
-            let event = touch.pointer_event(self);
+            let event = touch.button_event(self.modifiers);
             self.push_window_event(touch.window_id, WindowEvent::PointerUp(event));
         }
     }
@@ -102,7 +110,7 @@ impl TouchHandler for WaylandPlatform {
         touch.position = point(position);
         touch.timestamp = Duration::from_millis(u64::from(time));
         let window_id = touch.window_id;
-        let event = self.touch_points[index].pointer_event(self);
+        let event = self.touch_points[index].pointer_event(self.modifiers);
         self.push_window_event(window_id, WindowEvent::PointerMove(event));
     }
 
@@ -121,8 +129,28 @@ impl TouchHandler for WaylandPlatform {
 
     fn cancel(&mut self, _: &Connection, _: &QueueHandle<Self>, _: &WlTouch) {
         for touch in std::mem::take(&mut self.touch_points) {
-            let event = touch.pointer_event(self);
+            let event = touch.pointer_event(self.modifiers);
             self.push_window_event(touch.window_id, WindowEvent::PointerCancel(event));
         }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn only_the_start_and_the_end_of_a_contact_change_a_button() {
+        let touch = TouchPoint {
+            id: 0,
+            window_id: WindowId::from_raw(1),
+            position: Point::ZERO,
+            timestamp: Duration::ZERO,
+        };
+        assert_eq!(touch.pointer_event(Modifiers::NONE).button, None);
+        assert_eq!(
+            touch.button_event(Modifiers::NONE).button,
+            Some(PointerButton::Primary)
+        );
     }
 }

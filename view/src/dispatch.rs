@@ -7,7 +7,7 @@ use gesture::{
 };
 use input::{
     AxisSource, Key, KeyboardEvent, Modifiers, NamedKey, PointerButton, PointerEvent, PointerId,
-    RelativeMotionEvent, TextInputEvent, TouchpadGesture, WheelDelta, WheelEvent,
+    PointerType, RelativeMotionEvent, TextInputEvent, TouchpadGesture, WheelDelta, WheelEvent,
 };
 use layouting::Overflow;
 use smallvec::SmallVec;
@@ -133,6 +133,8 @@ pub(crate) struct Dispatcher {
     press_clock: PressClock,
     pub(crate) hovered: Vec<NodeId>,
     pub(crate) last_pointer: Point,
+    /// Where the mouse or the pen is. A finger does not move it.
+    mouse: Point,
     /// The user scrolled with the pointer since it was last tested.
     scrolled_under_pointer: bool,
     pub(crate) modifiers: Modifiers,
@@ -444,7 +446,7 @@ impl Ui {
         if !scrolled || self.dispatcher.hovered.is_empty() {
             return;
         }
-        let position = self.dispatcher.last_pointer;
+        let position = self.dispatcher.mouse;
         let pointer = PointerEvent {
             modifiers: self.dispatcher.modifiers,
             ..PointerEvent::mouse(position)
@@ -452,8 +454,15 @@ impl Ui {
         self.update_hover(position, &pointer);
     }
 
+    fn follow_pointer(&mut self, event: &PointerEvent) {
+        self.dispatcher.last_pointer = event.position;
+        if event.pointer_type != PointerType::Touch {
+            self.dispatcher.mouse = event.position;
+        }
+    }
+
     pub(crate) fn update_hover(&mut self, position: Point, pointer: &PointerEvent) {
-        self.dispatcher.last_pointer = position;
+        self.follow_pointer(pointer);
         let path = self.hit_test(position);
         let previous = std::mem::take(&mut self.dispatcher.hovered);
         for node in previous.iter().filter(|node| !path.contains(node)) {
@@ -477,7 +486,7 @@ impl Ui {
             pressed: event.timestamp,
             first_polled: None,
         };
-        self.dispatcher.last_pointer = event.position;
+        self.follow_pointer(event);
         self.dispatcher.modifiers = event.modifiers;
         let path = self.hit_test(event.position);
         let pointer = event.pointer_id;
@@ -588,7 +597,7 @@ impl Ui {
     pub(crate) fn relative_motion(&mut self, event: &RelativeMotionEvent) {
         // The hovered path can be stale when layout moves the target under a stationary
         // pointer; relative motion is exactly the case where no absolute move refreshes it.
-        let path = self.hit_test(self.dispatcher.last_pointer);
+        let path = self.hit_test(self.dispatcher.mouse);
         let mut dom_event = Dispatchable::RelativeMotion(Event::new(*event, false));
         self.dispatch_along(&path, &mut dom_event);
     }
@@ -687,7 +696,7 @@ impl Ui {
     }
 
     pub(crate) fn touchpad(&mut self, gesture: &TouchpadGesture) {
-        let path = self.hit_test(self.dispatcher.last_pointer);
+        let path = self.hit_test(self.dispatcher.mouse);
         for node in path {
             self.ensure_recognizers(node);
             let member = (node, RecognizerSlot::Pinch);
