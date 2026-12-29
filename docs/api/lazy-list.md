@@ -131,7 +131,7 @@ fn photo_grid(count: Signal<usize>, revision: Signal<u64>, handle: ScrollHandle)
 A vertical list over a `Signal<Vec<T>>`, keyed like `for_each`, that mounts only the rows in view.
 
 - `items: Signal<Vec<T>>` (required). The list.
-- `key: fn(&T) -> K` (required). The identity of an item. Pass a closure that captures nothing.
+- `key: fn(&T) -> K` (required). The identity of an item. Pass a closure that captures nothing. Keys must be unique within the list.
 - `row_height: f32` (required). The height of every row.
 - `row: F` (required). A closure `FnMut(&mut Cx, Signal<T>) -> V` that builds a row. Each row gets its own `Signal<T>`.
 
@@ -147,12 +147,10 @@ fn inbox(messages: Signal<Vec<Message>>) -> impl View {
         messages,
         |message: &Message| message.id,
         48.0,
-        |cx, message| {
-            let id = message.with_untracked(cx, |message| message.id);
+        |_, message| {
             text(bind(move |rt| message.with(rt, |message| message.subject.clone())))
                 .px(16.0)
                 .truncate()
-                .key(id)
         },
     )
     .flex_1()
@@ -161,7 +159,7 @@ fn inbox(messages: Signal<Vec<Message>>) -> impl View {
 
 A row that stays in the window keeps its node and state while you scroll. When an item changes, only its row's signal is set.
 
-`lazy_vstack` does not set an element key on its rows. Add `.key(id)` on the row root, as above, so the row's semantic id stays the same while rows above it mount and unmount. Tests and agents then keep finding the same row.
+`lazy_vstack` sets the item's key on each row, so the row's semantic id stays the same while rows above it mount and unmount. Tests and agents keep finding the same row.
 
 `lazy_vstack` takes no `ScrollHandle` and has no `content_padding`. Use `lazy_list` when app code needs to scroll the list.
 

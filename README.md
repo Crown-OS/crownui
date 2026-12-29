@@ -64,6 +64,8 @@ sudo pacman -S base-devel wayland wayland-protocols libxkbcommon libxkbcommon-x1
 | `mcp` | yes | On Linux, an in-app MCP server so AI agents can drive the app. |
 | `accessibility` | yes | Linux screen reader support through AT-SPI. |
 | `static` | no | Links libimpeller statically. |
+| `audio` | no | Microphone capture over PipeWire, as `crownui::audio` and `kit::use_microphone`. |
+| `video` | no | Camera capture over PipeWire, as `crownui::camera`, `kit::use_camera` and `kit::camera_preview`. Turns on `audio`. The build needs the TurboJPEG 3 library (`libjpeg-turbo` on Arch Linux). |
 
 ## Setup from source
 
@@ -93,11 +95,14 @@ cargo xtask check
 | `gallery` | Buttons, toggles and a text field in styled sections with dark mode variants. |
 | `glass_card` | A canvas gradient behind a backdrop blur card that expands with a spring. |
 | `kit_gallery` | The themed CrownOS widgets following the desktop theme. |
+| `per_output` | A label on each monitor, in a layer surface that opens and closes with the monitor. |
+| `camera` | A live preview of the default camera. Needs the `video` feature. |
 
 Run one with:
 
 ```sh
 cargo run -p crownui --example counter
+cargo run -p crownui --example camera --features video
 ```
 
 Render any kit widget to a PNG without opening a window:
