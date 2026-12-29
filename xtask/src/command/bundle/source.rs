@@ -57,10 +57,23 @@ pub(crate) fn module_declarations(crates: &[BundledCrate]) -> String {
     let mut declarations = String::new();
     let mut reexports = String::new();
     for bundled in crates {
-        let gate = bundled
+        let mut gate = bundled
             .feature
             .map(|feature| format!("#[cfg(feature = \"{feature}\")]\n"))
             .unwrap_or_default();
+        if matches!(
+            bundled.module,
+            "crownos_config"
+                | "crownos_protocols"
+                | "crownos_ipc"
+                | "voice_protocol"
+                | "mcp"
+                | "accessibility"
+                | "audio"
+                | "camera"
+        ) {
+            gate.push_str("#[cfg(target_os = \"linux\")]\n");
+        }
         let hidden = match bundled.exposure {
             Exposure::Documented => "",
             Exposure::Hidden => "#[doc(hidden)]\n",
@@ -127,6 +140,26 @@ mod tests {
         exposure: Exposure::Documented,
         replacements: &[],
     };
+
+    #[test]
+    fn desktop_services_are_gated_at_declaration_and_reexport() {
+        for module in [
+            "crownos_config",
+            "mcp",
+            "accessibility",
+            "crownos_protocols",
+        ] {
+            let service = BundledCrate { module, ..VIEW };
+            let declarations = module_declarations(&[service]);
+            assert_eq!(
+                declarations
+                    .matches("#[cfg(target_os = \"linux\")]")
+                    .count(),
+                2
+            );
+        }
+        assert!(!module_declarations(&[VIEW]).contains("target_os"));
+    }
 
     #[test]
     fn crate_paths_gain_the_module_and_the_import_follows_inner_attributes() {

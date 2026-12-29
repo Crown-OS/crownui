@@ -28,7 +28,9 @@ widgets = { path = "../widgets" }
 windowing = { path = "../windowing", default-features = false }
 
 [features]
-default = ["wayland", "impeller", "tokio", "mcp", "accessibility"]
+native = ["windowing/native"]
+x11 = ["native"]
+default = ["wayland", "native", "impeller", "tokio", "mcp", "accessibility"]
 wayland = ["windowing/wayland", "windowing/output-info"]
 impeller = ["dep:impeller"]
 static = ["impeller?/static"]
