@@ -43,4 +43,4 @@ Threads talk only through channels; nothing is shared or locked.
 
 Diagnostics: CUI0401 image rejected · CUI0402 renderer creation failed · CUI0403 surface lost ·
 CUI0404 frame failed · CUI0405 render thread stopped · CUI0406 no surface · CUI0407 no executor ·
-CUI0408 MCP unavailable.
+CUI0408 MCP unavailable · CUI0409 task panicked.

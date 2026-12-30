@@ -161,6 +161,12 @@ where
         }
     }
 
+    fn suspended(&mut self, _platform: &mut P) {
+        for window in &mut self.windows {
+            window.suspend();
+        }
+    }
+
     fn window_event(&mut self, platform: &mut P, window_id: WindowId, event: WindowEvent) {
         let Some(index) = self.position(window_id) else {
             return;

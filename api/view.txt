@@ -1,4 +1,10 @@
 pub mod view
+pub use view::MotionPolicy
+pub use view::OverscrollChange
+pub use view::OverscrollDirection
+pub use view::OverscrollNavigation
+pub use view::OverscrollProgress
+pub use view::OverscrollStep
 pub enum view::ActionError
 pub view::ActionError::Disabled(alloc::string::String)
 pub view::ActionError::Secure(alloc::string::String)
@@ -140,6 +146,7 @@ pub view::RenderContent::Text::origin: geometry::point::Point
 pub view::RenderContent::Text::size: geometry::size::Size
 pub enum view::RenderOp
 pub view::RenderOp::Content(view::NodeKey, view::RenderContent)
+pub view::RenderOp::FinishAnimations
 pub view::RenderOp::Frame(view::NodeKey, geometry::rect::Rect, core::option::Option<motion::curve::Transaction>)
 pub view::RenderOp::Remove(view::NodeKey, core::option::Option<(view::Visual, motion::curve::Transaction)>)
 pub view::RenderOp::SetChildren(view::NodeKey, alloc::vec::Vec<view::NodeKey>)
@@ -172,6 +179,7 @@ pub view::StyleProp::ColumnSpan(u16)
 pub view::StyleProp::ContentOffset(geometry::point::Vector)
 pub view::StyleProp::Cursor(windowing::window::CursorIcon)
 pub view::StyleProp::Display(layouting::style::Display)
+pub view::StyleProp::FitCross
 pub view::StyleProp::FlexDirection(layouting::style::FlexDirection)
 pub view::StyleProp::FlexWrap(bool)
 pub view::StyleProp::FontFamily(alloc::string::String)
@@ -268,6 +276,7 @@ impl view::Cx
 pub fn view::Cx::add_listener(&mut self, view::NodeId, view::Listener)
 pub fn view::Cx::adopt_children(&mut self, view::NodeId, alloc::vec::Vec<view::NodeId>)
 pub fn view::Cx::bind_checked(&mut self, view::NodeId, impl core::ops::function::FnMut(&mut reactive::runtime::Runtime) -> bool + 'static)
+pub fn view::Cx::bind_expanded(&mut self, view::NodeId, impl core::ops::function::FnMut(&mut reactive::runtime::Runtime) -> bool + 'static)
 pub fn view::Cx::bind_style(&mut self, view::NodeId, impl core::ops::function::FnMut(&mut reactive::runtime::Runtime) -> view::StyleProp + 'static)
 pub fn view::Cx::bind_value(&mut self, view::NodeId, impl core::ops::function::FnMut(&mut reactive::runtime::Runtime) -> alloc::string::String + 'static)
 pub fn view::Cx::build(&mut self, impl view::View) -> view::NodeId
@@ -276,6 +285,7 @@ pub fn view::Cx::copy_to_clipboard(&mut self, impl core::convert::Into<alloc::st
 pub fn view::Cx::emit_change(&mut self, view::NodeId, impl core::convert::Into<alloc::string::String>)
 pub fn view::Cx::emit_input(&mut self, view::NodeId, impl core::convert::Into<alloc::string::String>)
 pub fn view::Cx::emit_submit(&mut self, view::NodeId, impl core::convert::Into<alloc::string::String>)
+pub fn view::Cx::motion_policy(&self) -> reactive::handles::Signal<motion::policy::MotionPolicy>
 pub fn view::Cx::observe_disabled(&mut self, view::NodeId) -> reactive::handles::Signal<bool>
 pub fn view::Cx::observe_rect(&mut self, view::NodeId) -> reactive::handles::Signal<geometry::rect::Rect>
 pub fn view::Cx::observe_size(&mut self, view::NodeId) -> reactive::handles::Signal<geometry::size::Size>
@@ -297,11 +307,12 @@ pub fn view::Cx::set_image(&mut self, view::NodeId, graphics::draw_list::ImageId
 pub fn view::Cx::set_keyboard_interactivity(&mut self, windowing::layer::KeyboardInteractivity)
 pub fn view::Cx::set_layer_exclusive_zone(&mut self, i32)
 pub fn view::Cx::set_layer_height(&mut self, windowing::layer::LayerExtent)
-pub fn view::Cx::set_modal(&mut self, view::NodeId)
 pub fn view::Cx::set_role(&mut self, view::NodeId, semantics::node::Role)
 pub fn view::Cx::set_text(&mut self, view::NodeId, impl view::IntoProp<alloc::string::String>)
 pub fn view::Cx::start_drag(&mut self, windowing::drag::DragSource, impl core::ops::function::FnOnce(&mut view::Cx, windowing::drag::DragOutcome) + 'static) -> bool
+pub fn view::Cx::transfer_focus_when(&mut self, view::NodeId, view::NodeId, impl core::ops::function::FnMut(&mut reactive::runtime::Runtime) -> bool + 'static)
 pub fn view::Cx::tree(&self) -> &view::ElementTree
+pub fn view::Cx::window_size(&self) -> reactive::handles::Signal<geometry::size::Size>
 pub fn view::Cx::with_animation(&mut self, impl core::convert::Into<motion::curve::Curve>, impl core::ops::function::FnOnce(&mut Self))
 impl view::Cx
 pub fn view::Cx::begin_window_move(&mut self)
@@ -329,6 +340,8 @@ impl view::Cx
 pub fn view::Cx::request_animation_frame(&mut self, impl core::ops::function::FnOnce(&mut view::Cx, core::time::Duration) + 'static)
 impl view::Cx
 pub fn view::Cx::request_animation_frame_after(&mut self, core::time::Duration, impl core::ops::function::FnOnce(&mut view::Cx, core::time::Duration) + 'static)
+impl view::Cx
+pub fn view::Cx::set_modal(&mut self, view::NodeId)
 impl view::Cx
 pub fn view::Cx::spawn<T: core::marker::Send + 'static>(&mut self, impl core::future::future::Future<Output = T> + core::marker::Send + 'static, impl core::ops::function::FnOnce(&mut view::Cx, T) + 'static) -> view::TaskId
 impl core::ops::deref::Deref for view::Cx
@@ -654,6 +667,7 @@ pub fn view::TextCache<T>::len(&self) -> usize
 pub fn view::TextCache<T>::measure(&mut self, &str, &graphics::text::TextStyle, core::option::Option<f32>) -> view::TextMetrics
 pub fn view::TextCache<T>::new(T) -> Self
 pub fn view::TextCache<T>::release(&mut self, graphics::text::TextLayoutId)
+pub fn view::TextCache<T>::reset_presentation(&mut self)
 pub fn view::TextCache<T>::set_budget(&mut self, usize)
 pub fn view::TextCache<T>::system_mut(&mut self) -> &mut T
 pub fn view::TextCache<T>::take_releases(&mut self) -> alloc::vec::Vec<graphics::text::TextLayoutId>
@@ -688,6 +702,7 @@ impl view::Ui
 pub fn view::Ui::call_tool(&mut self, &str, &str) -> core::result::Result<alloc::string::String, alloc::string::String>
 pub fn view::Ui::complete_task(&mut self, view::TaskId, alloc::boxed::Box<(dyn core::any::Any + core::marker::Send)>)
 pub fn view::Ui::cx(&mut self) -> &mut view::Cx
+pub fn view::Ui::discard_task(&mut self, view::TaskId)
 pub fn view::Ui::focused_semantic_id(&self) -> core::option::Option<semantics::node::SemanticId>
 pub fn view::Ui::handle_event(&mut self, &windowing::event::WindowEvent)
 pub fn view::Ui::idle_inhibit_request(&self) -> bool
@@ -696,19 +711,24 @@ pub fn view::Ui::inspect_signals(&self) -> inspect::SignalGraphSnapshot
 pub fn view::Ui::layer_exclusive_zone_request(&self) -> core::option::Option<i32>
 pub fn view::Ui::layer_height_request(&self) -> core::option::Option<windowing::layer::LayerExtent>
 pub fn view::Ui::layout<L: layouting::engine::LayoutEngine, T: graphics::text::TextSystem>(&mut self, &mut view::LayoutState<L>, &mut view::TextCache<T>)
+pub fn view::Ui::materials(&self) -> alloc::vec::Vec<(view::NodeKey, windowing::material::Material)>
 pub fn view::Ui::needs_frame(&self) -> bool
 pub fn view::Ui::new(impl view::View) -> Self
 pub fn view::Ui::next_delayed_frame(&self) -> core::option::Option<core::time::Duration>
 pub fn view::Ui::node_count(&self) -> usize
 pub fn view::Ui::pending_tasks(&self) -> usize
 pub fn view::Ui::perform(&mut self, semantics::node::SemanticId, &semantics::action::UiAction) -> core::result::Result<(), view::ActionError>
-pub fn view::Ui::poll_long_press(&mut self, core::time::Duration) -> bool
+pub fn view::Ui::perform_capability(&mut self, semantics::node::SemanticId, semantics::action::ActionKind) -> core::result::Result<(), view::ActionError>
+pub fn view::Ui::reset_presentation(&mut self)
+pub fn view::Ui::restore_images(&mut self, impl core::iter::traits::iterator::Iterator<Item = view::ImageUpload>)
 pub fn view::Ui::run_animation_frames(&mut self, core::time::Duration)
 pub fn view::Ui::run_delayed_frames(&mut self, core::time::Duration)
+pub fn view::Ui::scroll_into_view(&mut self, semantics::node::SemanticId) -> core::result::Result<(), view::ActionError>
 pub fn view::Ui::semantic_tree(&mut self) -> &semantics::tree::SemanticTree
 pub fn view::Ui::set_color_scheme(&mut self, view::ColorScheme)
 pub fn view::Ui::set_composited_materials(&mut self, bool)
 pub fn view::Ui::set_emulate_materials(&mut self, bool)
+pub fn view::Ui::set_motion_policy(&mut self, motion::policy::MotionPolicy)
 pub fn view::Ui::set_output_size(&mut self, core::option::Option<geometry::size::Size>)
 pub fn view::Ui::set_platform_capabilities(&mut self, windowing::platform::Capabilities)
 pub fn view::Ui::set_right_to_left(&mut self, bool)
@@ -730,6 +750,9 @@ pub fn view::Ui::tools_changed(&mut self) -> bool
 pub fn view::Ui::update(&mut self, core::time::Duration)
 pub fn view::Ui::viewport(&self) -> geometry::size::Size
 pub fn view::Ui::wants_animation_frame(&self) -> bool
+impl view::Ui
+pub fn view::Ui::cancel_pointers(&mut self)
+pub fn view::Ui::poll_long_press(&mut self, core::time::Duration) -> bool
 impl view::Ui
 pub fn view::Ui::take_drag_acceptance(&mut self) -> core::option::Option<core::option::Option<windowing::drag::DropAcceptance>>
 pub struct view::UiCounters

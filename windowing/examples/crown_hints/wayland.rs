@@ -180,7 +180,7 @@ impl ApplicationHandler<WaylandPlatform> for App {
     }
 }
 
-fn main() -> anyhow::Result<()> {
+pub fn run() -> anyhow::Result<()> {
     let mut app = App {
         started: Instant::now(),
         canvases: HashMap::new(),

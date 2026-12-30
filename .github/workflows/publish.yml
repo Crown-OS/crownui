@@ -1,67 +1,65 @@
 name: Publish
-
-# Publishes the bundled `crownui` crate to crates.io on a v* tag.
-#
-# Based on Crown-OS/.github publish.yml. Workspace members are `publish = false`;
-# what ships is the single crate `cargo xtask bundle` assembles in
-# target/bundle/crownui, so this cannot use `cargo publish -p`.
-#
-# Skips bundling and publishing when crates.io already has the version (e.g. it was
-# published locally). Needs a CARGO_REGISTRY_TOKEN secret scoped to publish-update. crates.io is
-# append-only: a version can be yanked but never reused.
-
 on:
   push:
     tags: ['v*']
+  workflow_dispatch:
 
 permissions:
   contents: read
 
-env:
-  CARGO_TERM_COLOR: always
-  CARGO_INCREMENTAL: 0
-  CROWN_CONFIG_DIR: /tmp/crownos-ci
-
-defaults:
-  run:
-    working-directory: crownui
+concurrency:
+  group: publish-${{ github.ref }}
+  cancel-in-progress: false
 
 jobs:
+  version:
+    runs-on: ubuntu-24.04
+    outputs:
+      test: ${{ steps.version.outputs.test }}
+    steps:
+      - uses: actions/checkout@v5
+      - name: Check version before reserving devices
+        id: version
+        run: |
+          if [[ "$GITHUB_EVENT_NAME" == workflow_dispatch ]]; then
+            echo "test=true" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+          version=$(python3 -c 'import tomllib; print(tomllib.load(open("Cargo.toml", "rb"))["workspace"]["package"]["version"])')
+          test "v$version" = "$GITHUB_REF_NAME"
+          status=$(curl -sS -A "crownui-publish (github.com/Crown-OS/crownui)" -o /dev/null -w '%{http_code}' \
+            "https://crates.io/api/v1/crates/crownui/$version")
+          case "$status" in
+            200) echo "::notice::Already published $version" ;;
+            404) echo "test=true" >> "$GITHUB_OUTPUT" ;;
+            *) echo "::error::Registry lookup failed ($status)"; exit 1 ;;
+          esac
+
+  platforms:
+    needs: version
+    if: needs.version.outputs.test == 'true'
+    uses: ./.github/workflows/platform-tests.yml
+  hardware:
+    needs: platforms
+    uses: ./.github/workflows/hardware.yml
   publish:
-    runs-on: ubuntu-latest
+    needs: [platforms, hardware]
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
     steps:
       - uses: actions/checkout@v5
         with:
-          path: crownui
-
-      - uses: ./crownui/.github/actions/setup
-
-      - name: Verify the tag matches the workspace version
+          persist-credentials: false
+      - uses: actions/download-artifact@v8
+        with:
+          name: candidate
+      - name: Unpack the tested candidate
         run: |
-          version=$(cargo metadata --no-deps --format-version 1 \
-            | jq -r '.packages[] | select(.name == "crownui") | .version')
-          if [ "$version" != "${GITHUB_REF_NAME#v}" ]; then
-            echo "::error::workspace version is $version but the tag is $GITHUB_REF_NAME"
-            exit 1
-          fi
-          echo "CROWNUI_VERSION=$version" >> "$GITHUB_ENV"
-
-      - name: Check whether crates.io already has this version
-        id: registry
-        run: |
-          if curl -sf -A "crownui-publish (github.com/Crown-OS/crownui)" \
-            "https://crates.io/api/v1/crates/crownui/$CROWNUI_VERSION" > /dev/null; then
-            echo "::notice::crownui $CROWNUI_VERSION is already on crates.io; skipping publish"
-            echo "published=true" >> "$GITHUB_OUTPUT"
-          fi
-
-      - name: Bundle and verify
-        if: steps.registry.outputs.published != 'true'
-        run: cargo xtask bundle
-
-      # `cargo xtask bundle` just built and verified these exact sources.
-      - name: Publish
-        if: steps.registry.outputs.published != 'true'
+          mkdir -p target/bundle
+          tar -C target/bundle -xzf candidate.tar.gz
+          cargo publish --manifest-path target/bundle/crownui/Cargo.toml --allow-dirty --no-verify --dry-run
+      - name: Publish the qualified version
+        if: github.event_name == 'push' && startsWith(github.ref, 'refs/tags/v')
         env:
           CARGO_REGISTRY_TOKEN: ${{ secrets.CARGO_REGISTRY_TOKEN }}
         run: cargo publish --manifest-path target/bundle/crownui/Cargo.toml --allow-dirty --no-verify

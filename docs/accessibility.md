@@ -96,7 +96,9 @@ The bridge maps each CrownUI role to an AccessKit role.
 
 Each node also carries its bounds. CrownUI lays out in logical pixels, and the bridge scales them to the physical pixels AT-SPI expects. Nodes scrolled out of view stay in the tree and are marked offscreen.
 
-A screen reader can act on the app too. Click, focus, hover, typing and scrolling reach your listeners the same way user input does. Increment, decrement, expand, collapse, blur, context menu and scroll-into-view requests are not wired up yet. The bridge logs them at debug level and does nothing.
+The bridge handles the actions that the platform sends through AccessKit. Click, focus, hover, typing and scrolling reach your listeners the same way user input does. Increment and decrement step a slider as the up and down arrow keys do, and leave keyboard focus where it is. Expand and collapse open and close a select or a popup menu. Scroll-into-view scrolls the containers around a node. A disabled control refuses steps, expand and collapse. A control behind an open modal refuses scroll-into-view too. A repeated expand leaves an open control open. Blur and context menu requests are not wired up yet. The bridge logs them at debug level and does nothing.
+
+On Linux, the current AT-SPI adapter exposes only click through its Action interface. A slider or progress bar with a numeric value (`25`, `40%`) also reports that number through the Value interface. CrownUI ignores numeric writes. They cannot adjust the slider or move keyboard focus.
 
 ## See the tree yourself
 
@@ -141,7 +143,7 @@ The bridge works in the background. AccessKit runs its own thread and calls back
 
 The design has these costs.
 
-- Coverage is a subset of ARIA. CrownUI sets `checked`, `disabled`, `focused`, `secure` and `offscreen`. It never sets `expanded` or `selected`, so a screen reader does not hear that a menu is open or that a list row is selected.
-- Screen reader actions beyond click, focus, hover, typing and scrolling are dropped, as described above. Sliders and disclosures need a pointer or the keyboard today.
+- Coverage is a subset of ARIA. CrownUI sets `checked`, `disabled`, `expanded`, `focused`, `secure` and `offscreen`. It never sets `selected`, so a screen reader does not hear that a list row is selected.
+- Blur and context menu requests are dropped, as described above. The number of a slider goes out without its range.
 - Plain containers vanish from the tree. That keeps the tree short and the announcements clean, but a group you meant to announce needs a `.label(..)` or a `.role(..)` to stay.
 - AccessKit adds dependencies and a D-Bus connection per window. The feature flag removes them for apps that ship without it.

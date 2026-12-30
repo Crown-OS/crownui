@@ -100,6 +100,7 @@ button("Expand").on_click(move |cx, _| {
 
 Each returns a signal the view keeps up to date. Read it inside `bind` to react to changes.
 
+- `motion_policy` (`fn(&self) -> Signal<MotionPolicy>`): How much motion the window plays. See [animation](../animation.md#motion-policy).
 - `color_scheme` (`fn(&self) -> Signal<ColorScheme>`): The window's light or dark scheme. It drives `.dark(..)` variants and is also provided in the root scope's environment.
 - `scale_factor` (`fn(&self) -> Signal<f32>`): Device pixels per logical pixel, so pixel art can be made at the size it shows.
 - `output_size` (`fn(&self) -> Signal<Option<Size>>`): Logical size of the output the window is on, once the platform reports it. Layer surfaces use it to place themselves against the whole screen.

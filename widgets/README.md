@@ -13,25 +13,55 @@ DOM listener and variant applies.
 | `button(label)` | `ButtonKind` | role button, focusable, Enter/Space click |
 | `toggle(on)` | `ToggleKind` | switch bound to a `Signal<bool>`, animated knob |
 | `text_field(value)` | `TextFieldKind` | editable `Signal<String>`; fires `on_input`/`on_change`/`on_submit` |
+| `text_area(value, placeholder)` | `TextAreaKind` | Edit multiple lines. Enter adds a line and Ctrl+Enter submits. |
 | `scroll_view(content)` | `ScrollViewKind` | wheel/touchpad scrolling with clamped offset; `.scroll_handle(handle)` (`ScrollOptions`) lets app code read and drive it |
 | `lazy_vstack(items, key, row_height, row)` | `LazyVStackKind` | virtualized list: only visible rows are mounted |
 | `lazy_list(count, revision, row_height, row)` | `LazyListKind` | virtualized list addressed by index: `row(cx, index)` reads app data, nothing is cloned; bumping `revision` rebuilds the rows in view; `.content_padding(px)` (`LazyListOptions`), `.scroll_handle(handle)` |
 | `lazy_grid(count, revision, cell, gap, item)` | `LazyListKind` | the same as an auto-fill grid (`repeat(auto-fill, minmax(cell.width, 1fr))`); whole rows in view plus 4 of overscan are mounted; `ScrollHandle::columns` reports the column count |
+| `variable_list(items, key, estimated_height, row)` | `VariableListKind` | virtualized list of rows as tall as their content; the top visible row stays put across prepends, height changes and resizes; `.scroll_handle(handle)` drives the offset (the handle's index methods do nothing here) |
 | `canvas(painter)` | `CanvasKind` | custom drawing into a `DrawList`, re-run on size/signal change |
 | `image(width, height, rgba)` | `ImageKind` | straight-alpha RGBA8 pixels, freed on unmount |
 | `cover_image(image, natural_size, radius)` | `CoverImageKind` | a registered image cropped to cover its box, rounded |
 | `svg(source)` / `icon(source, tint)` | `SvgKind` | vector art via usvg (solid fills/strokes) |
 | `popover(anchor, open, content)` | `PopoverKind` | overlay below the anchor; Escape closes |
 
-Defaults are deliberately plain (system-neutral colors, no theme); `widgets::kit` layers the CrownOS
-look on top. Adding a widget: see the recipe in the workspace `AGENTS.md`.
+## Adaptive controls
 
-## `kit`: the CrownOS widgets
+`kit::ControlStyle::Automatic` is the default. It selects Crown, Linux, Windows, Mac or
+Material from the window host. The processor architecture does not affect presentation.
+`crowntest::TestApp` uses a deterministic headless host with Crown geometry. Set
+`cx.provide(windowing::HostPlatform::Android)` inside a test component to simulate another host.
+
+- `kit::provide_control_style(cx, style)` returns a signal. Set it to change the mounted controls
+  in that scope. A nested scope can supply its own style. Explicit dimensions take precedence.
+- `kit::use_control_style(cx)` returns a `ControlContext`. Read `context.metrics(runtime)` inside
+  a binding or a painter. To extend a profile, copy `ControlStyle::Mac.metrics(context.host)`,
+  edit its fields, then provide `ControlStyle::Custom(metrics)`. Use positive dimensions and
+  leave room for the switch thumb inside its track.
+- `kit::window_header(title)` provides a heading and the Linux client window controls.
+  Changing a visual style never changes frame ownership or keyboard shortcuts.
+- `kit::navigation_split(show_detail, menu, detail)` uses one page below 600 logical pixels,
+  a compact sidebar from 600 to 839, and a full sidebar from 840. Set the Boolean signal on
+  selection and clear it on Back. Both views stay mounted.
+- `kit::select` opens a bottom sheet in compact touch windows and an anchored list elsewhere.
+  Use `.presentation(SelectPresentation::Anchored)` or `.presentation(SelectPresentation::Sheet)`
+  to override this choice. Resize keeps focus, the highlight and the committed selection.
+- `kit::setting_row` stacks the label above the editor when the row is narrower than 356 logical pixels.
+  Buttons, switches, text inputs, search and sliders use the common metrics. Other kit components
+  inherit the palette. Canvas and explicitly styled layout primitives keep their own geometry.
+
+Run `cargo run -p crownui --example preferences` for the shared screen. The preview catalog
+contains the window header and navigation split. See `tests/kit_adaptive.rs` for examples of
+style overrides, resizing and input tests.
+
+## Themed widgets
 
 Ported from `crownuikit` with its geometry, springs and palette. Every color comes from one `Theme`
 read through `use_theme(cx)`; `provide_theme(cx, theme)` sets it for a subtree and
-`provide_configured_theme(cx)` builds it from `appearance.ron` (mode, accent) and `theme.ron`
-(accent gradient and per-slot overrides) via `crownconfig`, following edits while mounted.
+on Linux, `provide_configured_theme(cx)` builds it from `appearance.ron` (mode, accent) and `theme.ron`
+(accent gradient and per-slot overrides) via `crownconfig`, following edits while mounted. It also applies the
+animation profile to the window (`cx.motion_policy()`); a window with its own theme calls
+`provide_configured_motion(cx)`.
 
 - Options are chained on the element before listeners: `button("Save").variant(ButtonVariant::Primary)`.
 - Register the bundled font: `AppConfig::new(..).font(kit::inter_font().to_vec(), Some(kit::INTER_FAMILY))`.

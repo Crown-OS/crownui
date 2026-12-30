@@ -7,6 +7,7 @@ use super::{
     handles::{OpenedBy, SelectHandles},
     keyboard::handle_key,
     metrics::*,
+    options::SelectPresentation,
     panel::select_panel,
     skin::build_skin,
 };
@@ -24,6 +25,7 @@ pub struct SelectKind {
     selected: Signal<Option<usize>>,
     pub(super) placeholder: String,
     pub(super) start_open: bool,
+    pub(super) presentation: SelectPresentation,
 }
 
 impl Kind for SelectKind {
@@ -33,7 +35,12 @@ impl Kind for SelectKind {
         let disabled = cx.observe_disabled(node);
         let interaction = Interaction::track(cx, node);
         let popup = AnchoredPopup::new(cx, node, Size::new(TRIGGER_WIDTH, TRIGGER_HEIGHT));
+        let style = crate::kit::use_control_style(cx);
+        style.bind_type(cx, node);
+        style.bind_height(cx, node, |metrics| metrics.field_height);
         let handles = SelectHandles {
+            style,
+            row_height: cx.memo(move |runtime| ROW_HEIGHT.max(style.metrics(runtime).touch_target)),
             popup,
             options: self.options,
             placeholder: cx.signal(self.placeholder),
@@ -42,7 +49,49 @@ impl Kind for SelectKind {
             typed: cx.signal(String::new()),
             root: node,
         };
+        let anchor = cx.observe_rect(node);
+        let window = cx.window_size();
+        let mut previous_extent = None;
+        cx.effect(move |runtime| {
+            if !popup.is_open(runtime) {
+                previous_extent = None;
+                return;
+            }
+            let viewport = window.get(runtime);
+            let anchor = anchor.get(runtime);
+            let sheet = match self.presentation {
+                SelectPresentation::Automatic => {
+                    viewport.width < 600.0 && style.metrics(runtime).touch_target > 0.0
+                }
+                SelectPresentation::Anchored => false,
+                SelectPresentation::Sheet => true,
+            };
+            let height = panel_height(
+                handles.option_count(runtime),
+                handles.row_height.get(runtime),
+            );
+            popup.reposition(runtime, anchor, viewport, height, sheet);
+            let extent = (
+                anchor.size,
+                popup.rows_height(runtime),
+                handles.row_height.get(runtime),
+                sheet,
+            );
+            if previous_extent.replace(extent) == Some(extent) {
+                return;
+            }
+            runtime.untrack(|runtime| {
+                if let Some(row) = handles
+                    .highlighted
+                    .get(runtime)
+                    .or_else(|| handles.selected.get(runtime))
+                {
+                    handles.show_row(runtime, row);
+                }
+            });
+        });
         cx.set_role(node, Role::ComboBox);
+        cx.bind_expanded(node, move |runtime| popup.is_open(runtime));
         cx.bind_value(node, move |runtime| {
             let selected = handles.selected.get(runtime);
             handles
@@ -91,7 +140,7 @@ impl Kind for SelectKind {
             )
             .absolute()
             .top_layer()
-            .left(0.0)
+            .left(bind(move |runtime| popup.left(runtime)))
             .top(bind(move |runtime| popup.top(runtime)))
             .transition(instant()),
         );
@@ -111,11 +160,11 @@ pub(super) fn select_element(
         selected,
         placeholder: String::new(),
         start_open: false,
+        presentation: SelectPresentation::Automatic,
     })
     .relative()
     .self_start()
     .w(TRIGGER_WIDTH)
-    .h(TRIGGER_HEIGHT)
     .shrink(0.0)
     .focusable(true)
 }

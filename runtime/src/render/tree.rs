@@ -23,8 +23,9 @@ pub(crate) struct RenderNode {
     pub(crate) painted: Painted,
     /// Whether the node is in [`RenderTree::active`].
     active: bool,
-    /// Whether it animates where nothing shows it, inside a hidden or transparent ancestor.
-    asleep: bool,
+    /// Whether it animates where nothing shows it: inside a hidden or transparent ancestor, or
+    /// outside a clip.
+    pub(super) asleep: bool,
     /// Where the node and its descendants drew when last composed, in its own coordinates;
     /// `None` once anything inside changed, or when a top-layer descendant draws elsewhere.
     pub(crate) subtree: Option<Painted>,
@@ -187,6 +188,7 @@ impl RenderTree {
                         parent.nearby = None;
                     }
                 }
+                RenderOp::FinishAnimations => self.finish_animations(),
                 RenderOp::Content(key, content) => {
                     self.uses.add(&content);
                     let node = self.touch(key);
@@ -252,6 +254,23 @@ impl RenderTree {
             node.subtree = None;
             child = Some(key);
             current = node.parent;
+        }
+    }
+
+    /// Lands every moving value on its target. The next frame ticks the nodes that were moving,
+    /// which removes those that only waited for their exit.
+    fn finish_animations(&mut self) {
+        for (&key, node) in &mut self.nodes {
+            if !node.frame.is_animating() && !node.values.is_animating() {
+                continue;
+            }
+            node.frame.finish();
+            node.values.finish();
+            node.asleep = false;
+            if !node.active {
+                node.active = true;
+                self.active.push(key);
+            }
         }
     }
 
@@ -428,12 +447,12 @@ impl RenderTree {
         (composition, stats)
     }
 
-    /// Lets animations that were not composed go on without frames of their own. A change that
-    /// shows them draws one, and the time they are at does not depend on frames.
+    /// Lets animations that nothing shows go on without frames of their own. A change that shows
+    /// them draws one, and the time they are at does not depend on frames.
     fn rest_unseen_animations(&mut self) {
         for key in &self.active {
             if let Some(node) = self.nodes.get_mut(key) {
-                node.asleep = !node.exiting && node.cached_at != self.tick;
+                node.asleep = !node.exiting && (node.asleep || node.cached_at != self.tick);
             }
         }
     }

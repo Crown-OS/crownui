@@ -1,6 +1,6 @@
 use std::time::Duration;
 
-use crate::{CubicBezier, Spring, TimingCurve};
+use crate::{CubicBezier, MotionPolicy, Spring, TimingCurve};
 
 /// How a property moves to a new value.
 #[derive(Debug, Clone, Copy, PartialEq)]
@@ -83,5 +83,10 @@ impl Transaction {
         Self {
             curve: curve.into(),
         }
+    }
+
+    /// This transaction as `policy` plays it, or `None` when the change must land at once.
+    pub fn under(self, policy: MotionPolicy) -> Option<Self> {
+        policy.resolve(self.curve).map(Self::new)
     }
 }

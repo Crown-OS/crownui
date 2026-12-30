@@ -107,7 +107,7 @@ impl Kind for KeybindInputKind {
                 0.0
             }
         };
-        let mut layers = mount_chrome(cx, theme, FIELD_RADIUS, ring).to_vec();
+        let mut layers = mount_chrome(cx, theme, |_| FIELD_RADIUS, ring).to_vec();
         let caps = for_each(
             pieces,
             |piece| piece.clone(),

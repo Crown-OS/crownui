@@ -62,7 +62,7 @@ impl SemanticsBuilder<'_> {
             focusable: element.is_focusable(),
             disabled: element.disabled,
             checked: element.semantics.checked,
-            expanded: None,
+            expanded: element.expanded,
             selected: false,
             secure: element.semantics.secure,
             offscreen: self
@@ -88,6 +88,19 @@ impl SemanticsBuilder<'_> {
         }
         if element.style.layout.overflow == layouting::Overflow::Scroll {
             node.actions.push(ActionKind::Scroll);
+        }
+        if role == Role::Slider && !element.disabled && element.listens_to(ListenerKind::KeyDown) {
+            node.actions
+                .extend([ActionKind::Increment, ActionKind::Decrement]);
+        }
+        if !element.disabled && element.listens_to(ListenerKind::Click) {
+            node.actions.extend(element.expanded.map(|expanded| {
+                if expanded {
+                    ActionKind::Collapse
+                } else {
+                    ActionKind::Expand
+                }
+            }));
         }
         node.actions.dedup();
         let descendants = self.nodes.len();

@@ -56,6 +56,10 @@ pub struct Theme {
 }
 
 impl Theme {
+    pub(crate) const fn knob_rim(&self) -> Color {
+        rgb(0xf5deb3)
+    }
+
     /// The palette in force before anything is loaded: dark, purple, what `Appearance::default`
     /// describes.
     pub const DEFAULT: Self = Self::dark();

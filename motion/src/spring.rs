@@ -68,6 +68,15 @@ impl Spring {
         self.damping_ratio
     }
 
+    /// This spring taking `factor` times as long, with the same damping ratio.
+    #[must_use]
+    pub fn time_scaled(self, factor: f32) -> Self {
+        Self {
+            natural_frequency: self.natural_frequency / factor.max(1e-3),
+            ..self
+        }
+    }
+
     /// The offset at which the spring holds the energy it has moving at one unit per second.
     pub(crate) fn offset_per_velocity(self) -> f32 {
         self.natural_frequency.recip()

@@ -18,7 +18,7 @@ impl FrameHistory {
         self.frames.push_back(stats);
     }
 
-    #[cfg(feature = "mcp")]
+    #[cfg(all(target_os = "linux", feature = "mcp"))]
     pub(crate) fn snapshot(&self) -> Vec<FrameStats> {
         self.frames.iter().copied().collect()
     }

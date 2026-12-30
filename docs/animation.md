@@ -168,9 +168,34 @@ Do not wait for a deadline with animation frames: each one wakes the UI thread a
 cx.request_animation_frame_after(Duration::from_secs(3), move |cx, _| shown.set(cx, false));
 ```
 
+## Motion policy
+
+The user picks how much motion they want. `cx.motion_policy()` is the signal that holds the choice for the window, and every transition, enter, exit and `cx.with_animation` goes through it.
+
+| Policy | Effect |
+|---|---|
+| `MotionPolicy::None` | Changes land in the frame that makes them. Exits leave at once and spinners rest. |
+| `MotionPolicy::Snappy` | Transitions take 0.8 of their time. |
+| `MotionPolicy::Standard` | Transitions play as written. The default. |
+| `MotionPolicy::Smooth` | Transitions take 1.25 of their time. |
+
+A policy changes how long a curve takes and never its shape: a spring keeps its damping ratio. Repeating curves keep their pace. A change of policy applies to the next transition. A change to `None` also lands what is moving now, and repeating curves start again when motion is back.
+
+On CrownOS, `kit::provide_configured_theme(cx)` also follows the animation profile of `appearance.ron`. A window with its own theme calls `kit::provide_configured_motion(cx)`.
+
+Code that steps its own frames must ask the policy for its curve:
+
+```rust
+let policy = cx.motion_policy().get(cx);
+match policy.resolve(Spring::smooth()) {
+    Some(curve) => start_moving(cx, target, curve),
+    None => position.set(cx, target),
+}
+```
+
 ## Testing animations
 
-`crowntest` drives the same pipeline on a manual clock. `app.advance_ms(100)` moves time forward, `app.settle()` runs until every animation and every delay ends, and `app.is_animating()` tells you whether anything is still moving. See [testing](testing.md).
+`crowntest` drives the same pipeline on a manual clock. `app.advance_ms(100)` moves time forward, `app.settle()` runs until every animation and every delay ends, and `app.is_animating()` tells you whether anything is still moving. See [testing](testing.md). `app.set_motion_policy(MotionPolicy::None)` tests a window without motion.
 
 ```rust
 let mut app = TestApp::new(like_button());

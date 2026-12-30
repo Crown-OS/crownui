@@ -127,43 +127,123 @@ pub enum StyleProp {
 }
 
 fn apply_edges(insets: &mut geometry::Insets, edges: Edges, value: f32) {
-    match edges {
-        Edges::All => *insets = geometry::Insets::uniform(value),
-        Edges::Horizontal => (insets.left, insets.right) = (value, value),
-        Edges::Vertical => (insets.top, insets.bottom) = (value, value),
-        Edges::Top => insets.top = value,
-        Edges::Right => insets.right = value,
-        Edges::Bottom => insets.bottom = value,
-        Edges::Left => insets.left = value,
-    }
+    let targets = [
+        &mut insets.top,
+        &mut insets.right,
+        &mut insets.bottom,
+        &mut insets.left,
+    ];
+    set_parts(edges.mask(), targets, value);
 }
 
 fn apply_corners(radii: &mut CornerRadii, corners: Corners, value: f32) {
-    let (top_left, top_right, bottom_right, bottom_left) = match corners {
-        Corners::All => (true, true, true, true),
-        Corners::Top => (true, true, false, false),
-        Corners::Right => (false, true, true, false),
-        Corners::Bottom => (false, false, true, true),
-        Corners::Left => (true, false, false, true),
-        Corners::TopLeft => (true, false, false, false),
-        Corners::TopRight => (false, true, false, false),
-        Corners::BottomRight => (false, false, true, false),
-        Corners::BottomLeft => (false, false, false, true),
-    };
     let targets = [
-        (top_left, &mut radii.top_left),
-        (top_right, &mut radii.top_right),
-        (bottom_right, &mut radii.bottom_right),
-        (bottom_left, &mut radii.bottom_left),
+        &mut radii.top_left,
+        &mut radii.top_right,
+        &mut radii.bottom_right,
+        &mut radii.bottom_left,
     ];
-    for (selected, radius) in targets {
-        if selected {
-            *radius = value;
+    set_parts(corners.mask(), targets, value);
+}
+
+fn set_parts(mask: u32, parts: [&mut f32; 4], value: f32) {
+    for (index, target) in parts.into_iter().enumerate() {
+        if mask & (1 << index) != 0 {
+            *target = value;
+        }
+    }
+}
+
+impl Edges {
+    fn mask(self) -> u32 {
+        match self {
+            Self::All => 0b1111,
+            Self::Horizontal => 0b1010,
+            Self::Vertical => 0b0101,
+            Self::Top => 1,
+            Self::Right => 2,
+            Self::Bottom => 4,
+            Self::Left => 8,
+        }
+    }
+}
+
+impl Corners {
+    fn mask(self) -> u32 {
+        match self {
+            Self::All => 0b1111,
+            Self::Top => 0b0011,
+            Self::Right => 0b0110,
+            Self::Bottom => 0b1100,
+            Self::Left => 0b1001,
+            Self::TopLeft => 1,
+            Self::TopRight => 2,
+            Self::BottomRight => 4,
+            Self::BottomLeft => 8,
         }
     }
 }
 
 impl StyleProp {
+    // Four bits per edge or corner group and two for the gap axes.
+    pub(crate) fn parts(&self) -> u32 {
+        match self {
+            Self::Padding(edges, _) => edges.mask(),
+            Self::Margin(edges, _) => edges.mask() << 4,
+            Self::Inset(edges, _) => edges.mask() << 8,
+            Self::Radius(corners, _) => corners.mask() << 12,
+            Self::Gap(x, y) => (u32::from(x.is_some()) << 16) | (u32::from(y.is_some()) << 17),
+            _ => 0,
+        }
+    }
+
+    pub(crate) fn uncovered(&self, explicit: u32, mut apply: impl FnMut(&Self)) {
+        let parts = self.parts();
+        if parts & explicit == 0 {
+            apply(self);
+            return;
+        }
+        let mut try_part = |part: Self| {
+            if part.parts() & parts & !explicit != 0 {
+                apply(&part);
+            }
+        };
+        match *self {
+            Self::Radius(_, radius) => {
+                for corner in [
+                    Corners::TopLeft,
+                    Corners::TopRight,
+                    Corners::BottomRight,
+                    Corners::BottomLeft,
+                ] {
+                    try_part(Self::Radius(corner, radius));
+                }
+            }
+            Self::Gap(x, y) => {
+                try_part(Self::Gap(x, None));
+                try_part(Self::Gap(None, y));
+            }
+            _ => {
+                for side in [Edges::Top, Edges::Right, Edges::Bottom, Edges::Left] {
+                    match *self {
+                        Self::Padding(_, value) => try_part(Self::Padding(side, value)),
+                        Self::Margin(_, value) => try_part(Self::Margin(side, value)),
+                        Self::Inset(_, value) => try_part(Self::Inset(side, value)),
+                        _ => {}
+                    }
+                }
+            }
+        }
+    }
+
+    pub(crate) fn replaces(&self, default: &Self) -> bool {
+        match (self, default) {
+            (Self::Size(size, _), Self::Size(other, _)) => size == other,
+            _ if default.parts() != 0 => self.parts() & default.parts() == default.parts(),
+            _ => std::mem::discriminant(self) == std::mem::discriminant(default),
+        }
+    }
+
     /// Whether this property may appear in a state variant (`hover`, `dark` …).
     pub fn is_visual(&self) -> bool {
         self.impact()
@@ -277,18 +357,9 @@ impl StyleProp {
             Self::Display(display) => layout.display = *display,
             Self::Position(position) => layout.position = *position,
             Self::Inset(edges, value) => {
-                let mut insets = geometry::Insets::ZERO;
-                apply_edges(&mut insets, *edges, *value);
-                let sides = [
-                    matches!(edges, Edges::All | Edges::Vertical | Edges::Top),
-                    matches!(edges, Edges::All | Edges::Horizontal | Edges::Right),
-                    matches!(edges, Edges::All | Edges::Vertical | Edges::Bottom),
-                    matches!(edges, Edges::All | Edges::Horizontal | Edges::Left),
-                ];
-                let values = [insets.top, insets.right, insets.bottom, insets.left];
-                for ((slot, selected), value) in layout.inset.iter_mut().zip(sides).zip(values) {
-                    if selected {
-                        *slot = Dimension::Length(value);
+                for (index, slot) in layout.inset.iter_mut().enumerate() {
+                    if edges.mask() & (1 << index) != 0 {
+                        *slot = Dimension::Length(*value);
                     }
                 }
             }
@@ -416,6 +487,43 @@ impl StyleProp {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn partial_defaults_are_equivalent_to_applying_explicit_modifiers_last() {
+        let defaults = [
+            StyleProp::Padding(Edges::All, 11.0),
+            StyleProp::Margin(Edges::Vertical, 13.0),
+            StyleProp::Inset(Edges::Horizontal, 15.0),
+            StyleProp::Radius(Corners::Right, 17.0),
+            StyleProp::Gap(Some(19.0), Some(23.0)),
+        ];
+        let overrides = [
+            StyleProp::Padding(Edges::Left, 3.0),
+            StyleProp::Margin(Edges::Top, 4.0),
+            StyleProp::Inset(Edges::Right, 5.0),
+            StyleProp::Radius(Corners::Bottom, 6.0),
+            StyleProp::Gap(None, Some(7.0)),
+        ];
+        for combination in 0..1 << overrides.len() {
+            let mut explicit = 0;
+            let mut expected = NodeStyle::default();
+            let mut actual = NodeStyle::default();
+            for prop in &defaults {
+                prop.apply(&mut expected);
+            }
+            for (index, prop) in overrides.iter().enumerate() {
+                if combination & (1 << index) != 0 {
+                    prop.apply(&mut expected);
+                    prop.apply(&mut actual);
+                    explicit |= prop.parts();
+                }
+            }
+            for prop in &defaults {
+                prop.uncovered(explicit, |part| part.apply(&mut actual));
+            }
+            assert_eq!(actual, expected, "combination {combination}");
+        }
+    }
 
     #[test]
     fn a_text_blur_reaches_the_resolved_style_and_its_cache_key() {

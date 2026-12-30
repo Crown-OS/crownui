@@ -105,6 +105,9 @@ impl Rect {
 
     /// Rounds the edges outwards onto the device pixel grid at `scale`.
     pub fn snap_out(self, scale: f32) -> Self {
+        if self.size.is_empty() {
+            return self;
+        }
         let snap_down = |value: f32| (value * scale).floor() / scale;
         let snap_up = |value: f32| (value * scale).ceil() / scale;
         let (min_x, min_y) = (snap_down(self.min_x()), snap_down(self.min_y()));
@@ -149,6 +152,15 @@ mod tests {
     fn disjoint_rectangles_have_no_intersection() {
         let left = Rect::from_xywh(0.0, 0.0, 1.0, 1.0);
         assert_eq!(left.intersection(Rect::from_xywh(2.0, 0.0, 1.0, 1.0)), None);
+    }
+
+    #[test]
+    fn snapping_an_empty_damage_region_keeps_it_empty() {
+        for (width, height) in [(0.0, 5.0), (3.0, 0.0), (0.0, 0.0)] {
+            let rect = Rect::from_xywh(-0.3, 0.3, width, height);
+            assert!(rect.snap_out(1.25).size.is_empty());
+            assert!(rect.snap_out(2.0).size.is_empty());
+        }
     }
 
     #[test]

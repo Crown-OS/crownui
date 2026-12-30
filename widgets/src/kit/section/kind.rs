@@ -2,13 +2,12 @@ use semantics::Role;
 use view::{Cx, Kind, NodeId, Semantic, Styled, ViewSeq};
 
 use crate::{
-    kit::{TEXT_SIZE, card, use_theme},
+    kit::{card, use_control_style, use_theme},
     text::text,
     util::themed::themed,
 };
 
 pub(super) const HEADING_GAP: f32 = 8.0;
-const HEADING_TEXT_SIZE: f32 = TEXT_SIZE - 2.0;
 const HEADING_INSET: f32 = 4.0;
 
 /// The kind behind [`section`](super::section).
@@ -22,9 +21,13 @@ impl<C: ViewSeq> Kind for SectionKind<C> {
 
     fn mount(self, cx: &mut Cx, node: NodeId) {
         let theme = use_theme(cx);
+        let style = use_control_style(cx);
+        style.bind_family(cx, node);
         let heading = text(self.title)
             .role(Role::Heading)
-            .text_size(HEADING_TEXT_SIZE)
+            .text_size(view::bind(move |runtime| {
+                style.metrics(runtime).text_size - 2.0
+            }))
             .font_semibold()
             .px(HEADING_INSET)
             .text_color(themed(theme, |theme| theme.text.muted));

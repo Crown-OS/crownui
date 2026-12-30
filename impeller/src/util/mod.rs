@@ -1,4 +1,5 @@
 pub(crate) mod blur;
+#[cfg(target_os = "linux")]
 pub(crate) mod device_number;
 pub(crate) mod flatten;
 pub(crate) mod fragment_program;

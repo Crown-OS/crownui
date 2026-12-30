@@ -5,30 +5,47 @@ edition.workspace = true
 rust-version.workspace = true
 license.workspace = true
 publish.workspace = true
-description = "Impeller (Flutter's renderer) backend for CrownUI: text shaping and Vulkan/GLES rendering on Wayland."
+description = "Impeller (Flutter's renderer) backend for CrownUI: text shaping and Vulkan, GLES and Metal rendering."
 
 [dependencies]
 graphics = { path = "../graphics" }
 geometry = { path = "../geometry" }
 impellers = { version = "=0.4.3", features = ["prebuilt_libs", "cache_libs"] }
-ash = "0.38"
-khronos-egl = { version = "6", features = ["static"] }
-glow = "0.16"
 png = "0.18"
 rustc-hash = { workspace = true }
-wayland-egl = "0.32"
-raw-window-handle = { workspace = true }
 thiserror = { workspace = true }
 tracing = { workspace = true }
 
+[target.'cfg(not(target_os = "macos"))'.dependencies]
+raw-window-handle = { workspace = true }
+
+[target.'cfg(target_os = "linux")'.dependencies]
+ash = "0.38"
+glow = "0.16"
+khronos-egl = { version = "6", features = ["static"] }
+wayland-egl = "0.32"
+
+[target.'cfg(any(target_os = "windows", target_os = "android"))'.dependencies]
+khronos-egl = { version = "6", features = ["dynamic"] }
+libloading = "0.8"
+
+[target.'cfg(target_os = "macos")'.dependencies]
+objc2 = "0.6"
+objc2-metal = { version = "0.3", default-features = false, features = ["MTLDevice", "MTLTexture"] }
+objc2-quartz-core = { version = "0.3", default-features = false, features = ["CALayer", "CAMetalLayer", "objc2-metal", "objc2-core-foundation"] }
+
 [features]
+gpu-probe = []
 static = ["impellers/static_link"]
 
-[dev-dependencies]
+[target.'cfg(target_os = "linux")'.dev-dependencies]
 gbm = { version = "0.18", default-features = false }
-anyhow = { workspace = true }
+x11-dl = "2.21"
 input = { path = "../input" }
-windowing = { path = "../windowing" }
+windowing = { path = "../windowing", default-features = false, features = ["wayland", "output-info"] }
+
+[dev-dependencies]
+anyhow = { workspace = true }
 
 [lints]
 workspace = true

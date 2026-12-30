@@ -15,7 +15,7 @@ fn inset_stroke(
     let inset = width / 2.0;
     list.stroke(
         Rect::new(Point::ZERO, bounds).inset(Insets::uniform(inset)),
-        CornerRadii::uniform(radius - inset),
+        CornerRadii::uniform((radius - inset).max(0.0)),
         width,
         paint,
     );
@@ -24,10 +24,11 @@ fn inset_stroke(
 pub(crate) fn mount_chrome(
     cx: &mut Cx,
     theme: Signal<Theme>,
-    radius: f32,
+    radius: impl Fn(&mut Runtime) -> f32 + Copy + 'static,
     ring: impl Fn(&mut Runtime) -> f32 + 'static,
 ) -> [NodeId; 2] {
     let surface = canvas(move |runtime, bounds, list| {
+        let radius = radius(runtime);
         let colors = theme.with(runtime, |theme| theme.popover);
         list.fill(
             Rect::new(Point::ZERO, bounds),
@@ -37,6 +38,7 @@ pub(crate) fn mount_chrome(
         inset_stroke(list, bounds, radius, 1.0, colors.border);
     });
     let edge = canvas(move |runtime, bounds, list| {
+        let radius = radius(runtime);
         let ring = theme.with(runtime, |theme| theme.popover.ring);
         inset_stroke(list, bounds, radius, 1.0, ring.vertical(0.0, bounds.height));
     })

@@ -6,8 +6,15 @@ use input::{AxisSource, Keybind, Modifiers, PointerButton, PointerEvent, WheelDe
 use runtime::InlineApp;
 use semantics::{Query, SemanticId, SemanticNode, UiAction};
 use taffy_layout::TaffyEngine;
-use view::{ColorScheme, Ui, View};
+use view::{ColorScheme, MotionPolicy, Ui, View};
 use windowing::{WindowEvent, dpi::PhysicalSize};
+
+fn headless(root: impl View) -> impl View {
+    view::component(move |cx| {
+        cx.provide(windowing::HostPlatform::Headless);
+        root
+    })
+}
 
 const DEFAULT_SIZE: Size = Size::new(800.0, 600.0);
 
@@ -26,7 +33,7 @@ impl TestApp {
 
     /// Mounts `root` in a window of the given size.
     pub fn with_size(root: impl View, width: f32, height: f32) -> Self {
-        match InlineApp::new(root, TaffyEngine::new(), Size::new(width, height)) {
+        match InlineApp::new(headless(root), TaffyEngine::new(), Size::new(width, height)) {
             Ok(app) => Self {
                 app,
                 clipboard: Vec::new(),
@@ -68,7 +75,7 @@ impl<G: GraphicsBackend> TestApp<G> {
         G: CreateRenderer<S>,
     {
         let app = InlineApp::with_surface(
-            root,
+            headless(root),
             TaffyEngine::new(),
             Size::new(width, height),
             scale,
@@ -310,6 +317,13 @@ impl<G: GraphicsBackend> TestApp<G> {
     /// Switches light/dark appearance.
     pub fn set_color_scheme(&mut self, scheme: ColorScheme) -> &mut Self {
         self.app.ui().set_color_scheme(scheme);
+        self.render();
+        self
+    }
+
+    /// Changes how much motion the window plays.
+    pub fn set_motion_policy(&mut self, policy: MotionPolicy) -> &mut Self {
+        self.app.ui().set_motion_policy(policy);
         self.render();
         self
     }
