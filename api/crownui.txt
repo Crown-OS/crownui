@@ -107,6 +107,7 @@ pub use crownui::prelude::Material
 pub use crownui::prelude::MaterialBlur
 pub use crownui::prelude::MaterialShadow
 pub use crownui::prelude::Memo
+pub use crownui::prelude::MotionPolicy
 pub use crownui::prelude::Point
 pub use crownui::prelude::PointerEvents
 pub use crownui::prelude::Rect

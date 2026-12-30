@@ -114,6 +114,17 @@ impl ElementTree {
         }
     }
 
+    /// Plays the repeating transitions of nodes already on screen from their first value again.
+    /// Only those keep their enter style once it was used.
+    pub(crate) fn restart_repeating(&mut self) {
+        for (id, node) in self.nodes.iter_mut() {
+            if node.enter.is_some() && node.sent.visual.take().is_some() && !node.queued.render {
+                node.queued.render = true;
+                self.queues.render.push(id);
+            }
+        }
+    }
+
     /// Shifts every descendant of `node` by `delta` in window space, as scrolling does: their
     /// parent-relative rects and the layout engine are untouched, so no layout pass follows.
     pub(crate) fn translate_descendants(&mut self, node: NodeId, delta: Vector) {

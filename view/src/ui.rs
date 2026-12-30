@@ -5,6 +5,7 @@ use gesture::FocusManager;
 use graphics::TextSystem;
 use input::{Keybind, Modifiers};
 use layouting::LayoutEngine;
+use motion::MotionPolicy;
 use semantics::{SemanticDiff, SemanticId, SemanticTree, UiAction};
 use windowing::{CursorIcon, Material, MaterialShape, SurfaceState, WindowEvent};
 
@@ -80,6 +81,8 @@ pub struct Ui {
     sent_material: Option<(Option<Material>, Vec<MaterialShape>)>,
     sent_input_region: Option<Vec<Rect>>,
     sent_keyboard: Option<windowing::KeyboardInteractivity>,
+    /// The motion policy the last frame was made under.
+    sent_motion: MotionPolicy,
     emulate_materials: bool,
     composited_materials: bool,
     material_edge: BodyEdge,
@@ -119,6 +122,7 @@ impl Ui {
             sent_material: None,
             sent_input_region: None,
             sent_keyboard: None,
+            sent_motion: MotionPolicy::default(),
             emulate_materials: false,
             composited_materials: false,
             material_edge: BodyEdge::Antialiased,
@@ -220,6 +224,21 @@ impl Ui {
         let signal = self.cx.color_scheme;
         signal.set(&mut self.cx, scheme);
         self.cx.apply_pending();
+    }
+
+    /// Changes how much motion the window plays (see [`Cx::motion_policy`]).
+    pub fn set_motion_policy(&mut self, policy: MotionPolicy) {
+        if self.motion_policy() != policy {
+            let signal = self.cx.motion_policy;
+            signal.set(&mut self.cx, policy);
+            self.cx.apply_pending();
+        }
+    }
+
+    fn motion_policy(&self) -> MotionPolicy {
+        self.cx
+            .motion_policy
+            .with_untracked(&self.cx, |policy| *policy)
     }
 
     /// The window's content size in logical pixels.
@@ -462,6 +481,7 @@ impl Ui {
             || self.cx.focus_request.is_some()
             || self.reveals_focus
             || self.cx.keyboard_interactivity != self.sent_keyboard
+            || self.motion_policy() != self.sent_motion
             || self.cx.tree.has_dirty()
     }
 
@@ -589,11 +609,19 @@ impl Ui {
 
     /// Takes every render change since the last frame.
     pub fn take_frame(&mut self) -> UiFrame {
-        let mut ops: Vec<RenderOp> = self
-            .removed_for_render
-            .drain(..)
-            .map(|(key, exit)| RenderOp::Remove(key, exit))
-            .collect();
+        let policy = self.motion_policy();
+        let mut ops = Vec::new();
+        let previous_policy = std::mem::replace(&mut self.sent_motion, policy);
+        if previous_policy.allows_motion() && !policy.allows_motion() {
+            ops.push(RenderOp::FinishAnimations);
+        } else if policy.allows_motion() && !previous_policy.allows_motion() {
+            self.cx.tree.restart_repeating();
+        }
+        ops.extend(self.removed_for_render.drain(..).map(|(key, exit)| {
+            let exit =
+                exit.and_then(|(visual, transaction)| Some((visual, transaction.under(policy)?)));
+            RenderOp::Remove(key, exit)
+        }));
         let explicit = self.cx.frame_transaction.take().or(self.cx.transaction);
         if std::mem::take(&mut self.cx.semantics_changed) {
             self.mark_semantics_dirty();
@@ -607,6 +635,7 @@ impl Ui {
         }
         self.counters.op_visits += self.cx.tree.collect_render_ops(
             explicit,
+            policy,
             std::mem::take(&mut self.viewport_resized),
             self.emulate_materials,
             material_edge,

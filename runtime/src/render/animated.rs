@@ -68,6 +68,13 @@ impl<T: Animatable> Animated<T> {
         !sample.finished
     }
 
+    /// Jumps to the target.
+    pub(crate) fn finish(&mut self) {
+        if let Some(animation) = self.animation.take() {
+            self.current = animation.target();
+        }
+    }
+
     pub(crate) fn is_animating(&self) -> bool {
         self.animation.is_some()
     }

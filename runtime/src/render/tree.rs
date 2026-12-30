@@ -187,6 +187,7 @@ impl RenderTree {
                         parent.nearby = None;
                     }
                 }
+                RenderOp::FinishAnimations => self.finish_animations(),
                 RenderOp::Content(key, content) => {
                     self.uses.add(&content);
                     let node = self.touch(key);
@@ -252,6 +253,23 @@ impl RenderTree {
             node.subtree = None;
             child = Some(key);
             current = node.parent;
+        }
+    }
+
+    /// Lands every moving value on its target. The next frame ticks the nodes that were moving,
+    /// which removes those that only waited for their exit.
+    fn finish_animations(&mut self) {
+        for (&key, node) in &mut self.nodes {
+            if !node.frame.is_animating() && !node.values.is_animating() {
+                continue;
+            }
+            node.frame.finish();
+            node.values.finish();
+            node.asleep = false;
+            if !node.active {
+                node.active = true;
+                self.active.push(key);
+            }
         }
     }
 

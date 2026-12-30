@@ -4,6 +4,7 @@
 mod animatable;
 mod animation;
 mod curve;
+mod policy;
 mod spring;
 mod timing;
 
@@ -12,5 +13,6 @@ pub use animatable::{
 };
 pub use animation::{Animation, Sample};
 pub use curve::{Curve, Transaction};
+pub use policy::MotionPolicy;
 pub use spring::Spring;
 pub use timing::{CubicBezier, TimingCurve};

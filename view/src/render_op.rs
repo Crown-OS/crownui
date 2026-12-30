@@ -1,6 +1,6 @@
 use geometry::{Point, Rect, Size};
 use graphics::{DrawList, ImageId, TextLayoutId};
-use motion::Transaction;
+use motion::{MotionPolicy, Transaction};
 use slotmap::Key;
 use windowing::{CursorIcon, MaterialShape, SurfaceState};
 
@@ -54,6 +54,8 @@ pub enum RenderOp {
     Frame(NodeKey, Rect, Option<Transaction>),
     /// A node's visual, animated when a transaction is given.
     Visual(NodeKey, Visual, Option<Transaction>),
+    /// Everything that moves lands on its target, and what plays its exit goes away.
+    FinishAnimations,
     /// A node's content.
     Content(NodeKey, RenderContent),
 }
@@ -86,11 +88,13 @@ impl UiFrame {
 
 impl ElementTree {
     /// Emits ops for every queued change since the last call; `material_edge` is how bodies under
-    /// a platform material meet their edge, and `snap_frames` places every changed frame at once,
-    /// as a window resize must. Returns how many nodes it visited.
+    /// a platform material meet their edge, `policy` decides which changes move, and `snap_frames`
+    /// places every changed frame at once, as a window resize must. Returns how many nodes it
+    /// visited.
     pub(crate) fn collect_render_ops(
         &mut self,
         explicit: Option<Transaction>,
+        policy: MotionPolicy,
         snap_frames: bool,
         emulate_materials: bool,
         material_edge: BodyEdge,
@@ -111,7 +115,8 @@ impl ElementTree {
             visited += 1;
             let key = NodeKey::of(id);
             let curve = element.transition.or(inherited);
-            let transaction = explicit.or(curve.map(Transaction::new));
+            let written = explicit.or(curve.map(Transaction::new));
+            let transaction = written.and_then(|written| written.under(policy));
             let newly_created = !element.sent.created;
             let body_edge = match element.style.material {
                 Some(_) => material_edge,
@@ -120,7 +125,18 @@ impl ElementTree {
             if newly_created {
                 element.sent.created = true;
                 root_created |= id == root;
-                if let Some(enter) = element.enter.take() {
+            }
+            if element.sent.visual.is_none() {
+                let repeats = written.is_some_and(|written| written.curve.repeats());
+                let enter = if repeats {
+                    element.enter.clone()
+                } else {
+                    element.enter.take()
+                };
+                let entering = written
+                    .unwrap_or(Transaction::new(motion::Spring::smooth()))
+                    .under(policy);
+                if let Some(enter) = enter.filter(|_| entering.is_some()) {
                     let mut start = element.style.clone();
                     for prop in &enter {
                         prop.apply(&mut start);
@@ -134,7 +150,6 @@ impl ElementTree {
                         ..element.visual
                     };
                     ops.push(RenderOp::Visual(key, start, None));
-                    let entering = transaction.or(Some(Transaction::new(motion::Spring::smooth())));
                     ops.push(RenderOp::Visual(key, target, entering));
                     element.sent.visual = Some(target);
                     element.dirty.visual = false;
