@@ -135,6 +135,18 @@ fn scrolling_shows_the_scrollbar_for_a_moment() {
 }
 
 #[test]
+fn another_scroll_keeps_the_scrollbar_for_longer() {
+    let mut app = list(ROWS);
+    wheel(&mut app, 40.0);
+    app.advance_ms(600);
+    wheel(&mut app, 40.0);
+    app.advance_ms(600);
+    assert!(bars(&mut app) > 0, "gone after the first scroll's time");
+    app.advance_ms(600).settle();
+    assert_eq!(bars(&mut app), 0);
+}
+
+#[test]
 fn a_wide_content_gets_a_bar_along_the_bottom() {
     let mut app = TestApp::with_size(
         scroll_view(

@@ -33,7 +33,7 @@ When the loop is about to sleep, the runner does one pass per window:
 
 1. It polls the bridges: finished `cx.spawn` tasks, MCP requests and screen reader requests.
 2. It takes in the render thread's frame reports.
-3. It runs due `request_animation_frame` callbacks.
+3. It runs due `request_animation_frame` and `request_animation_frame_after` callbacks.
 4. It builds and sends a frame, but only when `Ui::needs_frame()` is true.
 
 `needs_frame` is a few flag reads. It checks for layout work, pending reactive work, a focus request, a keyboard change and queued render changes. An idle window does no work at all.
@@ -217,9 +217,11 @@ The timing is tied to the render thread. While callbacks are waiting, the UI thr
 
 The UI thread does not run ahead of the display. While a batch waits to be presented, or while the window is hidden, callbacks run once a second. A slow GPU therefore gets one batch per frame, and a hidden window's spinner costs one wakeup per second.
 
+`cx.request_animation_frame_after` waits for a deadline. Its callback has nothing to draw until then, so it does not follow the display: the render thread is not told to wake the UI thread, and the event loop sleeps until the delay ends. A toast costs one wakeup when it leaves.
+
 ## Headless frames
 
-`runtime::InlineApp` runs the same steps on one thread with a manual clock. `frame()` runs animation frames, builds the batch, applies it to a `RenderTree`, prepares and renders. `advance(elapsed)` steps the clock in 16.667 ms frames. `settle()` advances until nothing animates, for at most ten simulated seconds. `crowntest`, previews and the frame benchmarks use it.
+`runtime::InlineApp` runs the same steps on one thread with a manual clock. `frame()` runs animation frames, builds the batch, applies it to a `RenderTree`, prepares and renders. `advance(elapsed)` steps the clock in 16.667 ms frames. `settle()` advances until nothing animates or waits for a delay, for at most ten simulated seconds. `crowntest`, previews and the frame benchmarks use it.
 
 ## Why it works this way
 

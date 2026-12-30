@@ -339,6 +339,8 @@ pub fn view::Cx::register_tool(&mut self, view::AppTool)
 impl view::Cx
 pub fn view::Cx::request_animation_frame(&mut self, impl core::ops::function::FnOnce(&mut view::Cx, core::time::Duration) + 'static)
 impl view::Cx
+pub fn view::Cx::request_animation_frame_after(&mut self, core::time::Duration, impl core::ops::function::FnOnce(&mut view::Cx, core::time::Duration) + 'static)
+impl view::Cx
 pub fn view::Cx::set_modal(&mut self, view::NodeId)
 impl view::Cx
 pub fn view::Cx::spawn<T: core::marker::Send + 'static>(&mut self, impl core::future::future::Future<Output = T> + core::marker::Send + 'static, impl core::ops::function::FnOnce(&mut view::Cx, T) + 'static) -> view::TaskId
@@ -712,6 +714,7 @@ pub fn view::Ui::layout<L: layouting::engine::LayoutEngine, T: graphics::text::T
 pub fn view::Ui::materials(&self) -> alloc::vec::Vec<(view::NodeKey, windowing::material::Material)>
 pub fn view::Ui::needs_frame(&self) -> bool
 pub fn view::Ui::new(impl view::View) -> Self
+pub fn view::Ui::next_delayed_frame(&self) -> core::option::Option<core::time::Duration>
 pub fn view::Ui::node_count(&self) -> usize
 pub fn view::Ui::pending_tasks(&self) -> usize
 pub fn view::Ui::perform(&mut self, semantics::node::SemanticId, &semantics::action::UiAction) -> core::result::Result<(), view::ActionError>
@@ -719,6 +722,7 @@ pub fn view::Ui::perform_capability(&mut self, semantics::node::SemanticId, sema
 pub fn view::Ui::reset_presentation(&mut self)
 pub fn view::Ui::restore_images(&mut self, impl core::iter::traits::iterator::Iterator<Item = view::ImageUpload>)
 pub fn view::Ui::run_animation_frames(&mut self, core::time::Duration)
+pub fn view::Ui::run_delayed_frames(&mut self, core::time::Duration)
 pub fn view::Ui::scroll_into_view(&mut self, semantics::node::SemanticId) -> core::result::Result<(), view::ActionError>
 pub fn view::Ui::semantic_tree(&mut self) -> &semantics::tree::SemanticTree
 pub fn view::Ui::set_color_scheme(&mut self, view::ColorScheme)

@@ -2,7 +2,7 @@ use std::time::Duration;
 
 use geometry::Size;
 use input::WheelEvent;
-use reactive::{Memo, ScopeId, Signal, Store};
+use reactive::{Memo, Signal, Store};
 use view::{
     Cx, Kind, Listener, NodeId, OverscrollNavigation, OverscrollStep, Prop, StyleProp, Styled, View,
 };
@@ -14,7 +14,7 @@ use super::{
 use crate::{
     kit::use_theme,
     stack::vstack,
-    util::{scoped_frame::request_frame_in, shared_prop::shared_prop},
+    util::{delays::Delays, shared_prop::shared_prop},
 };
 
 /// A finger scroll that goes quiet for this long without its stop event has ended anyway.
@@ -34,11 +34,10 @@ struct Swipe<F> {
     machine: Store<OverscrollNavigation>,
     shown: Signal<Shown>,
     container: Signal<Size>,
-    generation: Store<u64>,
+    silence: Delays,
     can_back: Memo<bool>,
     can_forward: Memo<bool>,
     on_navigate: F,
-    scope: ScopeId,
 }
 
 impl<F: Fn(&mut Cx, SwipeDirection) + Copy + 'static> Swipe<F> {
@@ -51,6 +50,8 @@ impl<F: Fn(&mut Cx, SwipeDirection) + Copy + 'static> Swipe<F> {
         self.apply(cx, step);
         if self.machine.with(cx, |machine| machine.is_active()) {
             self.arm_silence(cx);
+        } else {
+            self.silence.cancel(cx);
         }
         step.consumed
     }
@@ -69,23 +70,7 @@ impl<F: Fn(&mut Cx, SwipeDirection) + Copy + 'static> Swipe<F> {
 
     /// Ends the swipe when no event, stop included, arrives within [`SILENCE`].
     fn arm_silence(self, cx: &mut Cx) {
-        let ticket = self.generation.update(cx, |generation| {
-            *generation += 1;
-            *generation
-        });
-        self.wait(cx, ticket, None);
-    }
-
-    fn wait(self, cx: &mut Cx, ticket: u64, started: Option<Duration>) {
-        request_frame_in(cx, self.scope, move |cx, now| {
-            if self.generation.with(cx, |current| *current != ticket) {
-                return;
-            }
-            let started = started.unwrap_or(now);
-            if now.saturating_sub(started) < SILENCE {
-                self.wait(cx, ticket, Some(started));
-                return;
-            }
+        self.silence.restart(cx, SILENCE, move |cx, _| {
             let step = self.machine.update(cx, |machine| machine.release());
             self.apply(cx, step);
         });
@@ -109,11 +94,10 @@ impl<V: View, F: Fn(&mut Cx, SwipeDirection) + Copy + 'static> Kind for SwipeNav
             machine: cx.store(OverscrollNavigation::default()),
             shown,
             container,
-            generation: cx.store(0),
+            silence: Delays::new(cx),
             can_back: shared_prop(cx, self.can_back),
             can_forward: shared_prop(cx, self.can_forward),
             on_navigate: self.on_navigate,
-            scope: cx.current_scope(),
         };
         cx.add_listener(
             node,
