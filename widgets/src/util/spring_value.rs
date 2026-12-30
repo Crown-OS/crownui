@@ -33,6 +33,7 @@ impl SpringValue {
         self.value.get(runtime)
     }
 
+    /// Moves to `target` as the window's motion policy plays the curve, or at once without motion.
     pub(crate) fn animate_to(self, cx: &mut Cx, target: f32) {
         self.target.set(cx, target);
         if !self.ticking.get(cx) {
@@ -49,10 +50,16 @@ impl SpringValue {
 
     fn tick(self, cx: &mut Cx, now: Duration) {
         let target = self.target.get(cx);
+        let Some(curve) = cx.motion_policy().get(cx).resolve(self.curve) else {
+            self.value.set(cx, target);
+            self.animation.set(cx, None);
+            self.ticking.set(cx, false);
+            return;
+        };
         let animation = match self.animation.get(cx) {
             Some(running) if running.target() == target => running,
-            Some(running) => running.retarget(now, target, self.curve),
-            None => Animation::new(self.value.get(cx), target, 0.0, now, self.curve),
+            Some(running) => running.retarget(now, target, curve),
+            None => Animation::new(self.value.get(cx), target, 0.0, now, curve),
         };
         let sample = animation.sample(now);
         self.value.set(cx, sample.value);

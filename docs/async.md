@@ -150,7 +150,7 @@ For per-frame updates use `cx.request_animation_frame` instead. It runs in step 
 
 `crownconfig` watches the files in `~/.config/crownos`. A `SectionWatch<T>` holds the latest value, and `changed().await` resolves on the next edit. To feed a signal with it, spawn one wait, apply the value in `on_done`, and spawn the next wait. The watch moves into the future and comes back with the value, so the task needs no shared state.
 
-The kit's `provide_configured_theme` is built exactly this way:
+The kit's `provide_configured_theme` is built this way (it also applies the animation profile):
 
 ```rust
 pub fn provide_configured_theme(cx: &mut Cx) -> Signal<Theme> {
