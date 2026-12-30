@@ -4,6 +4,7 @@ use view::NodeKey;
 
 use super::{
     Nearby, Painted,
+    reach::animates_outside,
     tree::{RenderNode, RenderTree},
 };
 
@@ -88,16 +89,22 @@ pub(crate) fn compose(tree: &mut RenderTree, clear_color: geometry::Color) -> Co
 
 /// Where a node sits in its parent: its frame, transform and transform origin, then its
 /// perspective turn about that origin when it is not flat.
-type Placement = (Transform, Option<Tilt>);
+pub(super) type Placement = (Transform, Option<Tilt>);
+
+/// The point of `node` that stays in place when it turns or scales, in its own coordinates.
+pub(super) fn transform_origin(node: &RenderNode) -> Point {
+    let size = node.frame.current().size;
+    Point::new(
+        size.width * node.visual.origin.x,
+        size.height * node.visual.origin.y,
+    )
+}
 
 fn placement(node: &RenderNode) -> Placement {
     let values = node.values.current();
     let frame = node.frame.current();
     let offset = Transform::translate(frame.origin.to_vector() + values.translate);
-    let origin = Point::new(
-        frame.size.width * node.visual.origin.x,
-        frame.size.height * node.visual.origin.y,
-    );
+    let origin = transform_origin(node);
     let tilt = Tilt {
         pitch: values.rotate_x.to_radians(),
         yaw: values.rotate_y.to_radians(),
@@ -116,7 +123,7 @@ fn placement(node: &RenderNode) -> Placement {
 }
 
 /// Where `painted`, in a node's own coordinates, lands in its parent's once placed.
-fn placed(painted: Painted, (transform, tilt): Placement) -> Painted {
+pub(super) fn placed(painted: Painted, (transform, tilt): Placement) -> Painted {
     let moved = painted.transformed(transform);
     tilt.map_or(moved, |tilt| moved.tilted(tilt))
 }
@@ -260,6 +267,9 @@ impl Composer<'_> {
         };
         node.subtree = (self.top_layers.len() == top_layers).then_some(painted);
         node.cached_at = self.tree.tick;
+        node.asleep = parent
+            .visible
+            .is_some_and(|visible| animates_outside(node, placement, visible));
         placed(painted, placement)
     }
 
@@ -336,7 +346,9 @@ impl Composer<'_> {
                 opacity: opacity * parent.opacity,
                 carried_opacity: if hands_down { effective } else { 1.0 },
                 visible: children_visible(
-                    parent.visible.filter(|_| tilt.is_none()),
+                    parent
+                        .visible
+                        .filter(|_| tilt.is_none() && node.values.holds(|values| values.rotate)),
                     placement,
                     clip,
                     values.content_offset,

@@ -40,6 +40,16 @@ impl<T: Animatable> Animation<T> {
         self.to
     }
 
+    /// Checks whether the selected components have equal endpoints and zero initial velocity.
+    ///
+    /// Use a linear projection such as `|point| point.x` or a tuple of fields. Only then
+    /// does a positive result imply that those components stay constant. For example,
+    /// `f32::abs` hides the change from -1 to 1 even though the value passes through zero.
+    pub fn holds<P: PartialEq>(&self, part: impl Fn(T) -> P) -> bool {
+        let rest = self.to.sub(self.to);
+        part(self.from) == part(self.to) && part(self.initial_velocity) == part(rest)
+    }
+
     /// The state at `now`.
     pub fn sample(&self, now: Duration) -> Sample<T> {
         let elapsed = now.saturating_sub(self.start).as_secs_f32();
@@ -237,6 +247,24 @@ mod tests {
         let after = second.sample(switch_at);
         assert_eq!(before.value, after.value);
         assert_eq!(before.velocity, after.velocity);
+    }
+
+    #[test]
+    fn a_part_holds_only_when_it_neither_changes_nor_swings() {
+        let at = |x, y| Point::new(x, y);
+        let slide = |to, velocity| {
+            Animation::new(
+                at(5.0, 5.0),
+                to,
+                velocity,
+                Duration::ZERO,
+                Spring::snappy().into(),
+            )
+        };
+        let still = slide(at(9.0, 5.0), Point::ZERO);
+        assert!(!still.holds(|point| point.x) && still.holds(|point| point.y));
+        let swinging = slide(at(9.0, 5.0), at(0.0, 40.0));
+        assert!(!swinging.holds(|point| point.y));
     }
 
     #[test]
