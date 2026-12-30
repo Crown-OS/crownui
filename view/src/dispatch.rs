@@ -35,6 +35,12 @@ pub(crate) enum RecognizerSlot {
     Pinch,
 }
 
+impl RecognizerSlot {
+    fn is_click(self) -> bool {
+        matches!(self, Self::Click | Self::ContextClick)
+    }
+}
+
 pub(crate) type GestureMember = (NodeId, RecognizerSlot);
 
 /// Recognizers of one node; they persist across presses so click counts accumulate.
@@ -74,11 +80,25 @@ impl NodeRecognizers {
     }
 }
 
+/// Recognizes every press and release of `button`, however long it is held and however far it
+/// travels. A long press or a drag claims the press before its release, and
+/// [`Ui::is_released_on_target`] says where the release still clicks.
+fn click_recognizer(button: PointerButton) -> ClickRecognizer {
+    ClickRecognizer::new(ClickConfig {
+        button,
+        slop: f32::INFINITY,
+        max_press_duration: Duration::MAX,
+        ..ClickConfig::default()
+    })
+}
+
 /// One pointer's press, from its first button down until that button is released.
 pub(crate) struct PointerTrack {
     latest: PointerEvent,
     button: Option<PointerButton>,
     members: SmallVec<[GestureMember; 4]>,
+    /// The innermost node the press may click.
+    click_target: Option<NodeId>,
     /// The clickable node shown as pressed.
     pressed: Option<NodeId>,
 }
@@ -171,13 +191,10 @@ impl Ui {
         }
         let entry = self.dispatcher.recognizers.entry(node).or_default();
         if click && entry.click.is_none() {
-            entry.click = Some(ClickRecognizer::new(ClickConfig::default()));
+            entry.click = Some(click_recognizer(PointerButton::Primary));
         }
         if context && entry.context_click.is_none() {
-            entry.context_click = Some(ClickRecognizer::new(ClickConfig {
-                button: PointerButton::Secondary,
-                ..ClickConfig::default()
-            }));
+            entry.context_click = Some(click_recognizer(PointerButton::Secondary));
         }
         if long_press && entry.long_press.is_none() {
             entry.long_press = Some(LongPressRecognizer::new(LongPressConfig::default()));
@@ -247,13 +264,13 @@ impl Ui {
         }
     }
 
+    fn origin_of(&self, node: NodeId) -> Option<Point> {
+        let element = self.cx.tree.get(node)?;
+        Some(element.geometry.window_rect.origin)
+    }
+
     fn deliver_outputs(&mut self, (node, slot): GestureMember, outputs: Vec<GestureOutput>) {
-        let origin = self
-            .cx
-            .tree
-            .get(node)
-            .map(|element| element.geometry.window_rect.origin)
-            .unwrap_or(Point::ZERO);
+        let origin = self.origin_of(node).unwrap_or(Point::ZERO);
         let last_pointer = self.dispatcher.last_pointer;
         let local = |position: Point| Point::new(position.x - origin.x, position.y - origin.y);
         for output in outputs {
@@ -547,10 +564,15 @@ impl Ui {
             }
         }
         let closed = self.dispatcher.arena.close(pointer);
+        let click_target = members
+            .iter()
+            .find(|(_, slot)| slot.is_click())
+            .map(|(node, _)| *node);
         let track = PointerTrack {
             latest: *event,
             button: event.button,
             members,
+            click_target,
             pressed: None,
         };
         self.dispatcher.pointers.insert(pointer, track);
@@ -648,19 +670,35 @@ impl Ui {
         self.end_finger_hover(event);
     }
 
+    fn is_released_on_target(&mut self, event: &PointerEvent) -> bool {
+        let track = self.dispatcher.pointers.get(&event.pointer_id);
+        let Some(node) = track.and_then(|track| track.click_target) else {
+            return false;
+        };
+        self.hit_test(event.position).contains(&node)
+    }
+
     /// Settles the pointer's gestures now that the button that started them is up.
     fn release_pointer(&mut self, event: &PointerEvent) {
         let pointer = event.pointer_id;
-        let members = self
+        let mut members = self
             .dispatcher
             .pointers
             .get(&pointer)
             .map(|track| track.members.clone())
             .unwrap_or_default();
+        // A long press can be due before a frame noticed it, and then it wins over the clicks.
+        members.sort_by_key(|(_, slot)| slot.is_click());
+        let on_target = self.is_released_on_target(event);
         for member in members {
-            if let Some(vote) =
-                self.with_recognizer(member, |recognizer| recognizer.pointer_up(event))
-            {
+            let vote = self.with_recognizer(member, |recognizer| {
+                if member.1.is_click() && !on_target {
+                    recognizer.pointer_cancel();
+                    return Vote::Reject;
+                }
+                recognizer.pointer_up(event)
+            });
+            if let Some(vote) = vote {
                 self.vote(pointer, member, vote);
             }
         }
