@@ -101,8 +101,11 @@ impl Editor {
     }
 
     pub(super) fn insert(self, cx: &mut Cx, inserted: &str) {
-        let inserted = single_line(inserted);
-        self.edit(cx, |text, selection| selection.replace(text, &inserted));
+        let filtered = single_line(inserted);
+        if !inserted.is_empty() && filtered.is_empty() {
+            return;
+        }
+        self.edit(cx, |text, selection| selection.replace(text, &filtered));
     }
 
     fn delete(self, cx: &mut Cx, motion: Motion) {
