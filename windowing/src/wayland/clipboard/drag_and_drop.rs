@@ -13,7 +13,10 @@ use sctk::{
     },
 };
 
-use super::dnd_action::{from_wayland_action, from_wayland_actions, to_wayland_action};
+use super::{
+    dnd_action::{from_wayland_action, from_wayland_actions, to_wayland_action},
+    pipe::ReadEnd,
+};
 use crate::{
     DndAction, DropAcceptance, DroppedData, WindowEvent, WindowId,
     wayland::{event_loop::WaylandPlatform, window::surface_window_id},
@@ -86,7 +89,13 @@ impl WaylandPlatform {
             offer.set_actions(WaylandAction::Copy, WaylandAction::Copy);
         }
         let reader_offer = offer.clone();
-        let reading = self.read_pipe(pipe, move |state, data| {
+        let reading = self.read_pipe(pipe, move |state, data, end| {
+            // `finish` lets the source of a move delete its data, also the part that never came.
+            if end == ReadEnd::CutOff {
+                reader_offer.destroy();
+                state.push_window_event(window, WindowEvent::DragLeave);
+                return;
+            }
             reader_offer.finish();
             reader_offer.destroy();
             state.push_window_event(

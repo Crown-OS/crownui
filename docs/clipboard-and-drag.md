@@ -78,7 +78,7 @@ button("Paste").on_click(move |cx, _| {
 })
 ```
 
-The read is asynchronous. The clipboard belongs to another process, which streams the bytes back later, so the callback runs on the UI thread in a later turn of the event loop. It is `FnOnce` and receives `&mut Cx`, so it updates signals like any handler.
+The read is asynchronous. The clipboard belongs to another process, which streams the bytes back later, so the callback runs on the UI thread in a later turn of the event loop. It is `FnOnce` and receives `&mut Cx`, so it updates signals like any handler. When the other process sends nothing for five seconds, the read ends with the bytes that arrived until then.
 
 ## Pointer drags inside the window
 
