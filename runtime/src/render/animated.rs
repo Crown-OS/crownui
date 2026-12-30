@@ -71,6 +71,13 @@ impl<T: Animatable> Animated<T> {
     pub(crate) fn is_animating(&self) -> bool {
         self.animation.is_some()
     }
+
+    /// Whether `part` of the value stays what it is until the next change.
+    pub(crate) fn holds<P: PartialEq>(&self, part: impl Fn(T) -> P) -> bool {
+        self.animation
+            .as_deref()
+            .is_none_or(|animation| animation.holds(part))
+    }
 }
 
 /// Every animatable number of a [`Visual`], flattened so one spring moves them together.
@@ -120,6 +127,20 @@ impl VisualValues {
             backdrop_blur: visual.backdrop_blur,
             content_offset: visual.content_offset,
         }
+    }
+
+    /// What decides where the node and its children draw, turns about its own origin aside.
+    pub(crate) fn extent(self) -> impl PartialEq {
+        (
+            self.translate,
+            self.scale,
+            self.rotate_x,
+            self.rotate_y,
+            self.content_offset,
+            self.ring_width,
+            self.shadow_blur,
+            self.shadow_offset,
+        )
     }
 
     /// Whether only composite values (transform, opacity, scroll) differ from `other`.
