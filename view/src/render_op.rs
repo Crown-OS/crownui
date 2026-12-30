@@ -6,7 +6,7 @@ use windowing::{CursorIcon, MaterialShape, SurfaceState};
 
 use crate::{
     NodeId,
-    node::NodeContent,
+    node::{ElementNode, Enter, NodeContent},
     style::{BodyEdge, Visual},
     tree::ElementTree,
 };
@@ -115,7 +115,8 @@ impl ElementTree {
             visited += 1;
             let key = NodeKey::of(id);
             let curve = element.transition.or(inherited);
-            let written = explicit.or(curve.map(Transaction::new));
+            let declared = curve.map(Transaction::new);
+            let written = explicit.or(declared);
             let transaction = written.and_then(|written| written.under(policy));
             let newly_created = !element.sent.created;
             let body_edge = match element.style.material {
@@ -126,34 +127,26 @@ impl ElementTree {
                 element.sent.created = true;
                 root_created |= id == root;
             }
-            if element.sent.visual.is_none() {
-                let repeats = written.is_some_and(|written| written.curve.repeats());
-                let enter = if repeats {
-                    element.enter.clone()
-                } else {
-                    element.enter.take()
+            let material = element.style.material.filter(|_| emulate_materials);
+            let for_display = |visual: Visual| {
+                let visual = Visual {
+                    body_edge,
+                    ..visual
                 };
-                let entering = written
-                    .unwrap_or(Transaction::new(motion::Spring::smooth()))
-                    .under(policy);
-                if let Some(enter) = enter.filter(|_| entering.is_some()) {
-                    let mut start = element.style.clone();
-                    for prop in &enter {
-                        prop.apply(&mut start);
-                    }
-                    let start = Visual {
-                        body_edge,
-                        ..start.visual
-                    };
-                    let target = Visual {
-                        body_edge,
-                        ..element.visual
-                    };
-                    ops.push(RenderOp::Visual(key, start, None));
-                    ops.push(RenderOp::Visual(key, target, entering));
-                    element.sent.visual = Some(target);
-                    element.dirty.visual = false;
+                match material {
+                    Some(material) => emulated_material(visual, &material),
+                    None => visual,
                 }
+            };
+            if element.sent.visual.is_none()
+                && let Some((start, entering)) = enter_transition(element, written, declared)
+                && let Some(transition) = entering.under(policy)
+            {
+                let target = for_display(element.visual);
+                ops.push(RenderOp::Visual(key, for_display(start), None));
+                ops.push(RenderOp::Visual(key, target, Some(transition)));
+                element.sent.visual = Some(target);
+                element.dirty.visual = false;
             }
             if element.dirty.frame || newly_created {
                 let rect = element.geometry.rect;
@@ -169,15 +162,17 @@ impl ElementTree {
                 element.dirty.frame = false;
             }
             if element.dirty.visual || newly_created {
-                let visual = Visual {
-                    body_edge,
-                    ..element.visual
-                };
-                let visual = match element.style.material.filter(|_| emulate_materials) {
-                    Some(material) => emulated_material(visual, &material),
-                    None => visual,
-                };
+                let visual = for_display(element.visual);
                 if element.sent.visual != Some(visual) {
+                    if let Some(previous) = element.sent.visual {
+                        if let Some(change) = written.filter(|change| change.curve.repeats()) {
+                            element.enter.get_or_insert_with(|| {
+                                Enter::Previous(Box::new((previous, change)))
+                            });
+                        } else {
+                            element.enter = None;
+                        }
+                    }
                     let animate = if newly_created { None } else { transaction };
                     ops.push(RenderOp::Visual(key, visual, animate));
                     element.sent.visual = Some(visual);
@@ -255,6 +250,34 @@ impl ElementTree {
             .collect();
         (material, shapes)
     }
+}
+
+fn enter_transition(
+    element: &mut ElementNode,
+    written: Option<Transaction>,
+    declared: Option<Transaction>,
+) -> Option<(Visual, Transaction)> {
+    let props = match element.enter.as_ref()? {
+        Enter::Previous(repeat) => return Some(**repeat),
+        Enter::Style(props) => props,
+    };
+    let mut start = element.style.clone();
+    start.visual = element.visual;
+    for prop in props {
+        prop.apply(&mut start);
+    }
+    let repeating = declared.filter(|change| change.curve.repeats());
+    let transition = repeating
+        .or(written)
+        .unwrap_or(Transaction::new(motion::Spring::smooth()));
+    let entry = (start.visual, transition);
+    if repeating.is_none() {
+        element.enter = transition
+            .curve
+            .repeats()
+            .then(|| Enter::Previous(Box::new(entry)));
+    }
+    Some(entry)
 }
 
 /// Approximates a compositor material in-app: backdrop blur plus the material's tint.

@@ -144,6 +144,12 @@ pub struct SentState {
     pub visual: Option<Visual>,
 }
 
+/// A repeating transition starts from its declared style or the value before the first change.
+pub(crate) enum Enter {
+    Style(Vec<StyleProp>),
+    Previous(Box<(Visual, motion::Transaction)>),
+}
+
 /// One mounted element.
 pub struct ElementNode {
     pub(crate) parent: Option<NodeId>,
@@ -154,7 +160,7 @@ pub struct ElementNode {
     pub(crate) content: NodeContent,
     pub(crate) style: NodeStyle,
     pub(crate) variants: SmallVec<[(Variant, Vec<StyleProp>); 2]>,
-    pub(crate) enter: Option<Vec<StyleProp>>,
+    pub(crate) enter: Option<Enter>,
     pub(crate) exit: Option<Vec<StyleProp>>,
     pub(crate) visual: Visual,
     pub(crate) text: TextOverrides,

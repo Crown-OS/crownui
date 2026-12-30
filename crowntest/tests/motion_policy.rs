@@ -94,6 +94,7 @@ fn the_profiles_settle_in_order() {
         press(&mut app, "Move");
         frames_until_rest(&mut app)
     });
+    assert_ne!(smooth, usize::MAX, "the smooth transition did not settle");
     assert!(snappy < standard, "{snappy} < {standard}");
     assert!(standard < smooth, "{standard} < {smooth}");
 }
@@ -196,4 +197,80 @@ fn a_component_sets_the_policy_through_its_context() {
     assert!(app.is_animating());
     press(&mut app, "Calm");
     assert!(!app.is_animating());
+}
+
+#[test]
+fn resuming_inside_a_spring_keeps_the_repeating_curve() {
+    let mut app = TestApp::new(component(|cx| {
+        let policy = cx.motion_policy();
+        vstack((
+            button("Resume").on_click(move |cx, _| {
+                cx.with_animation(Spring::smooth(), |cx| {
+                    policy.set(cx, MotionPolicy::Standard)
+                });
+            }),
+            turning(),
+        ))
+    }));
+    for _ in 0..2 {
+        app.set_motion_policy(MotionPolicy::None);
+        press(&mut app, "Resume");
+        assert!(app.advance_ms(5000).is_animating());
+    }
+}
+
+#[test]
+fn restarting_a_turn_keeps_the_emulated_material() {
+    let mut app = appearing(MotionPolicy::None, || {
+        turning().material(windowing::Material::thin())
+    });
+    app.ui().set_emulate_materials(true);
+    press(&mut app, "Flip");
+    assert!(app.frame_snapshot().contains("backdrop-blur24"));
+    app.set_motion_policy(MotionPolicy::Standard);
+    assert!(app.advance_ms(250).is_animating());
+    assert!(app.frame_snapshot().contains("backdrop-blur24"));
+}
+
+#[test]
+fn a_repeating_bound_rotation_resumes_without_an_enter_style() {
+    let mut app = TestApp::new(component(|cx| {
+        let angle = cx.signal(0.0);
+        let hidden = cx.signal(false);
+        vstack((
+            button("Turn").on_click(move |cx, _| angle.set(cx, 360.0)),
+            button("Hide").on_click(move |cx, _| hidden.update(cx, |value| *value = !*value)),
+            marker()
+                .hidden(hidden)
+                .rotate(angle)
+                .transition(Curve::linear(1000).repeating()),
+        ))
+    }));
+    press(&mut app, "Turn");
+    press(&mut app, "Hide");
+    press(&mut app, "Hide");
+    assert!(app.advance_ms(250).is_animating());
+    app.set_motion_policy(MotionPolicy::None);
+    let resting = app.frame_snapshot();
+    app.set_motion_policy(MotionPolicy::Standard);
+    assert!(app.advance_ms(250).is_animating());
+    assert_ne!(resting, app.frame_snapshot());
+}
+
+#[test]
+fn changing_the_marker_while_stopped_keeps_its_turn_and_new_color() {
+    let mut app = TestApp::new(component(|cx| {
+        let color = cx.signal(rgb(0xff0000));
+        vstack((
+            button("Green").on_click(move |cx, _| color.set(cx, rgb(0x00ff00))),
+            turning().bg(color),
+        ))
+    }));
+    let quarter = app.advance_ms(250).frame_snapshot();
+    assert!(quarter.contains(MARKER));
+    app.set_motion_policy(MotionPolicy::None);
+    press(&mut app, "Green");
+    app.set_motion_policy(MotionPolicy::Standard);
+    let resumed = app.advance_ms(250).frame_snapshot();
+    assert_eq!(resumed, quarter.replace(MARKER, "#00ff00"));
 }

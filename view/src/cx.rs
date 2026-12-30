@@ -688,7 +688,7 @@ impl Cx {
             Modifier::Variant(variant, props) => self.add_variant(node, variant, props),
             Modifier::Enter(props) => {
                 if let Some(element) = self.tree.get_mut(node) {
-                    element.enter = Some(props);
+                    element.enter = Some(crate::node::Enter::Style(props));
                 }
             }
             Modifier::Exit(props) => {

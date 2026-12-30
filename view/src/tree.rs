@@ -115,7 +115,7 @@ impl ElementTree {
     }
 
     /// Plays the repeating transitions of nodes already on screen from their first value again.
-    /// Only those keep their enter style once it was used.
+    /// A node queued for another change will also restart when its sent visual is cleared.
     pub(crate) fn restart_repeating(&mut self) {
         for (id, node) in self.nodes.iter_mut() {
             if node.enter.is_some() && node.sent.visual.take().is_some() && !node.queued.render {
