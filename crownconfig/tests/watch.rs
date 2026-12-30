@@ -33,6 +33,8 @@ async fn editing_either_file_updates_the_watched_settings() -> Result<(), Box<dy
         }
     );
 
+    let mut loaded = ThemeSettings::watch();
+    assert_eq!(loaded.current(), after_appearance);
     fs::write(
         directory.join("theme.ron"),
         r##"(dark: {"surface.bg": "#000000"})"##,
@@ -41,6 +43,9 @@ async fn editing_either_file_updates_the_watched_settings() -> Result<(), Box<dy
     assert_eq!(after_theme.overrides.dark["surface.bg"], "#000000");
     assert_eq!(after_theme.appearance.accent, AccentColor::Pink);
 
+    let updated = tokio::time::timeout(Duration::from_secs(5), loaded.changed()).await?;
+    assert_eq!(updated, after_theme);
+    drop(loaded);
     drop(watch);
     fs::remove_dir_all(&directory)?;
     Ok(())

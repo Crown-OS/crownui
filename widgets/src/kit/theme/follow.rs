@@ -1,4 +1,4 @@
-use crownconfig::{SectionWatch, ThemeSettings, watch_theme_settings};
+use crownconfig::{SectionWatch, ThemeSettings};
 use reactive::Signal;
 use view::Cx;
 
@@ -9,10 +9,11 @@ use crate::kit::apply_motion_profile;
 /// following edits to either file while the calling component is mounted. The window's motion
 /// follows the animation profile of `appearance.ron` the same way.
 pub fn provide_configured_theme(cx: &mut Cx) -> Signal<Theme> {
-    let settings = ThemeSettings::load();
+    let watch = ThemeSettings::watch();
+    let settings = watch.current();
     let theme = provide_theme(cx, Theme::from_settings(&settings));
     apply_motion_profile(cx, settings.appearance.animations);
-    follow_config(cx, theme, watch_theme_settings(settings));
+    follow_config(cx, theme, watch);
     theme
 }
 

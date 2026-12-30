@@ -25,9 +25,9 @@ pub fn apply_motion_profile(cx: &mut Cx, profile: AnimationProfile) {
 /// Makes the window follow the animation profile of `appearance.ron` while the calling component
 /// is mounted. For a window with a theme of its own: `provide_configured_theme` does this too.
 pub fn provide_configured_motion(cx: &mut Cx) -> Signal<MotionPolicy> {
-    let appearance = load_appearance();
-    apply_motion_profile(cx, appearance.animations);
-    follow_config(cx, watch_section(Appearance::SECTION, appearance));
+    let watch = watch_section(Appearance::SECTION, Appearance::default());
+    apply_motion_profile(cx, load_appearance().animations);
+    follow_config(cx, watch);
     cx.motion_policy()
 }
 

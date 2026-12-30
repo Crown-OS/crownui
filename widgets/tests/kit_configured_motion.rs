@@ -91,19 +91,26 @@ fn follows_the_profile(provide: fn(&mut view::Cx)) -> Result<(), Box<dyn Error>>
 #[test]
 fn a_window_follows_the_animation_profile_with_or_without_the_configured_theme()
 -> Result<(), Box<dyn Error>> {
-    if env::var_os(CHILD).is_none() {
+    match env::var(CHILD).as_deref() {
+        Ok("theme") => {
+            return follows_the_profile(|cx| {
+                provide_configured_theme(cx);
+            });
+        }
+        Ok("motion") => {
+            return follows_the_profile(|cx| {
+                provide_configured_motion(cx);
+            });
+        }
+        _ => {}
+    }
+    for provider in ["theme", "motion"] {
         let config = ConfigDir::new()?;
         let child = Command::new(env::current_exe()?)
-            .env(CHILD, "1")
+            .env(CHILD, provider)
             .env(CONFIG_DIR, &config.0)
             .status()?;
-        assert!(child.success(), "the test failed in its own process");
-        return Ok(());
+        assert!(child.success(), "the {provider} provider failed");
     }
-    follows_the_profile(|cx| {
-        provide_configured_theme(cx);
-    })?;
-    follows_the_profile(|cx| {
-        provide_configured_motion(cx);
-    })
+    Ok(())
 }
