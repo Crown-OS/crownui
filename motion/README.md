@@ -11,6 +11,10 @@ Animation math with no state of its own, shared by the CrownUI render thread and
 - `Animation<T>`: one segment from `from` to `to`; `retarget` starts a new segment from the
   current value **and velocity**, so interrupted animations never jump. `holds` tells whether a
   part of the value stays the same for the whole segment.
+- `MotionPolicy`: how much motion the user wants (`None`, `Snappy`, `Standard`, `Smooth`).
+  `resolve(curve)` gives the curve to play, or `None` when the change must land at once. A policy
+  changes how long a curve takes (0.8, 1 and 1.25 times), never its shape. Repeating curves keep
+  their pace.
 - `Transaction`: the curve attached to a batch of property changes.
 
 Times are `Duration`s on one monotonic clock. Non-goals: keyframes, physics beyond springs.

@@ -6,7 +6,7 @@ use input::{AxisSource, Keybind, Modifiers, PointerButton, PointerEvent, WheelDe
 use runtime::InlineApp;
 use semantics::{Query, SemanticId, SemanticNode, UiAction};
 use taffy_layout::TaffyEngine;
-use view::{ColorScheme, Ui, View};
+use view::{ColorScheme, MotionPolicy, Ui, View};
 use windowing::{WindowEvent, dpi::PhysicalSize};
 
 fn headless(root: impl View) -> impl View {
@@ -317,6 +317,13 @@ impl<G: GraphicsBackend> TestApp<G> {
     /// Switches light/dark appearance.
     pub fn set_color_scheme(&mut self, scheme: ColorScheme) -> &mut Self {
         self.app.ui().set_color_scheme(scheme);
+        self.render();
+        self
+    }
+
+    /// Changes how much motion the window plays.
+    pub fn set_motion_policy(&mut self, policy: MotionPolicy) -> &mut Self {
+        self.app.ui().set_motion_policy(policy);
         self.render();
         self
     }

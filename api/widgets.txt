@@ -825,6 +825,7 @@ pub fn widgets::kit::WaveformOptions::on_seeking(self, impl core::ops::function:
 impl widgets::kit::WaveformOptions for view::element::Element<widgets::kit::WaveformKind>
 pub fn view::element::Element<widgets::kit::WaveformKind>::on_seeking(self, impl core::ops::function::FnMut(&mut view::cx::Cx, f32) + 'static) -> Self
 pub const fn widgets::kit::accent_stops(crownos_config::schema::appearance::AccentColor) -> widgets::kit::GradientStops
+pub fn widgets::kit::apply_motion_profile(&mut view::cx::Cx, crownos_config::schema::appearance::AnimationProfile)
 pub fn widgets::kit::badge(impl view::prop::IntoProp<alloc::string::String>, impl view::prop::IntoProp<geometry::color::Color>) -> view::element::Element<widgets::kit::BadgeKind>
 pub fn widgets::kit::button(impl view::prop::IntoProp<alloc::string::String>) -> view::element::Element<widgets::kit::ButtonKind>
 pub fn widgets::kit::calendar(reactive::handles::Signal<widgets::kit::CalendarDate>) -> view::element::Element<widgets::kit::CalendarKind>
@@ -852,6 +853,7 @@ pub fn widgets::kit::menu_item_disabled(impl core::convert::Into<alloc::string::
 pub fn widgets::kit::menu_item_selected(impl core::convert::Into<alloc::string::String>) -> view::element::Element<widgets::kit::MenuRowKind>
 pub fn widgets::kit::menu_separator() -> view::element::Element<widgets::kit::MenuSeparatorKind>
 pub fn widgets::kit::menu_submenu(impl core::convert::Into<alloc::string::String>) -> view::element::Element<widgets::kit::MenuRowKind>
+pub const fn widgets::kit::motion_policy(crownos_config::schema::appearance::AnimationProfile) -> motion::policy::MotionPolicy
 pub fn widgets::kit::navigation_split<Menu: view::view::View, Detail: view::view::View>(reactive::handles::Signal<bool>, Menu, Detail) -> view::element::Element<widgets::kit::NavigationSplitKind<Menu, Detail>>
 pub fn widgets::kit::pane<C: view::view::ViewSeq>(C) -> view::element::Element<widgets::kit::PaneKind<C>>
 pub fn widgets::kit::panel_action(impl core::convert::Into<alloc::string::String>) -> view::element::Element<widgets::kit::PanelActionKind>
@@ -870,6 +872,7 @@ pub fn widgets::kit::popup_menu_separator() -> widgets::kit::MenuEntry
 pub fn widgets::kit::preview_menu() -> impl view::view::View
 pub fn widgets::kit::previews() -> alloc::vec::Vec<widgets::kit::Preview>
 pub fn widgets::kit::progress(impl view::prop::IntoProp<f32>) -> view::element::Element<widgets::kit::ProgressKind>
+pub fn widgets::kit::provide_configured_motion(&mut view::cx::Cx) -> reactive::handles::Signal<motion::policy::MotionPolicy>
 pub fn widgets::kit::provide_configured_theme(&mut view::cx::Cx) -> reactive::handles::Signal<widgets::kit::Theme>
 pub fn widgets::kit::provide_control_style(&mut view::cx::Cx, widgets::kit::ControlStyle) -> reactive::handles::Signal<widgets::kit::ControlStyle>
 pub fn widgets::kit::provide_theme(&mut view::cx::Cx, widgets::kit::Theme) -> reactive::handles::Signal<widgets::kit::Theme>

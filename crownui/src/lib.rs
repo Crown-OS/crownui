@@ -30,7 +30,7 @@ pub mod prelude {
         rgba,
     };
     pub use layouting::GridTrack;
-    pub use motion::{Curve, Spring};
+    pub use motion::{Curve, MotionPolicy, Spring};
     pub use reactive::{Memo, Runtime, Signal, Store};
     pub use runtime::{AppConfig, FramePacing};
     pub use semantics::Role;

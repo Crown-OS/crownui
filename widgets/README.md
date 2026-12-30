@@ -59,7 +59,9 @@ style overrides, resizing and input tests.
 Ported from `crownuikit` with its geometry, springs and palette. Every color comes from one `Theme`
 read through `use_theme(cx)`; `provide_theme(cx, theme)` sets it for a subtree and
 on Linux, `provide_configured_theme(cx)` builds it from `appearance.ron` (mode, accent) and `theme.ron`
-(accent gradient and per-slot overrides) via `crownconfig`, following edits while mounted.
+(accent gradient and per-slot overrides) via `crownconfig`, following edits while mounted. It also applies the
+animation profile to the window (`cx.motion_policy()`); a window with its own theme calls
+`provide_configured_motion(cx)`.
 
 - Options are chained on the element before listeners: `button("Save").variant(ButtonVariant::Primary)`.
 - Register the bundled font: `AppConfig::new(..).font(kit::inter_font().to_vec(), Some(kit::INTER_FAMILY))`.

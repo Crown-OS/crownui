@@ -20,6 +20,8 @@ mod layouts;
 mod level_meter;
 #[cfg(all(target_os = "linux", feature = "audio"))]
 mod microphone;
+#[cfg(target_os = "linux")]
+mod motion;
 mod pane;
 mod path_bar;
 mod popup_menu;
@@ -53,6 +55,8 @@ mod tooltip;
 mod waveform;
 mod window_radius;
 
+#[cfg(target_os = "linux")]
+pub use self::motion::{apply_motion_profile, motion_policy, provide_configured_motion};
 pub use badge::{BadgeKind, BadgeOptions, badge};
 pub use button::{
     ButtonKind, ButtonOptions, ButtonShape, ButtonSize, ButtonVariant, button, icon_button,

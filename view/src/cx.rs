@@ -3,7 +3,7 @@ use std::ops::{Deref, DerefMut};
 use geometry::{Rect, Size, Vector};
 use graphics::DrawList;
 use input::Keybind;
-use motion::{Curve, Transaction};
+use motion::{Curve, MotionPolicy, Transaction};
 use reactive::{Runtime, ScopeId, Signal, Store};
 use semantics::{Role, SemanticId};
 use smallvec::SmallVec;
@@ -60,6 +60,7 @@ pub struct Cx {
     pub(crate) transaction: Option<Transaction>,
     pub(crate) frame_transaction: Option<Transaction>,
     pub(crate) color_scheme: Signal<ColorScheme>,
+    pub(crate) motion_policy: Signal<MotionPolicy>,
     pub(crate) tasks: Tasks,
     pub(crate) focus_request: Option<FocusRequest>,
     pub(crate) deferred: Vec<(NodeId, Dispatchable)>,
@@ -143,6 +144,7 @@ impl Cx {
         let mut runtime = Runtime::new();
         let commands = runtime.store(Vec::new());
         let color_scheme = runtime.provide(ColorScheme::Light);
+        let motion_policy = runtime.signal(MotionPolicy::default());
         let capabilities = runtime.signal(windowing::Capabilities::default());
         let scale_factor = runtime.signal(1.0);
         let window_size = runtime.signal(Size::ZERO);
@@ -156,6 +158,7 @@ impl Cx {
             transaction: None,
             frame_transaction: None,
             color_scheme,
+            motion_policy,
             tasks: Tasks::default(),
             focus_request: None,
             deferred: Vec::new(),
@@ -231,6 +234,14 @@ impl Cx {
     /// The current color scheme signal (drives `dark:` variants).
     pub fn color_scheme(&self) -> Signal<ColorScheme> {
         self.color_scheme
+    }
+
+    /// How much motion this window plays. Every `.transition(..)`, enter, exit and
+    /// [`with_animation`](Self::with_animation) goes through it; code that steps its own frames
+    /// must ask [`MotionPolicy::resolve`] for its curve. Setting it to [`MotionPolicy::None`]
+    /// lands what is moving on its target with the next frame.
+    pub fn motion_policy(&self) -> Signal<MotionPolicy> {
+        self.motion_policy
     }
 
     /// Runs `change` so that every resulting property change animates with `curve`
@@ -677,7 +688,7 @@ impl Cx {
             Modifier::Variant(variant, props) => self.add_variant(node, variant, props),
             Modifier::Enter(props) => {
                 if let Some(element) = self.tree.get_mut(node) {
-                    element.enter = Some(props);
+                    element.enter = Some(crate::node::Enter::Style(props));
                 }
             }
             Modifier::Exit(props) => {
