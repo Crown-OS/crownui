@@ -1021,16 +1021,19 @@ impl Ui {
         self.reveals_focus = true;
     }
 
-    /// Scrolls every container around the focused node, up to the modal around it, as little as
-    /// needed to show it.
     pub(crate) fn reveal_focused(&mut self) {
-        let Some(focused) = self.focused else {
-            return;
-        };
-        let path = self.cx.tree.event_path(focused);
+        if let Some(focused) = self.focused {
+            self.reveal(focused);
+        }
+    }
+
+    /// Scrolls every container around `node`, up to the modal around it, as little as needed to
+    /// show it.
+    pub(crate) fn reveal(&mut self, node: NodeId) {
+        let path = self.cx.tree.event_path(node);
         for ancestor in path.into_iter().skip(1) {
             let (Some(target), Some(container)) =
-                (self.cx.tree.get(focused), self.cx.tree.get(ancestor))
+                (self.cx.tree.get(node), self.cx.tree.get(ancestor))
             else {
                 return;
             };

@@ -36,10 +36,24 @@ fn export_text(exported: &mut Node, node: &SemanticNode) {
         }
         if let Some(value) = value {
             exported.set_value(value);
+            export_number(exported, node.role, value);
         }
     }
     if let Some(description) = node.description.as_deref() {
         exported.set_description(description);
+    }
+}
+
+/// AT-SPI offers the value interface only for nodes with a number, so a slider or a progress bar
+/// whose value reads as one (`25`, `40%`) exports it.
+fn export_number(exported: &mut Node, role: Role, value: &str) {
+    if !matches!(role, Role::Slider | Role::ProgressBar) {
+        return;
+    }
+    if let Ok(number) = value.trim_end_matches('%').trim_end().parse::<f64>()
+        && number.is_finite()
+    {
+        exported.set_numeric_value(number);
     }
 }
 
@@ -102,6 +116,19 @@ mod tests {
             to_accesskit_node(&password, std::iter::empty()).value(),
             None
         );
+    }
+
+    #[test]
+    fn a_slider_or_progress_value_that_reads_as_a_number_is_exported_as_one() {
+        let exported_number = |role, value: &str| {
+            let mut node = SemanticNode::new(SemanticId(5), role);
+            node.value = Some(value.to_owned());
+            to_accesskit_node(&node, std::iter::empty()).numeric_value()
+        };
+        assert_eq!(exported_number(Role::Slider, "25.5"), Some(25.5));
+        assert_eq!(exported_number(Role::ProgressBar, "40%"), Some(40.0));
+        assert_eq!(exported_number(Role::Slider, "loud"), None);
+        assert_eq!(exported_number(Role::TextField, "25"), None);
     }
 
     #[test]

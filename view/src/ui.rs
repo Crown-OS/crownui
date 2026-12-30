@@ -3,10 +3,10 @@ use std::{any::Any, collections::BTreeSet, time::Duration};
 use geometry::{Rect, Size};
 use gesture::FocusManager;
 use graphics::TextSystem;
-use input::{Keybind, Modifiers};
+use input::{Keybind, Modifiers, NamedKey};
 use layouting::LayoutEngine;
 use motion::MotionPolicy;
-use semantics::{SemanticDiff, SemanticId, SemanticTree, UiAction};
+use semantics::{ActionKind, SemanticDiff, SemanticId, SemanticTree, UiAction};
 use windowing::{CursorIcon, Material, MaterialShape, SurfaceState, WindowEvent};
 
 use crate::{
@@ -16,6 +16,7 @@ use crate::{
     counters::UiCounters,
     dispatch::Dispatcher,
     drop_target::DropHover,
+    handler::{Dispatchable, ListenerKind},
     layout::LayoutState,
     render_op::{NodeKey, RenderOp, UiFrame},
     semantics_build,
@@ -794,21 +795,79 @@ impl Ui {
             .map(|element| element.semantic_id)
     }
 
-    /// Performs a test, agent or accessibility action on a semantic node. The window node has no
-    /// element of its own, so an action on it goes to the root view.
-    pub fn perform(&mut self, id: SemanticId, action: &UiAction) -> Result<(), ActionError> {
+    fn element_of(&mut self, id: SemanticId) -> Result<NodeId, ActionError> {
         if self.semantics_dirty {
             self.refresh_semantics();
         }
         let tree = &self.cx.tree;
-        let node = if self.semantics.root() == Some(id) {
+        if self.semantics.root() == Some(id) {
             tree.root()
         } else {
             tree.iter()
                 .find(|(_, element)| element.semantic_id == id)
                 .map(|(node, _)| node)
         }
-        .ok_or(ActionError::UnknownNode(id.0))?;
+        .ok_or(ActionError::UnknownNode(id.0))
+    }
+
+    /// Uses a control the way assistive technology asks for it: steps a slider, or opens and
+    /// closes what a combo box or menu button discloses. A step leaves keyboard focus where it is
+    /// and is heard by the control alone. A control behind an open modal counts as disabled.
+    pub fn perform_capability(
+        &mut self,
+        id: SemanticId,
+        capability: ActionKind,
+    ) -> Result<(), ActionError> {
+        let node = self.element_of(id)?;
+        let path = self.cx.tree.path(node);
+        let supported = self
+            .semantics
+            .get(id)
+            .is_some_and(|semantic| semantic.supports(capability));
+        let element = self
+            .cx
+            .tree
+            .get(node)
+            .ok_or(ActionError::UnknownNode(id.0))?;
+        if element.disabled || !self.cx.tree.takes_keys(node) {
+            return Err(ActionError::Disabled(path));
+        }
+        match capability {
+            ActionKind::Increment if supported => self.press_on(node, NamedKey::ArrowUp),
+            ActionKind::Decrement if supported => self.press_on(node, NamedKey::ArrowDown),
+            ActionKind::Expand | ActionKind::Collapse
+                if supported && element.expanded == Some(capability == ActionKind::Collapse) =>
+            {
+                return self.perform(id, &UiAction::Click);
+            }
+            _ => {
+                return Err(ActionError::Unsupported {
+                    action: capability.name(),
+                    role: element.role.to_string(),
+                    path,
+                });
+            }
+        }
+        self.mark_semantics_dirty();
+        Ok(())
+    }
+
+    /// Scrolls the containers around a semantic node as little as needed to show it. A node behind
+    /// an open modal is refused, as it is for a pointer or a key.
+    pub fn scroll_into_view(&mut self, id: SemanticId) -> Result<(), ActionError> {
+        let node = self.element_of(id)?;
+        if !self.cx.tree.takes_keys(node) {
+            return Err(ActionError::Disabled(self.cx.tree.path(node)));
+        }
+        self.reveal(node);
+        self.mark_semantics_dirty();
+        Ok(())
+    }
+
+    /// Performs a test, agent or accessibility action on a semantic node. The window node has no
+    /// element of its own, so an action on it goes to the root view.
+    pub fn perform(&mut self, id: SemanticId, action: &UiAction) -> Result<(), ActionError> {
+        let node = self.element_of(id)?;
         let path = self.cx.tree.path(node);
         let element = self
             .cx
@@ -883,6 +942,22 @@ impl Ui {
             .is_some_and(crate::node::ElementNode::is_focusable)
         {
             self.set_focus(Some(node), false);
+        }
+    }
+
+    /// Presses and releases a key on `node` alone, without giving it keyboard focus. The key does
+    /// not bubble: the user aimed at this control, and an ancestor would take it for navigation.
+    fn press_on(&mut self, node: NodeId, key: NamedKey) {
+        let event = input::KeyboardEvent {
+            key: input::Key::Named(key),
+            code: input::PhysicalKey(0),
+            text: None,
+            repeat: false,
+            modifiers: Modifiers::NONE,
+        };
+        for kind in [ListenerKind::KeyDown, ListenerKind::KeyUp] {
+            let mut stroke = Dispatchable::Key(kind, crate::event::Event::new(event.clone(), true));
+            self.dispatch_along(&[node], &mut stroke);
         }
     }
 

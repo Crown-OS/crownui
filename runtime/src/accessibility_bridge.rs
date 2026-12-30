@@ -1,6 +1,7 @@
 use accessibility::{
     AccessibilityAction, AccessibilityAdapter, AccessibilityEvent, AccessibilityEvents, Toolkit,
 };
+use semantics::ActionKind;
 use view::Ui;
 use windowing::Waker;
 
@@ -39,13 +40,28 @@ impl AccessibilityBridge {
                 self.adapter.update(ui.semantic_tree(), focus);
             }
             AccessibilityEvent::Deactivated => self.active = false,
-            AccessibilityEvent::Action(id, AccessibilityAction::Ui(action)) => {
-                if let Err(error) = ui.perform(id, &action) {
+            AccessibilityEvent::Action(id, action) => {
+                let performed = match action {
+                    AccessibilityAction::Ui(action) => ui.perform(id, &action),
+                    AccessibilityAction::Increment => {
+                        ui.perform_capability(id, ActionKind::Increment)
+                    }
+                    AccessibilityAction::Decrement => {
+                        ui.perform_capability(id, ActionKind::Decrement)
+                    }
+                    AccessibilityAction::Expand => ui.perform_capability(id, ActionKind::Expand),
+                    AccessibilityAction::Collapse => {
+                        ui.perform_capability(id, ActionKind::Collapse)
+                    }
+                    AccessibilityAction::ScrollIntoView => ui.scroll_into_view(id),
+                    AccessibilityAction::Blur | AccessibilityAction::ShowContextMenu => {
+                        tracing::debug!(?id, ?action, "accessibility action not supported yet");
+                        Ok(())
+                    }
+                };
+                if let Err(error) = performed {
                     tracing::warn!("accessibility action refused: {error}");
                 }
-            }
-            AccessibilityEvent::Action(id, other) => {
-                tracing::debug!(?id, ?other, "accessibility action not supported yet");
             }
         }
     }
@@ -136,5 +152,34 @@ mod tests {
             .filter(|node| node.role == Role::Text);
         let names: Vec<_> = names.filter_map(|node| node.name.as_deref()).collect();
         assert_eq!(names, ["renamed"]);
+    }
+
+    #[test]
+    fn a_screen_reader_steps_a_slider_and_opens_a_select() -> Result<(), &'static str> {
+        let mut ui = Ui::new(component(|cx| {
+            let options = cx.signal(vec!["Slow".to_owned(), "Fast".to_owned()]);
+            widgets::vstack((
+                widgets::kit::slider(cx.signal(0.5)),
+                widgets::kit::select(options, cx.signal(None)),
+            ))
+        }));
+        let mut bridge = AccessibilityBridge::start("test", &mut ui, Box::new(|| {}));
+        let found = |ui: &mut Ui, role| {
+            ui.semantic_tree()
+                .iter()
+                .find(|node| node.role == role)
+                .cloned()
+                .ok_or("the control is not in the tree")
+        };
+        for (role, action) in [
+            (Role::Slider, AccessibilityAction::Increment),
+            (Role::ComboBox, AccessibilityAction::Expand),
+        ] {
+            let id = found(&mut ui, role)?.id;
+            bridge.receive(AccessibilityEvent::Action(id, action), &mut ui);
+        }
+        assert_eq!(found(&mut ui, Role::Slider)?.value.as_deref(), Some("0.51"));
+        assert_eq!(found(&mut ui, Role::ComboBox)?.states.expanded, Some(true));
+        Ok(())
     }
 }

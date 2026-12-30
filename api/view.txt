@@ -714,9 +714,11 @@ pub fn view::Ui::new(impl view::View) -> Self
 pub fn view::Ui::node_count(&self) -> usize
 pub fn view::Ui::pending_tasks(&self) -> usize
 pub fn view::Ui::perform(&mut self, semantics::node::SemanticId, &semantics::action::UiAction) -> core::result::Result<(), view::ActionError>
+pub fn view::Ui::perform_capability(&mut self, semantics::node::SemanticId, semantics::action::ActionKind) -> core::result::Result<(), view::ActionError>
 pub fn view::Ui::reset_presentation(&mut self)
 pub fn view::Ui::restore_images(&mut self, impl core::iter::traits::iterator::Iterator<Item = view::ImageUpload>)
 pub fn view::Ui::run_animation_frames(&mut self, core::time::Duration)
+pub fn view::Ui::scroll_into_view(&mut self, semantics::node::SemanticId) -> core::result::Result<(), view::ActionError>
 pub fn view::Ui::semantic_tree(&mut self) -> &semantics::tree::SemanticTree
 pub fn view::Ui::set_color_scheme(&mut self, view::ColorScheme)
 pub fn view::Ui::set_composited_materials(&mut self, bool)

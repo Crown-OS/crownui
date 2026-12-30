@@ -23,6 +23,28 @@ pub enum ActionKind {
     Drag,
 }
 
+impl ActionKind {
+    /// The name of this capability (`click`, `increment` …).
+    pub fn name(self) -> &'static str {
+        match self {
+            Self::Click => "click",
+            Self::DoubleClick => "double_click",
+            Self::LongPress => "long_press",
+            Self::ContextMenu => "context_menu",
+            Self::Focus => "focus",
+            Self::Blur => "blur",
+            Self::Scroll => "scroll",
+            Self::SetValue => "set_value",
+            Self::Increment => "increment",
+            Self::Decrement => "decrement",
+            Self::Expand => "expand",
+            Self::Collapse => "collapse",
+            Self::Dismiss => "dismiss",
+            Self::Drag => "drag",
+        }
+    }
+}
+
 /// An action requested by a test, an agent or assistive technology, named like
 /// Testing Library / Playwright user events.
 #[derive(Debug, Clone, PartialEq)]
