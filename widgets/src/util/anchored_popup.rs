@@ -12,6 +12,8 @@ const APPEAR_SLIDE: f32 = 8.0;
 
 #[derive(Debug, Clone, Copy, Default, PartialEq)]
 struct Placement {
+    left: f32,
+    width: f32,
     top: f32,
     height: f32,
     flipped: bool,
@@ -36,6 +38,8 @@ fn place_panel(
         (true, false) => panel_height.min(room_below.max(0.0)),
     };
     Placement {
+        left: 0.0,
+        width: anchor_size.width,
         top: if flipped {
             -(height + PANEL_GAP)
         } else {
@@ -88,6 +92,44 @@ impl AnchoredPopup {
         self.open.get(runtime)
     }
 
+    pub(crate) fn width(self, runtime: &mut Runtime) -> f32 {
+        self.placement.with(runtime, |placement| placement.width)
+    }
+
+    pub(crate) fn left(self, runtime: &mut Runtime) -> f32 {
+        self.placement.with(runtime, |placement| placement.left)
+    }
+
+    pub(crate) fn reposition(
+        self,
+        runtime: &mut Runtime,
+        anchor: Rect,
+        viewport: Size,
+        panel_height: f32,
+        sheet: bool,
+    ) {
+        if anchor.size.is_empty() || viewport.is_empty() {
+            return;
+        }
+        let width = anchor.size.width.min(viewport.width);
+        let mut placement = place_panel(anchor, anchor.size, viewport.height, panel_height);
+        placement.width = width;
+        placement.left = anchor.min_x().clamp(0.0, viewport.width - width) - anchor.min_x();
+        if sheet {
+            placement.height = panel_height.min(viewport.height * 0.75);
+            placement.width = viewport.width;
+            placement.left = -anchor.min_x();
+            placement.top = viewport.height - placement.height - anchor.min_y();
+            placement.flipped = false;
+        }
+        if self
+            .placement
+            .with_untracked(runtime, |current| *current != placement)
+        {
+            self.placement.set(runtime, placement);
+        }
+    }
+
     pub(crate) fn top(self, runtime: &mut Runtime) -> f32 {
         self.placement.with(runtime, |placement| placement.top)
     }
@@ -99,8 +141,9 @@ impl AnchoredPopup {
 
     /// How much of the panel's rows shows at once.
     pub(crate) fn rows_height(self, runtime: &mut Runtime) -> f32 {
-        self.placement
-            .with(runtime, |placement| placement.height - PANEL_PADDING * 2.0)
+        self.placement.with(runtime, |placement| {
+            (placement.height - PANEL_PADDING * 2.0).max(0.0)
+        })
     }
 
     /// Scrolls as little as needed to show the row that spans `top` to `bottom`.

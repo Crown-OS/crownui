@@ -1,3 +1,4 @@
+mod adaptive;
 mod badge;
 mod button;
 mod calendar;
@@ -10,6 +11,7 @@ mod context_menu_glass;
 mod dialog;
 mod divider;
 mod hero_wizard;
+#[cfg(target_os = "linux")]
 mod keybind_input;
 mod level_meter;
 mod pane;
@@ -57,6 +59,7 @@ pub fn previews() -> Vec<Preview> {
         pane::previews(),
         text_input::previews(),
         search::previews(),
+        #[cfg(target_os = "linux")]
         keybind_input::previews(),
         context_menu::previews(),
         context_menu_at::previews(),
@@ -86,6 +89,7 @@ pub fn previews() -> Vec<Preview> {
         path_bar::previews(),
         slide_transition::previews(),
         wizard::previews(),
+        adaptive::previews(),
     ]
     .concat()
 }

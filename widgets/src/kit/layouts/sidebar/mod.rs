@@ -5,6 +5,7 @@ mod compact;
 mod group;
 mod item;
 mod menu;
+mod navigation;
 mod search;
 mod section;
 mod separator;
@@ -20,6 +21,7 @@ pub use item::{
     sidebar_subitem,
 };
 pub use menu::SidebarMenuKind;
+pub use navigation::{NavigationSplitKind, navigation_split};
 pub use search::sidebar_search;
 pub use section::{SidebarSectionKind, sidebar_section};
 pub use separator::{SidebarSeparatorKind, sidebar_separator};

@@ -127,6 +127,18 @@ impl Painted {
         Self::around(Area::corners(area.bounds).map(|corner| transform.apply(corner)))
     }
 
+    /// Everything this covers during a full turn about `pivot`.
+    pub(crate) fn turned_about(self, pivot: Point) -> Self {
+        let Self::Within(area) = self else {
+            return self;
+        };
+        let radius = Area::corners(area.bounds)
+            .map(|corner| (corner.x - pivot.x).hypot(corner.y - pivot.y))
+            .into_iter()
+            .fold(0.0, f32::max);
+        Self::rect(Rect::new(pivot, Size::ZERO).inset(Insets::uniform(-radius)))
+    }
+
     /// Where this lands seen through `tilt`: anywhere once part of it turns behind the eye.
     pub(crate) fn tilted(self, tilt: Tilt) -> Self {
         let Self::Within(area) = self else {

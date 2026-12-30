@@ -1,3 +1,5 @@
+#![cfg(target_os = "linux")]
+
 //! OpenGL ES windows on a real compositor.
 
 mod window;

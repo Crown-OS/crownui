@@ -1,15 +1,25 @@
 #![doc = include_str!("../README.md")]
 #![deny(missing_docs)]
 
+#[cfg(all(
+    feature = "impeller",
+    any(feature = "native", all(feature = "wayland", target_os = "linux"))
+))]
 mod run;
 /// Shell apps with surfaces on some or all monitors, kept in step as monitors come and go.
-#[cfg(all(feature = "wayland", feature = "impeller"))]
+#[cfg(all(feature = "wayland", feature = "impeller", target_os = "linux"))]
 pub mod surfaces;
 
-#[cfg(all(feature = "wayland", feature = "impeller"))]
+#[cfg(all(feature = "native", feature = "impeller", target_os = "android"))]
+pub use run::{AndroidApp, run_android};
+#[cfg(all(
+    feature = "impeller",
+    not(target_os = "android"),
+    any(feature = "native", all(feature = "wayland", target_os = "linux"))
+))]
 pub use run::{run, run_windows};
 pub use runtime::{AppConfig, FramePacing, RunError};
-#[cfg(all(feature = "wayland", feature = "impeller"))]
+#[cfg(all(feature = "wayland", feature = "impeller", target_os = "linux"))]
 pub use surfaces::{Surfaces, run_surfaces};
 pub use widgets::kit;
 
@@ -30,14 +40,14 @@ pub mod prelude {
         show,
     };
     pub use widgets::{
-        LazyListOptions, ScrollOptions, button, canvas, cover_image, divider, hstack, icon, image,
-        lazy_grid, lazy_list, lazy_vstack, popover, scroll_view, spacer, svg, text, text_field,
-        toggle, vstack, zstack,
+        LazyListOptions, ScrollOptions, TextAreaHandle, button, canvas, cover_image, divider,
+        hstack, icon, image, lazy_grid, lazy_list, lazy_vstack, popover, scroll_view, spacer, svg,
+        text, text_area, text_field, toggle, variable_list, vstack, zstack,
     };
     pub use windowing::{
-        Anchor, AppWindows, Capabilities, ClipboardData, CursorIcon, DndAction, DndActions,
-        DragIcon, DragOutcome, DragSource, KeyboardInteractivity, Layer, LayerExtent, LayerMargin,
-        LayerOptions, Material, MaterialBlur, MaterialShadow,
+        Anchor, AppWindows, Capabilities, ClipboardData, CursorIcon, Decorations, DndAction,
+        DndActions, DragIcon, DragOutcome, DragSource, HostPlatform, KeyboardInteractivity, Layer,
+        LayerExtent, LayerMargin, LayerOptions, Material, MaterialBlur, MaterialShadow,
     };
 }
 

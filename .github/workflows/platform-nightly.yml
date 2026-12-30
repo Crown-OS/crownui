@@ -1,0 +1,16 @@
+name: Platform nightly
+on:
+  schedule:
+    - cron: '17 2 * * *'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  hosted:
+    uses: ./.github/workflows/platform-tests.yml
+  hardware:
+    needs: hosted
+    if: github.ref == 'refs/heads/main' && vars.CROWNUI_GPU_LAB == 'enabled'
+    uses: ./.github/workflows/hardware.yml

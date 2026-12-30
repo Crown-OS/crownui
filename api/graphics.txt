@@ -13,6 +13,7 @@ pub graphics::CompositeOp::Draw(graphics::BoundaryId)
 pub graphics::CompositeOp::PopLayer
 pub graphics::CompositeOp::PushLayer(graphics::LayerProps)
 pub enum graphics::DrawCommand
+pub graphics::DrawCommand::ClipPath(graphics::Path)
 pub graphics::DrawCommand::ClipRect(geometry::rect::Rect)
 pub graphics::DrawCommand::ClipRoundedRect(geometry::rect::Rect, geometry::corner_radii::CornerRadii)
 pub graphics::DrawCommand::FillPath(graphics::Path, graphics::Paint)

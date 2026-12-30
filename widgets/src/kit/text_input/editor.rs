@@ -6,6 +6,7 @@ use reactive::{Runtime, Signal};
 use view::{Cx, Event, NodeId};
 
 use crate::util::{
+    edit_commands::EditCommands,
     mask::mask,
     text_edit::{Motion, Selection, single_line, word_range_at},
 };
@@ -19,6 +20,7 @@ pub(super) enum Segment {
 
 #[derive(Clone, Copy)]
 pub(super) struct Editor {
+    pub(super) host: windowing::HostPlatform,
     pub(super) node: NodeId,
     pub(super) value: Signal<String>,
     pub(super) selection: Signal<Selection>,
@@ -99,8 +101,11 @@ impl Editor {
     }
 
     pub(super) fn insert(self, cx: &mut Cx, inserted: &str) {
-        let inserted = single_line(inserted);
-        self.edit(cx, |text, selection| selection.replace(text, &inserted));
+        let filtered = single_line(inserted);
+        if !inserted.is_empty() && filtered.is_empty() {
+            return;
+        }
+        self.edit(cx, |text, selection| selection.replace(text, &filtered));
     }
 
     fn delete(self, cx: &mut Cx, motion: Motion) {
@@ -172,14 +177,13 @@ impl Editor {
 
     pub(super) fn key_down(self, cx: &mut Cx, event: &mut Event<KeyboardEvent>) {
         let modifiers = event.modifiers;
-        let command = modifiers.ctrl_key || modifiers.meta_key;
-        let by_word = modifiers.ctrl_key || modifiers.alt_key;
+        let EditCommands {
+            shortcut,
+            suppress_text,
+            previous,
+            next,
+        } = EditCommands::for_host(self.host, modifiers);
         let extend = modifiers.shift_key;
-        let (previous, next) = if by_word {
-            (Motion::PreviousWord, Motion::NextWord)
-        } else {
-            (Motion::PreviousGrapheme, Motion::NextGrapheme)
-        };
         let handled = match event.key {
             Key::Named(NamedKey::ArrowLeft) => self.moved(cx, previous, extend),
             Key::Named(NamedKey::ArrowRight) => self.moved(cx, next, extend),
@@ -192,7 +196,8 @@ impl Editor {
                 self.submit(cx);
                 true
             }
-            Key::Character(character) if command => self.shortcut(cx, character),
+            Key::Character(character) if shortcut => self.shortcut(cx, character),
+            Key::Character(_) | Key::Named(NamedKey::Space) if suppress_text => false,
             Key::Character(_) => event
                 .text
                 .as_deref()

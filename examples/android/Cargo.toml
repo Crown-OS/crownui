@@ -1,0 +1,14 @@
+[package]
+name = "crownui-android"
+version = "0.1.0"
+edition = "2024"
+publish = false
+
+[workspace]
+
+[lib]
+name = "crownui_preferences"
+crate-type = ["cdylib"]
+
+[dependencies]
+crownui = { path = "../../crownui", default-features = false, features = ["native", "impeller", "gpu-probe"] }

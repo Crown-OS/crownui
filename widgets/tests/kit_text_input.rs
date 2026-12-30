@@ -625,6 +625,17 @@ fn a_pasted_clipboard_inserts_at_the_caret() {
     assert_eq!(echoed(&mut app), "value=[abcd]");
 }
 
+#[test]
+fn a_pasted_unicode_line_separator_is_dropped() {
+    let mut app = app("", |field| field);
+    app.focus(field());
+    deliver(
+        &mut app,
+        WindowEvent::ClipboardText("a\u{2028}b\u{2029}c".into()),
+    );
+    assert_eq!(echoed(&mut app), "value=[abc]");
+}
+
 fn completing(initial: &'static str, completion: &'static str) -> TestApp {
     TestApp::new(component(move |cx| {
         provide_theme(cx, Theme::dark());
@@ -749,4 +760,18 @@ fn a_click_on_a_bullet_places_the_caret_at_the_cluster_it_hides() {
     click(&mut app, 34.0 + 0.9 * bullet);
     app.press_key("x");
     assert_eq!(echoed(&mut app), "value=[\u{1F468}\u{200D}\u{1F469}xbc]");
+}
+
+#[test]
+fn a_paste_of_only_line_separators_keeps_the_selection() {
+    let mut app = app("abc", |field| field);
+    app.focus(field());
+    app.press_key("Ctrl+A");
+    deliver(
+        &mut app,
+        WindowEvent::ClipboardText("\u{2028}\u{2029}".into()),
+    );
+    assert_eq!(echoed(&mut app), "value=[abc]");
+    typed(&mut app, "d");
+    assert_eq!(echoed(&mut app), "value=[d]");
 }

@@ -75,8 +75,8 @@ impl NodeRecognizers {
 }
 
 /// One pointer's press, from its first button down until that button is released.
-#[derive(Default)]
 pub(crate) struct PointerTrack {
+    latest: PointerEvent,
     button: Option<PointerButton>,
     members: SmallVec<[GestureMember; 4]>,
     /// The clickable node shown as pressed.
@@ -532,6 +532,7 @@ impl Ui {
         }
         let closed = self.dispatcher.arena.close(pointer);
         let track = PointerTrack {
+            latest: *event,
             button: event.button,
             members,
             pressed: None,
@@ -570,7 +571,24 @@ impl Ui {
         }
     }
 
+    /// Cancels active gestures before a host suspends input delivery.
+    pub fn cancel_pointers(&mut self) {
+        self.momentum.cancel();
+        let active: Vec<_> = self
+            .dispatcher
+            .pointers
+            .values()
+            .map(|track| track.latest)
+            .collect();
+        for event in active {
+            self.pointer_cancel(&event);
+        }
+    }
+
     pub(crate) fn pointer_move(&mut self, event: &PointerEvent) {
+        if let Some(track) = self.dispatcher.pointers.get_mut(&event.pointer_id) {
+            track.latest = *event;
+        }
         self.dispatcher.modifiers = event.modifiers;
         self.update_hover(event.position, event);
         let pointer = event.pointer_id;

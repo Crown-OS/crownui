@@ -20,9 +20,10 @@ impl WindowId {
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
 pub enum Decorations {
     /// Ask the platform to draw the title bar and borders.
+    #[cfg_attr(any(target_os = "macos", target_os = "windows"), default)]
     Server,
     /// The app draws its own title bar and window controls, and resizes from its edges.
-    #[default]
+    #[cfg_attr(not(any(target_os = "macos", target_os = "windows")), default)]
     Client,
 }
 

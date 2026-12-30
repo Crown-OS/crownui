@@ -1,12 +1,14 @@
 use reactive::{Runtime, Signal};
 use view::{Cx, NodeId};
 
-use super::metrics::{ROW_HEIGHT, panel_height};
+use super::metrics::panel_height;
 use crate::util::anchored_popup::AnchoredPopup;
 
 /// The state every part of one select shares.
 #[derive(Clone, Copy)]
 pub(super) struct SelectHandles {
+    pub(super) style: crate::kit::ControlContext,
+    pub(super) row_height: reactive::Memo<f32>,
     pub(super) popup: AnchoredPopup,
     pub(super) options: Signal<Vec<String>>,
     pub(super) placeholder: Signal<String>,
@@ -40,7 +42,8 @@ impl SelectHandles {
         if count == 0 {
             return;
         }
-        self.popup.reveal(cx, panel_height(count));
+        let row_height = self.row_height.get(cx);
+        self.popup.reveal(cx, panel_height(count, row_height));
         self.highlighted.set(cx, highlight);
         if let Some(row) = highlight.or_else(|| self.selected.get(cx)) {
             self.show_row(cx, row);
@@ -55,9 +58,10 @@ impl SelectHandles {
         }
     }
 
-    fn show_row(self, cx: &mut Cx, row: usize) {
-        let top = row as f32 * ROW_HEIGHT;
-        self.popup.show_row(cx, top, top + ROW_HEIGHT);
+    pub(super) fn show_row(self, runtime: &mut Runtime, row: usize) {
+        let height = self.row_height.get(runtime);
+        let top = row as f32 * height;
+        self.popup.show_row(runtime, top, top + height);
     }
 
     pub(super) fn toggle(self, cx: &mut Cx, opened_by: OpenedBy) {

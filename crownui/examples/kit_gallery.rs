@@ -1,9 +1,12 @@
+#[cfg(target_os = "linux")]
+use crownui::kit::provide_configured_theme;
+#[cfg(not(target_os = "linux"))]
+use crownui::kit::use_theme as provide_configured_theme;
 use crownui::{
     kit::{
         self, ButtonOptions, ButtonSize, ButtonVariant, StatusOptions, Tone, button, card,
-        choice_list, icon_button, icons, provide_configured_theme, radio_group, section,
-        setting_row, slider, spinner, status, title_bar_spacer, toggle, toggle_group,
-        window_controls,
+        choice_list, icon_button, icons, radio_group, section, setting_row, slider, spinner,
+        status, title_bar_spacer, toggle, toggle_group, window_controls,
     },
     prelude::*,
 };

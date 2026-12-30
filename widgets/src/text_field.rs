@@ -66,18 +66,20 @@ fn copy(cx: &mut Cx, value: Signal<String>) {
 
 fn handle_key(
     cx: &mut Cx,
+    host: windowing::HostPlatform,
     node: NodeId,
     value: Signal<String>,
     caret: Signal<usize>,
     event: &mut view::Event<input::KeyboardEvent>,
 ) {
+    let commands = crate::util::edit_commands::EditCommands::for_host(host, event.modifiers);
     let handled = match event.key {
         Key::Named(NamedKey::ArrowLeft) => {
-            move_caret(cx, value, caret, Motion::PreviousGrapheme);
+            move_caret(cx, value, caret, commands.previous);
             true
         }
         Key::Named(NamedKey::ArrowRight) => {
-            move_caret(cx, value, caret, Motion::NextGrapheme);
+            move_caret(cx, value, caret, commands.next);
             true
         }
         Key::Named(NamedKey::Home) => {
@@ -90,13 +92,13 @@ fn handle_key(
         }
         Key::Named(NamedKey::Backspace) => {
             edit(cx, node, value, caret, |text, at| {
-                at.delete(text, Motion::PreviousGrapheme)
+                at.delete(text, commands.previous)
             });
             true
         }
         Key::Named(NamedKey::Delete) => {
             edit(cx, node, value, caret, |text, at| {
-                at.delete(text, Motion::NextGrapheme)
+                at.delete(text, commands.next)
             });
             true
         }
@@ -106,26 +108,25 @@ fn handle_key(
             cx.emit_submit(node, submitted);
             true
         }
-        Key::Character(character) if event.modifiers.ctrl_key || event.modifiers.meta_key => {
-            match character.to_ascii_lowercase() {
-                'c' => {
-                    copy(cx, value);
-                    true
-                }
-                'x' => {
-                    copy(cx, value);
-                    edit(cx, node, value, caret, |text, _| {
-                        Selection::all(text).replace(text, "")
-                    });
-                    true
-                }
-                'v' => {
-                    cx.paste_from_clipboard();
-                    true
-                }
-                _ => false,
+        Key::Character(character) if commands.shortcut => match character.to_ascii_lowercase() {
+            'c' => {
+                copy(cx, value);
+                true
             }
-        }
+            'x' => {
+                copy(cx, value);
+                edit(cx, node, value, caret, |text, _| {
+                    Selection::all(text).replace(text, "")
+                });
+                true
+            }
+            'v' => {
+                cx.paste_from_clipboard();
+                true
+            }
+            _ => false,
+        },
+        Key::Character(_) | Key::Named(NamedKey::Space) if commands.suppress_text => false,
         Key::Character(_) | Key::Named(NamedKey::Space) => match event
             .text
             .clone()
@@ -164,6 +165,14 @@ impl Kind for TextFieldKind {
             StyleProp::Cursor(CursorIcon::Text),
         ] {
             cx.set_default_style(node, prop);
+        }
+        let style = crate::kit::use_control_style(cx);
+        if style.adaptive() {
+            style.bind_type(cx, node);
+            style.bind_height(cx, node, |metrics| metrics.field_height);
+            cx.bind_style(node, move |runtime| {
+                StyleProp::Radius(Corners::All, style.metrics(runtime).radius.unwrap_or(8.0))
+            });
         }
         let prefix = move |runtime: &mut reactive::Runtime| {
             let position = caret.get(runtime);
@@ -210,7 +219,7 @@ impl Kind for TextFieldKind {
         cx.add_listener(
             node,
             Listener::KeyDown(Box::new(move |cx, event| {
-                handle_key(cx, node, value, caret, event)
+                handle_key(cx, style.host, node, value, caret, event)
             })),
         );
         cx.add_listener(

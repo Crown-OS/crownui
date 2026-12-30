@@ -17,11 +17,11 @@ mod runner;
 mod stream_inbox;
 mod window_runner;
 
-#[cfg(feature = "accessibility")]
+#[cfg(all(target_os = "linux", feature = "accessibility"))]
 mod accessibility_bridge;
 #[cfg(feature = "tokio")]
 mod executor;
-#[cfg(feature = "mcp")]
+#[cfg(all(target_os = "linux", feature = "mcp"))]
 mod mcp_bridge;
 
 pub use batch::RenderBatch;

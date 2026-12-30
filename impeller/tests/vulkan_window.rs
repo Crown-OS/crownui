@@ -1,3 +1,5 @@
+#![cfg(target_os = "linux")]
+
 //! Vulkan windows on a real compositor.
 
 mod window;
