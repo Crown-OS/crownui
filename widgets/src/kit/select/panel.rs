@@ -6,16 +6,12 @@ use view::{
 
 use super::{handles::SelectHandles, metrics::*, row::option_row};
 use crate::{
-    kit::{INTER_FAMILY, TEXT_SIZE, icon::tinted_icon, icons, use_theme},
+    kit::{icon::tinted_icon, icons, use_theme},
     scroll_options::ScrollOptions,
     scroll_view::scroll_view,
     stack::vstack,
     util::{glass::glass_surface, spring, themed::themed},
 };
-
-const PILL_WIDTH: f32 = TRIGGER_WIDTH - PANEL_PADDING * 2.0;
-const CHECK_X: f32 = PILL_WIDTH - ROW_H_PADDING - CHECK_BOX;
-const CHECK_Y: f32 = (ROW_HEIGHT - CHECK_BOX) / 2.0;
 
 fn highlight_pill(
     theme: reactive::Signal<crate::kit::Theme>,
@@ -26,8 +22,10 @@ fn highlight_pill(
         .absolute()
         .left(0.0)
         .top(0.0)
-        .w(PILL_WIDTH)
-        .h(ROW_HEIGHT)
+        .w(bind(move |runtime| {
+            (handles.popup.width(runtime) - PANEL_PADDING * 2.0).max(0.0)
+        }))
+        .h(handles.row_height)
         .rounded(ROW_RADIUS)
         .border(BORDER_WIDTH)
         .bg(themed(theme, |theme| theme.menu.selected_bg))
@@ -36,7 +34,7 @@ fn highlight_pill(
             if let Some(row) = handles.highlighted.get(runtime) {
                 resting_row = row;
             }
-            Vector::new(0.0, resting_row as f32 * ROW_HEIGHT)
+            Vector::new(0.0, resting_row as f32 * handles.row_height.get(runtime))
         }))
         .transition(spring::snappy())
         .enter(|style| style.opacity(0.0))
@@ -69,7 +67,9 @@ fn checkmark(
         .hidden(bind(move |runtime| row(runtime).is_none()))
         .translate(bind(move |runtime| {
             let row = row(runtime).unwrap_or(0);
-            Vector::new(CHECK_X, row as f32 * ROW_HEIGHT + CHECK_Y)
+            let height = handles.row_height.get(runtime);
+            let x = handles.popup.width(runtime) - PANEL_PADDING * 2.0 - ROW_H_PADDING - CHECK_BOX;
+            Vector::new(x, row as f32 * height + (height - CHECK_BOX) / 2.0)
         }))
         .transition(spring::snappy())
 }
@@ -85,6 +85,7 @@ impl Kind for SelectPanelKind {
     fn mount(self, cx: &mut Cx, node: NodeId) {
         let theme = use_theme(cx);
         let handles = self.handles;
+        handles.style.bind_type(cx, node);
         cx.set_role(node, Role::List);
         let plate = glass_surface(cx, node, theme, PANEL_RADIUS);
         cx.add_listener(
@@ -111,19 +112,26 @@ impl Kind for SelectPanelKind {
         let option_count = handles.option_count(cx);
         let (count, revision) = (cx.signal(option_count), cx.signal(0));
         let scroll = handles.popup.scroll();
-        let rows = lazy_index(
-            count,
-            revision,
-            ItemLayout::rows(ROW_HEIGHT),
-            scroll,
-            move |cx, index| {
-                let label = handles
-                    .options
-                    .with_untracked(cx, |options| options.get(index).cloned());
-                option_row(label.unwrap_or_default(), index, handles)
+        // The virtual list caches its item extent. Recreate just that list on a density change.
+        let rows = view::keyed(
+            move |runtime| handles.row_height.get(runtime),
+            move |_, height| {
+                lazy_index(
+                    count,
+                    revision,
+                    ItemLayout::rows(height),
+                    scroll,
+                    move |cx, index| {
+                        let label = handles
+                            .options
+                            .with_untracked(cx, |options| options.get(index).cloned());
+                        option_row(label.unwrap_or_default(), index, handles)
+                    },
+                )
+                .role(Role::Group)
             },
         )
-        .role(Role::Group);
+        .shrink(0.0);
         let rows = scroll_view(vstack((pill, rows, checkmark(theme, handles))).relative())
             .scroll_handle(scroll)
             .h(bind(move |runtime| handles.popup.rows_height(runtime)));
@@ -136,10 +144,8 @@ pub(super) fn select_panel(handles: SelectHandles) -> Element<SelectPanelKind> {
         .relative()
         .flex_col()
         .items_stretch()
-        .w(TRIGGER_WIDTH)
+        .w(bind(move |runtime| handles.popup.width(runtime)))
         .p(PANEL_PADDING)
         .rounded(PANEL_RADIUS)
         .border(BORDER_WIDTH)
-        .text_size(TEXT_SIZE)
-        .font_family(INTER_FAMILY)
 }

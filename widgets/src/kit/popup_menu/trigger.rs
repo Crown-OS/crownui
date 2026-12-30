@@ -34,6 +34,7 @@ impl Kind for PopupMenuTriggerKind {
         } = self;
         let height = panel_height(&rows);
         cx.set_role(node, Role::Button);
+        cx.bind_expanded(node, move |runtime| handles.popup.is_open(runtime));
 
         cx.add_listener(
             node,

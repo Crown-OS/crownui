@@ -35,6 +35,12 @@ pub(crate) enum RecognizerSlot {
     Pinch,
 }
 
+impl RecognizerSlot {
+    fn is_click(self) -> bool {
+        matches!(self, Self::Click | Self::ContextClick)
+    }
+}
+
 pub(crate) type GestureMember = (NodeId, RecognizerSlot);
 
 /// Recognizers of one node; they persist across presses so click counts accumulate.
@@ -74,11 +80,25 @@ impl NodeRecognizers {
     }
 }
 
+/// Recognizes every press and release of `button`, however long it is held and however far it
+/// travels. A long press or a drag claims the press before its release, and
+/// [`Ui::is_released_on_target`] says where the release still clicks.
+fn click_recognizer(button: PointerButton) -> ClickRecognizer {
+    ClickRecognizer::new(ClickConfig {
+        button,
+        slop: f32::INFINITY,
+        max_press_duration: Duration::MAX,
+        ..ClickConfig::default()
+    })
+}
+
 /// One pointer's press, from its first button down until that button is released.
-#[derive(Default)]
 pub(crate) struct PointerTrack {
+    latest: PointerEvent,
     button: Option<PointerButton>,
     members: SmallVec<[GestureMember; 4]>,
+    /// The innermost node the press may click.
+    click_target: Option<NodeId>,
     /// The clickable node shown as pressed.
     pressed: Option<NodeId>,
 }
@@ -132,6 +152,8 @@ pub(crate) struct Dispatcher {
     pub(crate) pointers: HashMap<PointerId, PointerTrack>,
     press_clock: PressClock,
     pub(crate) hovered: Vec<NodeId>,
+    /// The finger that hovers, unless a mouse or a pen moved after it.
+    hovering_finger: Option<PointerId>,
     pub(crate) last_pointer: Point,
     /// Where the mouse or the pen is. A finger does not move it.
     mouse: Point,
@@ -169,13 +191,10 @@ impl Ui {
         }
         let entry = self.dispatcher.recognizers.entry(node).or_default();
         if click && entry.click.is_none() {
-            entry.click = Some(ClickRecognizer::new(ClickConfig::default()));
+            entry.click = Some(click_recognizer(PointerButton::Primary));
         }
         if context && entry.context_click.is_none() {
-            entry.context_click = Some(ClickRecognizer::new(ClickConfig {
-                button: PointerButton::Secondary,
-                ..ClickConfig::default()
-            }));
+            entry.context_click = Some(click_recognizer(PointerButton::Secondary));
         }
         if long_press && entry.long_press.is_none() {
             entry.long_press = Some(LongPressRecognizer::new(LongPressConfig::default()));
@@ -245,13 +264,13 @@ impl Ui {
         }
     }
 
+    fn origin_of(&self, node: NodeId) -> Option<Point> {
+        let element = self.cx.tree.get(node)?;
+        Some(element.geometry.window_rect.origin)
+    }
+
     fn deliver_outputs(&mut self, (node, slot): GestureMember, outputs: Vec<GestureOutput>) {
-        let origin = self
-            .cx
-            .tree
-            .get(node)
-            .map(|element| element.geometry.window_rect.origin)
-            .unwrap_or(Point::ZERO);
+        let origin = self.origin_of(node).unwrap_or(Point::ZERO);
         let last_pointer = self.dispatcher.last_pointer;
         let local = |position: Point| Point::new(position.x - origin.x, position.y - origin.y);
         for output in outputs {
@@ -431,11 +450,23 @@ impl Ui {
         if self.dispatcher.pointers.contains_key(&pointer.pointer_id) {
             self.pointer_cancel(pointer);
         }
+        self.dispatcher.hovering_finger = None;
         for node in std::mem::take(&mut self.dispatcher.hovered) {
             self.set_interaction(node, |state| state.hovered = false);
             let mut event =
                 Dispatchable::Pointer(ListenerKind::PointerLeave, Event::new(*pointer, false));
             self.dispatch_along(&[node], &mut event);
+        }
+    }
+
+    /// A finger is nowhere once its contact is over, so what it hovered is left. The other
+    /// pointers are still there and keep their hover.
+    fn end_finger_hover(&mut self, event: &PointerEvent) {
+        if self.dispatcher.hovering_finger == Some(event.pointer_id) {
+            self.pointer_leave(&PointerEvent {
+                button: None,
+                ..*event
+            });
         }
     }
 
@@ -463,6 +494,8 @@ impl Ui {
 
     pub(crate) fn update_hover(&mut self, position: Point, pointer: &PointerEvent) {
         self.follow_pointer(pointer);
+        self.dispatcher.hovering_finger =
+            (pointer.pointer_type == PointerType::Touch).then_some(pointer.pointer_id);
         let path = self.hit_test(position);
         let previous = std::mem::take(&mut self.dispatcher.hovered);
         for node in previous.iter().filter(|node| !path.contains(node)) {
@@ -531,9 +564,15 @@ impl Ui {
             }
         }
         let closed = self.dispatcher.arena.close(pointer);
+        let click_target = members
+            .iter()
+            .find(|(_, slot)| slot.is_click())
+            .map(|(node, _)| *node);
         let track = PointerTrack {
+            latest: *event,
             button: event.button,
             members,
+            click_target,
             pressed: None,
         };
         self.dispatcher.pointers.insert(pointer, track);
@@ -570,7 +609,24 @@ impl Ui {
         }
     }
 
+    /// Cancels active gestures before a host suspends input delivery.
+    pub fn cancel_pointers(&mut self) {
+        self.momentum.cancel();
+        let active: Vec<_> = self
+            .dispatcher
+            .pointers
+            .values()
+            .map(|track| track.latest)
+            .collect();
+        for event in active {
+            self.pointer_cancel(&event);
+        }
+    }
+
     pub(crate) fn pointer_move(&mut self, event: &PointerEvent) {
+        if let Some(track) = self.dispatcher.pointers.get_mut(&event.pointer_id) {
+            track.latest = *event;
+        }
         self.dispatcher.modifiers = event.modifiers;
         self.update_hover(event.position, event);
         let pointer = event.pointer_id;
@@ -611,21 +667,38 @@ impl Ui {
         let mut dom_event =
             Dispatchable::Pointer(ListenerKind::PointerUp, Event::new(*event, false));
         self.dispatch_along(&path, &mut dom_event);
+        self.end_finger_hover(event);
+    }
+
+    fn is_released_on_target(&mut self, event: &PointerEvent) -> bool {
+        let track = self.dispatcher.pointers.get(&event.pointer_id);
+        let Some(node) = track.and_then(|track| track.click_target) else {
+            return false;
+        };
+        self.hit_test(event.position).contains(&node)
     }
 
     /// Settles the pointer's gestures now that the button that started them is up.
     fn release_pointer(&mut self, event: &PointerEvent) {
         let pointer = event.pointer_id;
-        let members = self
+        let mut members = self
             .dispatcher
             .pointers
             .get(&pointer)
             .map(|track| track.members.clone())
             .unwrap_or_default();
+        // A long press can be due before a frame noticed it, and then it wins over the clicks.
+        members.sort_by_key(|(_, slot)| slot.is_click());
+        let on_target = self.is_released_on_target(event);
         for member in members {
-            if let Some(vote) =
-                self.with_recognizer(member, |recognizer| recognizer.pointer_up(event))
-            {
+            let vote = self.with_recognizer(member, |recognizer| {
+                if member.1.is_click() && !on_target {
+                    recognizer.pointer_cancel();
+                    return Vote::Reject;
+                }
+                recognizer.pointer_up(event)
+            });
+            if let Some(vote) = vote {
                 self.vote(pointer, member, vote);
             }
         }
@@ -657,6 +730,7 @@ impl Ui {
         let mut dom_event =
             Dispatchable::Pointer(ListenerKind::PointerCancel, Event::new(*event, false));
         self.dispatch_along(&path, &mut dom_event);
+        self.end_finger_hover(event);
     }
 
     /// Fires the long presses that are due at `now`; whether a held pointer may still become one,
@@ -1003,16 +1077,19 @@ impl Ui {
         self.reveals_focus = true;
     }
 
-    /// Scrolls every container around the focused node, up to the modal around it, as little as
-    /// needed to show it.
     pub(crate) fn reveal_focused(&mut self) {
-        let Some(focused) = self.focused else {
-            return;
-        };
-        let path = self.cx.tree.event_path(focused);
+        if let Some(focused) = self.focused {
+            self.reveal(focused);
+        }
+    }
+
+    /// Scrolls every container around `node`, up to the modal around it, as little as needed to
+    /// show it.
+    pub(crate) fn reveal(&mut self, node: NodeId) {
+        let path = self.cx.tree.event_path(node);
         for ancestor in path.into_iter().skip(1) {
             let (Some(target), Some(container)) =
-                (self.cx.tree.get(focused), self.cx.tree.get(ancestor))
+                (self.cx.tree.get(node), self.cx.tree.get(ancestor))
             else {
                 return;
             };

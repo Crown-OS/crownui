@@ -169,6 +169,7 @@ assert!(!app.is_animating());
 |---|---|
 | `resize` | `pub fn resize(&mut self, width: u32, height: u32) -> &mut Self` |
 | `set_color_scheme` | `pub fn set_color_scheme(&mut self, scheme: ColorScheme) -> &mut Self` |
+| `set_motion_policy` | `pub fn set_motion_policy(&mut self, policy: MotionPolicy) -> &mut Self` |
 | `request_close` | `pub fn request_close(&mut self) -> bool` |
 | `take_close_request` | `pub fn take_close_request(&mut self) -> bool` |
 | `deliver` | `pub fn deliver(&mut self, event: WindowEvent) -> &mut Self` |

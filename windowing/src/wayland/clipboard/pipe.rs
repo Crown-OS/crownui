@@ -2,6 +2,7 @@ use std::{
     fs::File,
     io::{ErrorKind, Read, Write},
     os::fd::OwnedFd,
+    sync::mpsc,
     time::Duration,
 };
 
@@ -11,9 +12,12 @@ use sctk::{
 };
 
 use super::timed_pipe::TimedPipe;
-use crate::wayland::event_loop::WaylandPlatform;
+use crate::wayland::{event_loop::WaylandPlatform, util::timed_writer::TimedWriter};
 
-const READ_CHUNK_BYTES: usize = 16 * 1024;
+/// What a Linux pipe holds by default. Each turn of the loop reads once: a second read waits when
+/// the writer is slow, because the pipe is blocking.
+const READ_CHUNK_BYTES: usize = 64 * 1024;
+
 /// How long the writer of a pipe may send nothing before its read ends.
 const SILENCE_LIMIT: Duration = Duration::from_secs(5);
 
@@ -69,12 +73,21 @@ fn read_to_end<State>(
     inserted.is_ok()
 }
 
-/// Writes `bytes` into `pipe` from a short-lived thread, so a slow reader never stalls the loop.
-pub(crate) fn write_in_background(pipe: WritePipe, bytes: Vec<u8>) {
-    let mut file = File::from(OwnedFd::from(pipe));
+/// Writes `bytes` into `pipe` from a short-lived thread, so a slow reader never stalls the loop. The
+/// thread ends early when the reader stops reading.
+pub(crate) fn write_in_background(pipe: WritePipe, bytes: Vec<u8>) -> mpsc::Receiver<()> {
+    let (completed, result) = mpsc::channel();
+    let file = File::from(OwnedFd::from(pipe));
     let _ = std::thread::Builder::new()
         .name("clipboard-writer".to_owned())
-        .spawn(move || file.write_all(&bytes));
+        .spawn(move || -> std::io::Result<()> {
+            let mut writer = TimedWriter::new(file)?;
+            writer.write_all(&bytes)?;
+            // The target can finish the move as soon as it sees EOF.
+            let _ = completed.send(());
+            Ok(())
+        });
+    result
 }
 
 #[cfg(test)]
@@ -161,6 +174,58 @@ mod tests {
         let idle = Instant::now();
         event_loop.dispatch(limit * 2, &mut None)?;
         assert!(idle.elapsed() >= limit * 2, "the timer outlived the read");
+        Ok(())
+    }
+    #[test]
+    fn a_turn_of_the_loop_takes_what_the_pipe_holds() -> anyhow::Result<()> {
+        let text = vec![b'a'; 32 * 1024 * 1024];
+        let (mut event_loop, mut writer) = paste(SILENCE_LIMIT)?;
+        // Fill the pipe before each dispatch. Its capacity can be less than 64 KiB.
+        rustix::io::ioctl_fionbio(&writer, true)?;
+        let mut pasted = None;
+        let mut sent = 0;
+        let mut turns = 0;
+        let capacity = writer.write(&text[..64 * 1024])?;
+        assert!(capacity > 0);
+        while sent < text.len() {
+            let count = capacity.min(text.len() - sent);
+            if sent != 0 {
+                assert_eq!(writer.write(&text[sent..sent + count])?, count);
+            }
+            sent += count;
+            event_loop.dispatch(PROMPTLY, &mut pasted)?;
+            turns += 1;
+        }
+        drop(writer);
+        event_loop.dispatch(PROMPTLY, &mut pasted)?;
+        assert_eq!(turns, text.len().div_ceil(capacity));
+        assert!(pasted == Some((text, ReadEnd::Complete)));
+        Ok(())
+    }
+
+    #[test]
+    fn a_slow_owner_does_not_block_the_loop() -> anyhow::Result<()> {
+        let (mut event_loop, mut writer) = paste(SILENCE_LIMIT)?;
+        let (resume, resumed) = mpsc::channel();
+        thread::spawn(move || {
+            writer.write_all(b"slow ")?;
+            let _ = resumed.recv_timeout(PROMPTLY);
+            writer.write_all(b"text")
+        });
+
+        let mut pasted = None;
+        let started = Instant::now();
+        for _ in 0..5 {
+            event_loop.dispatch(Duration::from_millis(10), &mut pasted)?;
+        }
+        assert!(started.elapsed() < PROMPTLY);
+        assert_eq!(pasted, None);
+
+        resume.send(())?;
+        while pasted.is_none() {
+            event_loop.dispatch(PROMPTLY, &mut pasted)?;
+        }
+        assert_eq!(pasted, Some((b"slow text".to_vec(), ReadEnd::Complete)));
         Ok(())
     }
 }

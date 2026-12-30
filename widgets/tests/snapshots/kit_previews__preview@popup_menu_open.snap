@@ -4,7 +4,7 @@ expression: app.snapshot()
 ---
 ## semantics
 window @0,0 480x320
-  button "Network options" @24,24 28x22
+  button "Network options" [expanded] @24,24 28x22
   menu "Auto-Join Network Settings… Share Password… Forget This Network…" @24,51 222x129
     scroll_view @29,56 212x119
       menu_item "Auto-Join" [checked] @29,56 212x28

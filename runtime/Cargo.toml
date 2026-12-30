@@ -8,15 +8,12 @@ publish.workspace = true
 description = "Runs CrownUI apps: generic over platform, graphics backend and layout engine; owns the render thread."
 
 [dependencies]
-accessibility = { path = "../accessibility", optional = true }
 crossbeam-channel = { workspace = true }
 geometry = { path = "../geometry" }
 graphics = { path = "../graphics" }
 input = { path = "../input" }
 inspect = { path = "../inspect" }
 layouting = { path = "../layouting" }
-mcp = { path = "../mcp", optional = true }
-serde_json = { workspace = true, optional = true }
 motion = { path = "../motion" }
 rustc-hash = { workspace = true }
 semantics = { path = "../semantics" }
@@ -25,6 +22,11 @@ tokio = { workspace = true, optional = true }
 tracing = { workspace = true }
 view = { path = "../view" }
 windowing = { path = "../windowing", default-features = false }
+
+[target.'cfg(target_os = "linux")'.dependencies]
+accessibility = { path = "../accessibility", optional = true }
+mcp = { path = "../mcp", optional = true }
+serde_json = { workspace = true, optional = true }
 
 [features]
 default = ["tokio"]

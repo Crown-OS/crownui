@@ -2,7 +2,9 @@ use std::collections::BTreeMap;
 
 use geometry::Color;
 
-use super::{accent::GradientStops, definition::Theme, palette::NamedSlots};
+#[cfg(target_os = "linux")]
+use super::accent::GradientStops;
+use super::{definition::Theme, palette::NamedSlots};
 
 /// `#rrggbb` or `#rrggbbaa` (the `#` is optional).
 pub(super) fn parse_hex(text: &str) -> Option<Color> {
@@ -15,6 +17,7 @@ pub(super) fn parse_hex(text: &str) -> Option<Color> {
     }
 }
 
+#[cfg(target_os = "linux")]
 pub(super) fn parse_stops(start: &str, end: &str) -> Option<GradientStops> {
     Some(GradientStops::new(parse_hex(start)?, parse_hex(end)?))
 }
@@ -130,6 +133,7 @@ mod tests {
         assert_eq!(Theme::light().token("--color-accent"), None);
     }
 
+    #[cfg(target_os = "linux")]
     #[test]
     fn every_kit_token_resolves() {
         let theme = Theme::dark();

@@ -73,6 +73,7 @@ pub use lazy::{LazyForEachKind, Viewport, lazy_for_each};
 pub use lazy_index::{LazyIndexKind, lazy_index};
 pub use listeners::Listeners;
 pub use modifier::{Modifier, SemanticProp, Variant, VariantProp};
+pub use motion::MotionPolicy;
 pub use node::{ElementNode, NodeContent, NodeGeometry, NodeId};
 pub use pointer_events::PointerEvents;
 pub use prop::{Bind, IntoProp, Prop, bind};

@@ -4,7 +4,7 @@ pub use kind::SectionKind;
 
 use view::{Element, Semantic, Styled, ViewSeq};
 
-use crate::{kit::INTER_FAMILY, util::theme_fade::theme_fade};
+use crate::util::theme_fade::theme_fade;
 
 use kind::HEADING_GAP;
 
@@ -17,7 +17,6 @@ pub fn section<C: ViewSeq>(title: impl Into<String>, children: C) -> Element<Sec
     })
     .flex_col()
     .gap(HEADING_GAP)
-    .font_family(INTER_FAMILY)
     .label(title)
     .transition(theme_fade())
 }

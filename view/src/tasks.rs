@@ -13,7 +13,8 @@ pub type TaskFuture = Pin<Box<dyn Future<Output = Box<dyn Any + Send>> + Send>>;
 
 /// Runs futures off the UI thread; the runtime provides one (tokio by default).
 pub trait TaskExecutor {
-    /// Starts `future`; its output must later reach [`crate::Ui::complete_task`].
+    /// Starts `future`; its output must later reach [`crate::Ui::complete_task`]. When the future
+    /// panics, call [`crate::Ui::discard_task`] instead.
     fn spawn(&mut self, id: TaskId, future: TaskFuture);
     /// Cancels a task whose component unmounted.
     fn cancel(&mut self, id: TaskId);
@@ -58,6 +59,10 @@ impl Tasks {
                 executor.cancel(id);
             }
         }
+    }
+
+    pub(crate) fn discard(&mut self, id: TaskId) {
+        self.pending.remove(&id);
     }
 
     pub(crate) fn pending_count(&self) -> usize {

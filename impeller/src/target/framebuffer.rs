@@ -1,6 +1,6 @@
 use glow::{HasContext, NativeFramebuffer, NativeRenderbuffer};
 
-use super::MSAA_SAMPLES;
+use super::egl::MSAA_SAMPLES;
 use crate::error::InitError;
 
 /// A multisampled RGBA8 + stencil8 framebuffer object Impeller renders into, plus a single-sample

@@ -8,8 +8,6 @@ publish.workspace = true
 description = "Primitive CrownUI widgets: text, stacks, button, toggle, text field, scroll view, canvas, image."
 
 [dependencies]
-audio = { path = "../audio", optional = true }
-camera = { path = "../camera", optional = true }
 blinc_icons = "0.5.1"
 crownconfig = { path = "../crownconfig" }
 geometry = { path = "../geometry" }
@@ -29,6 +27,10 @@ tokio = { workspace = true, optional = true }
 [features]
 audio = ["dep:audio", "dep:tokio"]
 video = ["dep:camera", "dep:tokio"]
+
+[target.'cfg(target_os = "linux")'.dependencies]
+audio = { path = "../audio", optional = true }
+camera = { path = "../camera", optional = true }
 
 [dev-dependencies]
 crowntest = { path = "../crowntest" }

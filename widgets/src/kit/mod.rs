@@ -4,7 +4,7 @@ mod badge;
 mod button;
 mod calendar;
 mod callout;
-#[cfg(feature = "video")]
+#[cfg(all(target_os = "linux", feature = "video"))]
 mod camera;
 mod card;
 mod choice_list;
@@ -14,11 +14,14 @@ mod divider;
 mod font;
 mod frame_glass;
 mod icon;
+#[cfg(target_os = "linux")]
 mod keybind_input;
 mod layouts;
 mod level_meter;
-#[cfg(feature = "audio")]
+#[cfg(all(target_os = "linux", feature = "audio"))]
 mod microphone;
+#[cfg(target_os = "linux")]
+mod motion;
 mod pane;
 mod path_bar;
 mod popup_menu;
@@ -38,6 +41,7 @@ mod slider;
 mod spinner;
 mod status;
 mod step_bar;
+mod style;
 mod swipe_navigation;
 mod tag_chip;
 mod text_input;
@@ -51,13 +55,15 @@ mod tooltip;
 mod waveform;
 mod window_radius;
 
+#[cfg(target_os = "linux")]
+pub use self::motion::{apply_motion_profile, motion_policy, provide_configured_motion};
 pub use badge::{BadgeKind, BadgeOptions, badge};
 pub use button::{
     ButtonKind, ButtonOptions, ButtonShape, ButtonSize, ButtonVariant, button, icon_button,
 };
 pub use calendar::{CalendarDate, CalendarKind, calendar};
 pub use callout::{CalloutKind, CalloutOptions, callout};
-#[cfg(feature = "video")]
+#[cfg(all(target_os = "linux", feature = "video"))]
 pub use camera::{
     CameraPreviewKind, CameraPreviewOptions, CameraSignals, camera_preview, use_camera,
 };
@@ -74,19 +80,20 @@ pub use divider::{DividerKind, DividerOptions, divider};
 pub use font::{INTER_FAMILY, TEXT_SIZE, inter_font};
 pub use frame_glass::{FRAME_GLASS, frame_glass_color};
 pub use icon::{IconKind, icon, icon_colored, icon_muted, icons};
+#[cfg(target_os = "linux")]
 pub use keybind_input::{KeybindInputKind, KeybindInputOptions, keybind_input};
 pub use layouts::{
-    HERO_CARD_RADIUS, HERO_COLUMN_WIDTH, HeroStep, HeroWizardKind, SidebarCardKind,
-    SidebarCollapseKind, SidebarItemKind, SidebarItemOptions, SidebarItemVariant, SidebarMenuKind,
-    SidebarOptions, SidebarSectionKind, SidebarSeparatorKind, SidebarShellKind,
+    HERO_CARD_RADIUS, HERO_COLUMN_WIDTH, HeroStep, HeroWizardKind, NavigationSplitKind,
+    SidebarCardKind, SidebarCollapseKind, SidebarItemKind, SidebarItemOptions, SidebarItemVariant,
+    SidebarMenuKind, SidebarOptions, SidebarSectionKind, SidebarSeparatorKind, SidebarShellKind,
     SlideTransitionKind, WizardKind, WizardPageKind, WizardRailKind, hero_pane, hero_wizard,
-    sidebar, sidebar_brand, sidebar_collapse, sidebar_column, sidebar_group, sidebar_item,
-    sidebar_search, sidebar_section, sidebar_separator, sidebar_subitem, sidebar_with_header,
-    slide_transition, use_sidebar_compact, wizard, wizard_footer, wizard_page, wizard_rail,
-    wizard_scroll,
+    navigation_split, sidebar, sidebar_brand, sidebar_collapse, sidebar_column, sidebar_group,
+    sidebar_item, sidebar_search, sidebar_section, sidebar_separator, sidebar_subitem,
+    sidebar_with_header, slide_transition, use_sidebar_compact, wizard, wizard_footer, wizard_page,
+    wizard_rail, wizard_scroll,
 };
 pub use level_meter::{LevelMeterKind, LevelMeterOptions, level_meter};
-#[cfg(feature = "audio")]
+#[cfg(all(target_os = "linux", feature = "audio"))]
 pub use microphone::{MicrophoneSignals, use_microphone};
 pub use pane::{PaneFill, PaneKind, PaneOptions, Radii, pane};
 pub use path_bar::{PathBarKind, PathBarOptions, PathSegment, path_bar};
@@ -109,18 +116,24 @@ pub use radio_group::{RadioGroupKind, radio_group};
 pub use search::{DEFAULT_PLACEHOLDER, SearchKind, SearchOptions, Suggestion, search, suggestion};
 pub use section::{SectionKind, section};
 pub use segmented_bar::{Segment, SegmentedBarKind, SegmentedBarOptions, segmented_bar};
-pub use select::{SelectKind, SelectOptions, SelectPanelKind, SelectRowKind, select};
+pub use select::{
+    SelectKind, SelectOptions, SelectPanelKind, SelectPresentation, SelectRowKind, select,
+};
 pub use setting_row::{SettingRowKind, setting_row};
 pub use shadow_box::{SoftShadowKind, soft_shadow};
 pub use slider::{SliderKind, SliderOptions, slider};
 pub use spinner::{SpinnerKind, spinner};
 pub use status::{StatusKind, StatusOptions, status};
 pub use step_bar::{IntoStep, StepBarKind, step_bar};
+pub use style::{
+    ControlContext, ControlMetrics, ControlStyle, provide_control_style, use_control_style,
+};
 pub use swipe_navigation::{SwipeDirection, SwipeNavigationKind, swipe_navigation};
 pub use tag_chip::{TagChipKind, tag_chip};
 pub use text_input::{ClearButton, FieldShape, TextInputKind, TextInputOptions, text_input};
 pub use title_bar::{
-    TitleBarSpacerKind, WindowControl, WindowControlKind, title_bar_spacer, window_controls,
+    TitleBarSpacerKind, WindowControl, WindowControlKind, WindowHeaderKind, title_bar_spacer,
+    window_controls, window_header,
 };
 pub use toast::{
     Toast, ToastHostKind, ToastKind, ToastOptions, Toasts, provide_toasts, toast, toast_host,
@@ -136,8 +149,10 @@ pub use waveform::{
 };
 pub use window_radius::{WindowRadius, provide_window_radius};
 
+#[cfg(target_os = "linux")]
+pub use theme::provide_configured_theme;
 pub use theme::{
     ControlColors, DEFAULT_ACCENT, GradientStops, MenuColors, PopoverColors, RadioColors,
     SidebarColors, StatusColors, SurfaceColors, TextColors, Theme, ThemeMode, TitleBarColors,
-    accent_stops, provide_configured_theme, provide_theme, use_theme,
+    accent_stops, provide_theme, use_theme,
 };

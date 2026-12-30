@@ -1,18 +1,21 @@
 # impeller
 
 CrownUI's GPU backend on [Impeller](https://docs.flutter.dev/perf/impeller) (Flutter's renderer,
-via `impellers =0.4.3`). It implements the `graphics` contract for Wayland surfaces.
+via `impellers =0.4.3`). It implements the `graphics` contract for native windows.
 
 ## Public API
 - `ImpellerBackend`: `GraphicsBackend` + `CreateRenderer<S>` for any
-  `S: HasWindowHandle + HasDisplayHandle` with Wayland handles.
+  `S: HasWindowHandle + HasDisplayHandle` with a matching Wayland, Xlib, Win32 or Android NDK
+  handle pair. On macOS, use `S: AsRef<CAMetalLayer>` instead.
 - `ImpellerTextSystem`: one `TypographyContext` (≈160 ms to create, it scans the system fonts).
 - `ImpellerTextLayout`: a shaped `Paragraph` plus metrics read once; `Send`.
 - `ImpellerRenderer`: caches paragraphs, textures, the segment textures of small paths and one
   `DisplayList` per boundary; `render` composes them into a frame. Extras: `api()`,
   `frames_presented()`, `presented_size()`.
-- `RenderApi`: `Vulkan` (default) or `Gles` (`CROWNUI_RENDERER=gles`, or when Vulkan fails);
-  offscreen renderers report `GlesSurfaceless` or `GlesPbuffer`.
+- `RenderApi` reports `Vulkan`, `Gles` or `Metal`. Linux offscreen renderers report
+  `GlesSurfaceless` or `GlesPbuffer`.
+
+## Linux offscreen and driver selection
 - `Offscreen { width, height, scale }`: `CreateRenderer<Offscreen>` renders headless into an
   multisampled (up to 8x) RGBA8 + stencil8 FBO on the EGL surfaceless platform (pbuffer fallback), no window or
   display. `ImpellerRenderer::read_pixels()` resolves it and returns `Pixels` (straight alpha, top row first);
@@ -21,7 +24,30 @@ via `impellers =0.4.3`). It implements the `graphics` contract for Wayland surfa
   driver of the compositor's GPU (a `dev_t`), so other GPUs' drivers are never loaded
   (≈50 MiB less RSS on hybrid laptops) and those GPUs stay asleep. User choices
   (`VK_*`, `DRI_PRIME`, `__NV_PRIME_RENDER_OFFLOAD`) win. Call it before any thread starts.
-- Feature `static` links `libimpeller.a` instead of the shared library.
+- Feature `static` links the static Impeller library instead of the shared library.
+
+## Window targets
+
+| Host | Presentation | Requirement |
+| --- | --- | --- |
+| Linux Wayland | Vulkan, then GLES 3 | Set `CROWNUI_RENDERER=gles` to use GLES directly. |
+| Linux X11 | GLES 3 | The Xlib visual must have a matching EGL configuration. |
+| Android | GLES 3 | Keep the native window valid until the renderer drops. EGL selects its buffer format. |
+| Windows | ANGLE D3D11 hardware | Put matching `libEGL.dll` and `libGLESv2.dll` beside the executable. |
+| macOS | Metal | Attach a BGRA8Unorm layer to the view on the main thread. Use the system Metal device, set `framebufferOnly` to false and update the drawable size in physical pixels. |
+
+Winit keeps its shared Xlib connection open for the process lifetime. If you own the
+connection, call `eglTerminate` after all EGL contexts drop and before you close the connection.
+
+Set `CROWNUI_REQUIRE_GPU=1` on hardware test hosts. CrownUI rejects missing device names,
+known software renderer names, and Vulkan devices outside the discrete and integrated GPU
+classes. The first successful presentation prints `CrownUI presented via <API> on <device>`
+to stderr. Check the reported device against the expected adapter in CI. Name checks alone
+cannot prove that rendering ran on physical hardware.
+
+Use `xvfb-run -a cargo test -p impeller --test x11_window -- --ignored` for an isolated
+X11 check with a 24-bit visual. This test reads back the window after each resize.
+Leave the hardware flag unset on software test hosts.
 
 ## Invariants
 - Rounded rects, strokes, unblurred shadows and layers' rounded clips have analytic edge
@@ -59,8 +85,7 @@ via `impellers =0.4.3`). It implements the `graphics` contract for Wayland surfa
   thread-bound). The caller keeps the window surface alive longer than the renderer.
 - Teardown: swapchain (it owns the `VkSurfaceKHR`) → lists, paragraphs, textures, segment
   textures, shader programs → context.
-- Present blocks for vsync (Vulkan FIFO, EGL swap interval 1). A frame without a surface
-  (resize race) is skipped, not an error.
+- The EGL swap interval is 1. The renderer reports a frame error if it cannot acquire a surface.
 
 - Offscreen output is deterministic per GPU driver, not across drivers (NVIDIA and Mesa differ
   by antialiasing). NVIDIA's EGL segfaults freeing a context Impeller drew an offscreen layer
@@ -81,5 +106,5 @@ before the old swapchain, so the surface is held until that swapchain is gone. T
 opens a new surface and swapchain for the window.
 
 ## Non-goals
-X11, Windows and macOS surfaces; letter spacing (Impeller's C API has no setter, the field is
-ignored); sharing one GPU context between windows; Vulkan offscreen rendering.
+Impeller does not expose letter spacing. Each window has its own GPU context.
+The offscreen renderer uses GLES on Linux.

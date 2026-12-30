@@ -1,0 +1,38 @@
+---
+source: widgets/tests/kit_previews.rs
+expression: app.snapshot()
+---
+## semantics
+window @0,0 480x320
+  button "Layout" @0,0 93.2x48
+
+## layout
+kit_navigation_split @0,0 480x144 flex-row w-100% h-144
+kit_navigation_split > stack @0,0 480x144 w-100%
+kit_navigation_split > stack > kit_button @0,0 93.2x48 flex-row pt-0 pr-16 pb-0 pl-16 h-48 rounded-24
+kit_navigation_split > stack > kit_button > stack @0,0 93.2x48 absolute rounded-24
+kit_navigation_split > stack > kit_button > canvas[1] @0,0 93.2x48 absolute
+kit_navigation_split > stack > kit_button > stack[2] @0,0 93.2x48 absolute bg-#2a1f450c rounded-24 opacity-0
+kit_navigation_split > stack > kit_button > stack[3] @16,13.8 61.2x20.4 flex-row
+kit_navigation_split > stack > kit_button > stack[3] > text @16,13.8 61.2x20.4 
+kit_navigation_split > stack[1] @0,0 0x0 grow-1
+kit_navigation_split > stack[1] > kit_button @0,0 0x0 flex-row pt-0 pr-16 pb-0 pl-16 h-48
+kit_navigation_split > stack[1] > kit_button > stack @0,0 0x0 absolute
+kit_navigation_split > stack[1] > kit_button > canvas[1] @0,0 0x0 absolute
+kit_navigation_split > stack[1] > kit_button > stack[2] @0,0 0x0 absolute bg-#2a1f450c opacity-0
+kit_navigation_split > stack[1] > kit_button > stack[3] @0,0 0x0 flex-row
+kit_navigation_split > stack[1] > kit_button > stack[3] > text @0,0 0x0 
+
+## frame
+clear #00000000
+layer
+  layer
+    layer
+      layer
+      layer
+        shadow 0,0 93.2x48 r24 #14141f0d blur4 offset0,4
+        fill 0,0 93.2x48 r24 gradient(#ffffffff@0,#fafafcff@1)
+        stroke1 -0.5,-0.5 94.2x49 r24.5 #1b1b2a12
+      layer at 16,13.8
+        layer
+          text "Layout" at 0,0

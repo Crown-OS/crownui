@@ -248,6 +248,17 @@ impl<T: TextSystem> TextCache<T> {
         }
     }
 
+    /// Queues each live paragraph once for a replacement renderer.
+    pub fn reset_presentation(&mut self) {
+        self.uploads.clear();
+        self.releases.clear();
+        self.uploads.extend(
+            self.references
+                .iter()
+                .filter_map(|(id, (key, _))| Some((*id, self.entries.get(key)?.layout.clone()?))),
+        );
+    }
+
     /// Layouts the renderer must receive.
     pub fn take_uploads(&mut self) -> Vec<(TextLayoutId, T::Layout)> {
         std::mem::take(&mut self.uploads)
@@ -308,6 +319,31 @@ mod tests {
     use graphics::RecordingTextSystem;
 
     use super::*;
+
+    #[test]
+    fn replacement_renderer_receives_only_live_paragraphs_once() {
+        let mut cache = TextCache::new(RecordingTextSystem);
+        let style = TextStyle::default();
+        let (gone, _) = cache.acquire("Removed", &style, None);
+        let (kept, _) = cache.acquire("Shared", &style, None);
+        cache.acquire("Shared", &style, None);
+        cache.release(gone);
+        cache.release(kept);
+        cache.reset_presentation();
+        cache.reset_presentation();
+        assert!(cache.take_releases().is_empty());
+        assert_eq!(
+            cache
+                .take_uploads()
+                .iter()
+                .map(|(id, _)| *id)
+                .collect::<Vec<_>>(),
+            [kept]
+        );
+        cache.release(kept);
+        cache.reset_presentation();
+        assert!(cache.take_uploads().is_empty());
+    }
 
     #[test]
     fn identical_text_shares_one_layout() {
