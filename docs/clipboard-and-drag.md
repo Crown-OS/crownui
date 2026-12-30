@@ -201,7 +201,7 @@ The bytes are not available during `on_drag_over`, only the type names. The data
 | `action: DndAction` | The action the source and this window settled on. |
 | `modifiers: Modifiers` | Modifier keys held at the drop. |
 
-After `DndAction::Move`, the source removes its original. After `DndAction::Ask`, your app asks the user what to do, for example with a context menu at `event.position`.
+After `DndAction::Move`, the source removes its original. Wayland reports a move as cancelled if any requested write fails or is still in progress when the target finishes, or if the target requests no data. After `DndAction::Ask`, your app asks the user what to do, for example with a context menu at `event.position`.
 
 `on_drag_leave` fires on each element the drag moves off, and on all of them when the drag leaves the window. Use it to clear highlight state.
 

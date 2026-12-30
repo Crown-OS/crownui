@@ -2,6 +2,7 @@ use std::{
     fs::File,
     io::{ErrorKind, Read, Write},
     os::fd::OwnedFd,
+    sync::mpsc,
 };
 
 use sctk::{
@@ -9,7 +10,7 @@ use sctk::{
     reexports::calloop::{LoopHandle, PostAction},
 };
 
-use crate::wayland::event_loop::WaylandPlatform;
+use crate::wayland::{event_loop::WaylandPlatform, util::timed_writer::TimedWriter};
 
 /// What a Linux pipe holds by default. Each turn of the loop reads once: a second read waits when
 /// the writer is slow, because the pipe is blocking.
@@ -58,12 +59,21 @@ fn read_to_end<State>(
     inserted.is_ok()
 }
 
-/// Writes `bytes` into `pipe` from a short-lived thread, so a slow reader never stalls the loop.
-pub(crate) fn write_in_background(pipe: WritePipe, bytes: Vec<u8>) {
-    let mut file = File::from(OwnedFd::from(pipe));
+/// Writes `bytes` into `pipe` from a short-lived thread, so a slow reader never stalls the loop. The
+/// thread ends early when the reader stops reading.
+pub(crate) fn write_in_background(pipe: WritePipe, bytes: Vec<u8>) -> mpsc::Receiver<()> {
+    let (completed, result) = mpsc::channel();
+    let file = File::from(OwnedFd::from(pipe));
     let _ = std::thread::Builder::new()
         .name("clipboard-writer".to_owned())
-        .spawn(move || file.write_all(&bytes));
+        .spawn(move || -> std::io::Result<()> {
+            let mut writer = TimedWriter::new(file)?;
+            writer.write_all(&bytes)?;
+            // The target can finish the move as soon as it sees EOF.
+            let _ = completed.send(());
+            Ok(())
+        });
+    result
 }
 
 #[cfg(test)]
