@@ -48,7 +48,6 @@ pub fn action_request_to_ui(request: &ActionRequest) -> Option<(SemanticId, Acce
 fn requested_text(data: &ActionData) -> Option<String> {
     match data {
         ActionData::Value(text) => Some(text.to_string()),
-        ActionData::NumericValue(number) => Some(number.to_string()),
         _ => None,
     }
 }
@@ -125,6 +124,10 @@ mod tests {
     #[test]
     fn unusable_requests_are_ignored() {
         assert_eq!(translated(Action::SetValue, None), None);
+        assert_eq!(
+            translated(Action::SetValue, Some(ActionData::NumericValue(25.0))),
+            None
+        );
         assert_eq!(translated(Action::HideTooltip, None), None);
         let mut window_click = request(Action::Click, None);
         window_click.target_node = SYNTHETIC_WINDOW_ID;
