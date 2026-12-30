@@ -267,7 +267,7 @@ The pointer listeners receive a `PointerEvent` for mouse, touch and pen alike.
 | `modifiers` | `Modifiers` | Held modifier keys. |
 | `timestamp` | `Duration` | Monotonic event time. |
 
-`on_pointer_down`, `on_pointer_up` and `on_pointer_move` run along the path of elements under the pointer, deepest first. `on_pointer_enter` and `on_pointer_leave` run once per element as the pointer crosses its edge. `on_pointer_cancel` runs when the platform takes the pointer away mid-press.
+`on_pointer_down`, `on_pointer_up` and `on_pointer_move` run along the path of elements under the pointer, deepest first. `on_pointer_enter` and `on_pointer_leave` run once per element as the pointer crosses its edge. A finger has no position once it lifts, so the elements it hovered also get `on_pointer_leave` right after `on_pointer_up` or `on_pointer_cancel`. A mouse or a pen that releases a button still hovers. `on_pointer_cancel` runs when the platform takes the pointer away mid-press.
 
 Note: Pointer positions are in window coordinates. Click, long press and drag gesture positions are relative to the target. Subtract the target's origin, or use `cx.observe_rect(node)`, when you need local coordinates from a raw pointer event.
 

@@ -132,6 +132,8 @@ pub(crate) struct Dispatcher {
     pub(crate) pointers: HashMap<PointerId, PointerTrack>,
     press_clock: PressClock,
     pub(crate) hovered: Vec<NodeId>,
+    /// The finger that hovers, unless a mouse or a pen moved after it.
+    hovering_finger: Option<PointerId>,
     pub(crate) last_pointer: Point,
     /// Where the mouse or the pen is. A finger does not move it.
     mouse: Point,
@@ -431,11 +433,23 @@ impl Ui {
         if self.dispatcher.pointers.contains_key(&pointer.pointer_id) {
             self.pointer_cancel(pointer);
         }
+        self.dispatcher.hovering_finger = None;
         for node in std::mem::take(&mut self.dispatcher.hovered) {
             self.set_interaction(node, |state| state.hovered = false);
             let mut event =
                 Dispatchable::Pointer(ListenerKind::PointerLeave, Event::new(*pointer, false));
             self.dispatch_along(&[node], &mut event);
+        }
+    }
+
+    /// A finger is nowhere once its contact is over, so what it hovered is left. The other
+    /// pointers are still there and keep their hover.
+    fn end_finger_hover(&mut self, event: &PointerEvent) {
+        if self.dispatcher.hovering_finger == Some(event.pointer_id) {
+            self.pointer_leave(&PointerEvent {
+                button: None,
+                ..*event
+            });
         }
     }
 
@@ -463,6 +477,8 @@ impl Ui {
 
     pub(crate) fn update_hover(&mut self, position: Point, pointer: &PointerEvent) {
         self.follow_pointer(pointer);
+        self.dispatcher.hovering_finger =
+            (pointer.pointer_type == PointerType::Touch).then_some(pointer.pointer_id);
         let path = self.hit_test(position);
         let previous = std::mem::take(&mut self.dispatcher.hovered);
         for node in previous.iter().filter(|node| !path.contains(node)) {
@@ -629,6 +645,7 @@ impl Ui {
         let mut dom_event =
             Dispatchable::Pointer(ListenerKind::PointerUp, Event::new(*event, false));
         self.dispatch_along(&path, &mut dom_event);
+        self.end_finger_hover(event);
     }
 
     /// Settles the pointer's gestures now that the button that started them is up.
@@ -675,6 +692,7 @@ impl Ui {
         let mut dom_event =
             Dispatchable::Pointer(ListenerKind::PointerCancel, Event::new(*event, false));
         self.dispatch_along(&path, &mut dom_event);
+        self.end_finger_hover(event);
     }
 
     /// Fires the long presses that are due at `now`; whether a held pointer may still become one,
