@@ -1,11 +1,14 @@
 #![cfg(target_os = "linux")]
 
-use geometry::{CornerRadii, CornerShape, Point, Rect, WHITE, rgb};
+use geometry::{BLACK, CornerRadii, CornerShape, Point, Rect, WHITE, rgb};
 use graphics::{
     BoundaryId, Brush, CompositeOp, Composition, CreateRenderer, DrawCommand, DrawList,
-    GradientStop, LayerProps, Paint, Path, Renderer, Stroke, StrokeCap,
+    GradientStop, GraphicsBackend, LayerProps, Paint, Path, Renderer, Stroke, StrokeCap, TextAlign,
+    TextLayoutId, TextStyle, TextSystem,
 };
-use impeller::{ImpellerBackend, ImpellerRenderer, Offscreen, Pixels, RenderApi, encode_png};
+use impeller::{
+    ImpellerBackend, ImpellerRenderer, ImpellerTextSystem, Offscreen, Pixels, RenderApi, encode_png,
+};
 
 const RED: [u8; 4] = [255, 0, 0, 255];
 const OPAQUE_WHITE: [u8; 4] = [255, 255, 255, 255];
@@ -579,4 +582,98 @@ fn only_a_line_with_too_many_segments_for_the_shader_uses_msaa() {
             "{segments} segments give {levels} coverage levels"
         );
     }
+}
+
+fn ink_x_range(pixels: &Pixels) -> Option<(u32, u32)> {
+    let mut min_x = None;
+    let mut max_x = None;
+    for y in 0..pixels.height {
+        for x in 0..pixels.width {
+            if let Some([r, g, b, _]) = pixels.pixel(x, y)
+                && (r < 220 || g < 220 || b < 220)
+            {
+                min_x = Some(min_x.map_or(x, |cur: u32| cur.min(x)));
+                max_x = Some(max_x.map_or(x, |cur: u32| cur.max(x)));
+            }
+        }
+    }
+    min_x.zip(max_x)
+}
+
+#[test]
+fn centered_trailing_and_rtl_paragraphs_draw_inside_explicit_width() {
+    let offscreen = Offscreen {
+        width: 200,
+        height: 80,
+        scale: 1.0,
+    };
+    let mut renderer = renderer(&offscreen, CornerShape::Round);
+    let Ok(mut text) = ImpellerBackend::create_text_system() else {
+        panic!("creating Impeller text system");
+    };
+    let base = TextStyle {
+        font_size: 16.0,
+        color: BLACK,
+        ..TextStyle::default()
+    };
+
+    let render_text =
+        |renderer: &mut ImpellerRenderer, text: &mut ImpellerTextSystem, style: &TextStyle| {
+            let layout = text.layout("abcdefgh\nabc", style, Some(200.0));
+            renderer.upload_text(TextLayoutId(1), layout);
+            let mut list = DrawList::new();
+            list.text(TextLayoutId(1), Point::new(0.0, 12.0));
+            let pixels = draw(renderer, &list, &card_frame());
+            renderer.release_text(TextLayoutId(1));
+            pixels
+        };
+
+    let centered = render_text(
+        &mut renderer,
+        &mut text,
+        &TextStyle {
+            align: TextAlign::Center,
+            ..base.clone()
+        },
+    );
+    let Some((c_min, c_max)) = ink_x_range(&centered) else {
+        panic!("centered text produced no pixels");
+    };
+    assert!(
+        c_min >= 35 && c_max <= 165,
+        "centered text drew at {c_min}..={c_max} instead of center of 200px"
+    );
+
+    let trailing = render_text(
+        &mut renderer,
+        &mut text,
+        &TextStyle {
+            align: TextAlign::End,
+            ..base.clone()
+        },
+    );
+    let Some((t_min, t_max)) = ink_x_range(&trailing) else {
+        panic!("trailing text produced no pixels");
+    };
+    assert!(
+        t_min >= 80 && t_max >= 180,
+        "trailing text drew at {t_min}..={t_max} instead of right edge of 200px"
+    );
+
+    let rtl_start = render_text(
+        &mut renderer,
+        &mut text,
+        &TextStyle {
+            rtl: true,
+            align: TextAlign::Start,
+            ..base
+        },
+    );
+    let Some((r_min, r_max)) = ink_x_range(&rtl_start) else {
+        panic!("RTL text produced no pixels");
+    };
+    assert!(
+        r_min >= 80 && r_max >= 180,
+        "RTL start text drew at {r_min}..={r_max} instead of right edge of 200px"
+    );
 }
