@@ -46,6 +46,16 @@ fn caret(
     cx.build(vstack(bar).w(0.0).shrink(0.0).relative().self_stretch())
 }
 
+fn follow_caret_scroll(current: f32, viewport_width: f32, content_width: f32, caret_x: f32) -> f32 {
+    // The caret sits in a zero-width wrapper, so the bar can extend past content_width at the end.
+    let caret_right = caret_x + CARET_WIDTH;
+    current
+        .max(caret_right - viewport_width)
+        .min(caret_x)
+        .min(content_width.max(caret_right) - viewport_width)
+        .max(0.0)
+}
+
 pub(super) fn mount_content(cx: &mut Cx, input: ContentInput) -> Content {
     let ContentInput {
         theme,
@@ -142,11 +152,7 @@ pub(super) fn mount_content(cx: &mut Cx, input: ContentInput) -> Content {
         };
         let caret_x = before_size.get(runtime).width + selected_width;
         let current = scroll.with_untracked(runtime, |offset| *offset);
-        let following = current
-            .max(caret_x + CARET_WIDTH - viewport_width)
-            .min(caret_x)
-            .min(content_width - viewport_width)
-            .max(0.0);
+        let following = follow_caret_scroll(current, viewport_width, content_width, caret_x);
         if following != current {
             scroll.set(runtime, following);
         }
@@ -196,4 +202,43 @@ fn mount_ghost(
                 || editor.completion_rest(runtime).is_empty()
         })),
     )
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn exact_fit_and_overflow_end_keep_the_caret_inside_the_viewport() {
+        assert_eq!(follow_caret_scroll(0.0, 100.0, 100.0, 100.0), CARET_WIDTH);
+        assert_eq!(follow_caret_scroll(0.0, 100.0, 180.0, 180.0), 81.5);
+        assert_eq!(follow_caret_scroll(0.0, 100.0, 99.0, 99.0), 0.5);
+        assert_eq!(follow_caret_scroll(0.0, 100.0, 60.0, 60.0), 0.0);
+    }
+
+    #[test]
+    fn moving_left_from_exact_fit_or_overflow_removes_the_extra_end_scroll() {
+        assert_eq!(follow_caret_scroll(CARET_WIDTH, 100.0, 100.0, 90.0), 0.0);
+        assert_eq!(follow_caret_scroll(81.5, 100.0, 180.0, 170.0), 80.0);
+        assert_eq!(follow_caret_scroll(80.0, 100.0, 180.0, 90.0), 80.0);
+        assert_eq!(follow_caret_scroll(80.0, 100.0, 180.0, 40.0), 40.0);
+    }
+
+    #[test]
+    fn sweep_keeps_caret_bar_within_nonempty_viewports() {
+        for viewport in [32.0, 64.0, 100.0, 250.0] {
+            for content in (0..=300).step_by(15) {
+                let content = content as f32;
+                for caret in [0.0, content / 2.0, content] {
+                    let scroll = follow_caret_scroll(0.0, viewport, content, caret);
+                    assert!(scroll >= 0.0);
+                    assert!(caret - scroll >= -1e-4, "caret left clipped");
+                    assert!(
+                        caret + CARET_WIDTH - scroll <= viewport + 1e-4,
+                        "caret right clipped: viewport={viewport}, content={content}, caret={caret}, scroll={scroll}"
+                    );
+                }
+            }
+        }
+    }
 }
