@@ -103,6 +103,66 @@ fn a_larger_spinner_keeps_the_stroke_ratio() {
     );
 }
 
+#[test]
+fn a_wide_rectangular_spinner_centers_both_track_and_arc() {
+    let theme = Theme::dark();
+    let mut app = TestApp::new(component(|cx| {
+        provide_theme(cx, Theme::dark());
+        hstack(spinner().w(32.0).h(16.0)).p(8.0)
+    }));
+    app.advance_ms(400);
+    let frame = app.frame_snapshot();
+    let track = format!(
+        "stroke2.24 9.12,1.12 13.76x13.76 r6.88 {}",
+        hex(theme.control.track.with_alpha_factor(0.55))
+    );
+    assert!(frame.contains(&track), "{frame}");
+    assert!(
+        frame.contains(&format!("path[2] 16,8 6.88x6.88 {}", hex(theme.accent.end))),
+        "{frame}"
+    );
+}
+
+#[test]
+fn a_tall_rectangular_spinner_centers_both_track_and_arc() {
+    let theme = Theme::dark();
+    let mut app = TestApp::new(component(|cx| {
+        provide_theme(cx, Theme::dark());
+        hstack(spinner().w(16.0).h(32.0)).p(8.0)
+    }));
+    app.advance_ms(400);
+    let frame = app.frame_snapshot();
+    let track = format!(
+        "stroke2.24 1.12,9.12 13.76x13.76 r6.88 {}",
+        hex(theme.control.track.with_alpha_factor(0.55))
+    );
+    assert!(frame.contains(&track), "{frame}");
+    assert!(
+        frame.contains(&format!("path[2] 8,16 6.88x6.88 {}", hex(theme.accent.end))),
+        "{frame}"
+    );
+}
+
+#[test]
+fn a_stretched_rectangular_spinner_centers_both_track_and_arc() {
+    let theme = Theme::dark();
+    let mut app = TestApp::new(component(|cx| {
+        provide_theme(cx, Theme::dark());
+        vstack(spinner().w_full().h(16.0)).w(32.0)
+    }));
+    app.advance_ms(400);
+    let frame = app.frame_snapshot();
+    let track = format!(
+        "stroke2.24 9.12,1.12 13.76x13.76 r6.88 {}",
+        hex(theme.control.track.with_alpha_factor(0.55))
+    );
+    assert!(frame.contains(&track), "{frame}");
+    assert!(
+        frame.contains(&format!("path[2] 16,8 6.88x6.88 {}", hex(theme.accent.end))),
+        "{frame}"
+    );
+}
+
 fn hex(color: geometry::Color) -> String {
     let [red, green, blue, alpha] = color.to_rgba8();
     format!("#{red:02x}{green:02x}{blue:02x}{alpha:02x}")
