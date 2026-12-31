@@ -253,13 +253,22 @@ mod tests {
             .get_grapheme_cluster_bounds()
             .size
             .width;
+        let last_char_width = rtl_paragraph
+            .create_glyph_info_at_paragraph_coordinates(f64::from(rtl_left + 0.1), 5.0)
+            .context("expected leftmost RTL glyph")?
+            .get_grapheme_cluster_bounds()
+            .size
+            .width;
         assert!(
             rtl_left > 80.0,
             "expected RTL line on right edge, left={rtl_left}"
         );
         assert_eq!(
             rtl_layout
-                .hit_test(rtl_sample, Point::new(rtl_right - 1.0, 5.0))
+                .hit_test(
+                    rtl_sample,
+                    Point::new(rtl_right - first_char_width * 0.25, 5.0)
+                )
                 .caret(),
             0
         );
@@ -274,7 +283,16 @@ mod tests {
         );
         assert_eq!(
             rtl_layout
-                .hit_test(rtl_sample, Point::new(rtl_left + 1.0, 5.0))
+                .hit_test(
+                    rtl_sample,
+                    Point::new(rtl_left + last_char_width * 0.25, 5.0)
+                )
+                .caret(),
+            rtl_sample.len()
+        );
+        assert_eq!(
+            rtl_layout
+                .hit_test(rtl_sample, Point::new(rtl_left - 1.0, 5.0))
                 .caret(),
             rtl_sample.len()
         );
