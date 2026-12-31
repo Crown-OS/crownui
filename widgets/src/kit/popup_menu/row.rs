@@ -42,6 +42,11 @@ impl Kind for PopupMenuRowKind {
         cx.set_role(node, Role::MenuItem);
         cx.bind_style(node, move |runtime| StyleProp::TextColor(content(runtime)));
         bind_capsule_highlight(cx, node, theme, is_highlighted);
+        cx.effect(move |runtime| {
+            if disabled.get(runtime) && highlighted.get(runtime) == Some(index) {
+                highlighted.set(runtime, None);
+            }
+        });
         if let Some(flag) = spec.checked {
             cx.bind_checked(node, move |runtime| flag.resolve(runtime));
         }

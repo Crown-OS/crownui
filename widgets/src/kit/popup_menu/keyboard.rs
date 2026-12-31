@@ -19,12 +19,16 @@ fn step_for(key: Key) -> Option<Step> {
     }
 }
 
+fn is_pickable(cx: &mut Cx, row: &RowSpec) -> bool {
+    !row.separator && !row.disabled.resolve(cx)
+}
+
 fn move_highlight(cx: &mut Cx, handles: MenuHandles, rows: &[RowSpec], direction: Step) {
-    let pickable: Vec<bool> = rows
-        .iter()
-        .map(|row| !row.separator && !row.disabled.resolve(cx))
-        .collect();
-    let current = handles.highlighted.get(cx);
+    let pickable: Vec<bool> = rows.iter().map(|row| is_pickable(cx, row)).collect();
+    let current = handles
+        .highlighted
+        .get(cx)
+        .filter(|&index| pickable.get(index).copied().unwrap_or(false));
     let target = step(&pickable, current, direction);
     handles.highlighted.set(cx, target);
     if let Some(row) = target {
@@ -51,8 +55,14 @@ pub(super) fn handle_key(
             handles.close(cx);
             true
         }
-        (true, Key::Named(NamedKey::Enter | NamedKey::Space), Some(index)) => {
-            handles.pick(cx, index);
+        (true, Key::Named(NamedKey::Enter | NamedKey::Space), highlighted) => {
+            if let Some(index) = highlighted {
+                if rows.get(index).is_some_and(|row| is_pickable(cx, row)) {
+                    handles.pick(cx, index);
+                } else {
+                    handles.highlighted.set(cx, None);
+                }
+            }
             true
         }
         (false, Key::Named(NamedKey::ArrowDown), _) => {

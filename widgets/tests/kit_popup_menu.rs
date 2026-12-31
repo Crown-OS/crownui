@@ -1,10 +1,12 @@
 use crowntest::{Role, TestApp, role, text as text_query};
+use input::{Key, KeyboardEvent, Modifiers, NamedKey, PhysicalKey};
 use view::{Listeners, Semantic, Styled, bind, component};
 use widgets::{
     button,
     kit::{Theme, icons, popup_menu, popup_menu_item, popup_menu_separator, provide_theme},
     spacer, text, vstack,
 };
+use windowing::WindowEvent;
 
 const TRIGGER: &str = "Network options";
 
@@ -397,4 +399,173 @@ fn a_menu_longer_than_the_window_scrolls_to_the_row_the_keyboard_is_on() {
     assert!(menu.max_y() <= 300.0, "{menu:?}");
     let last = menu_row(&mut app, "Row 59");
     assert!(menu.contains(last.center()), "{last:?} in {menu:?}");
+}
+
+fn key_event(key: Key) -> WindowEvent {
+    WindowEvent::KeyDown(KeyboardEvent {
+        key,
+        code: PhysicalKey(0),
+        text: None,
+        repeat: false,
+        modifiers: Modifiers::NONE,
+    })
+}
+
+fn reactive_menu(initially_disabled: bool) -> TestApp {
+    TestApp::new(component(move |cx| {
+        provide_theme(cx, Theme::dark());
+        let picked = cx.signal(String::new());
+        let first_disabled = cx.signal(initially_disabled);
+        vstack((
+            popup_menu(
+                icons::ELLIPSIS,
+                TRIGGER,
+                vec![
+                    popup_menu_item("Auto-Join", move |cx| picked.set(cx, "auto-join".into()))
+                        .disabled(first_disabled),
+                    popup_menu_item("Network Settings…", move |cx| {
+                        picked.set(cx, "settings".into())
+                    }),
+                ],
+            ),
+            text(bind(move |runtime| {
+                format!("Picked {}", picked.get(runtime))
+            })),
+        ))
+        .on_key_down(move |cx, event| {
+            if event.key == Key::Character('d') {
+                first_disabled.set(cx, true);
+            }
+        })
+        .p(24.0)
+        .gap(12.0)
+    }))
+}
+
+#[test]
+fn a_highlighted_row_disabled_before_activation_does_not_fire_on_enter_or_space() {
+    for key in [NamedKey::Enter, NamedKey::Space] {
+        let mut app = reactive_menu(false);
+        app.focus(role(Role::Button).name(TRIGGER));
+        app.press_key("ArrowDown");
+        app.settle();
+        assert!(app.exists(role(Role::Menu)));
+
+        // Flip the reactive disabled signal and immediately activate with Enter or Space.
+        app.ui().handle_event(&key_event(Key::Character('d')));
+        app.ui().handle_event(&key_event(Key::Named(key)));
+        app.settle();
+
+        assert_eq!(app.text_of(text_query("Picked")), "Picked ", "{key:?}");
+        assert!(app.exists(role(Role::Menu)), "{key:?}");
+        assert!(
+            app.find(role(Role::MenuItem).name("Auto-Join"))
+                .states
+                .disabled,
+            "{key:?}"
+        );
+    }
+}
+
+#[test]
+fn disabling_the_highlighted_row_clears_its_highlight_and_keeps_navigation_working() {
+    let selected = Theme::dark().menu.selected_bg;
+    let accent_fill = format!(
+        "r14 #{:02x}{:02x}{:02x}ff",
+        (selected.r * 255.0).round() as u8,
+        (selected.g * 255.0).round() as u8,
+        (selected.b * 255.0).round() as u8
+    );
+
+    let mut app = reactive_menu(false);
+    app.focus(role(Role::Button).name(TRIGGER));
+    app.press_key("ArrowDown");
+    app.settle();
+    assert!(app.frame_snapshot().contains(&accent_fill));
+
+    app.press_key("d");
+    app.settle();
+    assert!(
+        !app.frame_snapshot().contains(&accent_fill),
+        "disabled row must not remain visually highlighted:\n{}",
+        app.frame_snapshot()
+    );
+
+    // ArrowDown from cleared state skips the disabled first row and moves to the enabled second row.
+    app.press_key("ArrowDown");
+    app.press_key("Enter");
+    assert_eq!(app.text_of(text_query("Picked")), "Picked settings");
+}
+
+#[test]
+fn enabled_rows_still_activate_with_enter_and_space_and_disabled_rows_are_skipped() {
+    for key in ["Enter", "Space"] {
+        let mut app = reactive_menu(true);
+        app.focus(role(Role::Button).name(TRIGGER));
+        app.press_key("ArrowDown");
+        app.settle();
+        app.press_key(key);
+        assert_eq!(
+            app.text_of(text_query("Picked")),
+            "Picked settings",
+            "{key}"
+        );
+    }
+}
+
+#[test]
+fn disabling_the_last_pickable_row_leaves_no_highlight_and_ignores_enter_until_reenabled() {
+    let mut app = TestApp::new(component(|cx| {
+        provide_theme(cx, Theme::dark());
+        let picked = cx.signal(String::new());
+        let disabled = cx.signal(false);
+        vstack((
+            popup_menu(
+                icons::ELLIPSIS,
+                TRIGGER,
+                vec![
+                    popup_menu_item("Only Action", move |cx| picked.set(cx, "only".into()))
+                        .disabled(disabled),
+                    popup_menu_item("Static Disabled", move |cx| picked.set(cx, "never".into()))
+                        .disabled(true),
+                ],
+            ),
+            text(bind(move |runtime| {
+                format!("Picked {}", picked.get(runtime))
+            })),
+        ))
+        .on_key_down(move |cx, event| {
+            if event.key == Key::Character('t') {
+                let next = !disabled.get(cx);
+                disabled.set(cx, next);
+            }
+        })
+        .p(24.0)
+    }));
+
+    app.focus(role(Role::Button).name(TRIGGER));
+    app.press_key("ArrowDown");
+    app.settle();
+
+    app.press_key("t");
+    app.settle();
+    assert!(
+        app.find(role(Role::MenuItem).name("Only Action"))
+            .states
+            .disabled
+    );
+
+    for key in ["ArrowDown", "ArrowUp", "Home", "End", "Enter", "Space"] {
+        app.press_key(key);
+        app.settle();
+        assert_eq!(app.text_of(text_query("Picked")), "Picked ", "{key}");
+        assert!(app.exists(role(Role::Menu)), "{key}");
+    }
+
+    // Re-enabling the row while the menu remains open restores navigation and activation.
+    app.press_key("t");
+    app.settle();
+    app.press_key("ArrowDown");
+    app.press_key("Enter");
+    assert_eq!(app.text_of(text_query("Picked")), "Picked only");
 }
