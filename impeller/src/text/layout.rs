@@ -1,6 +1,6 @@
 use geometry::{Point, Size};
 use graphics::{TextHit, TextLayout};
-use impellers::{Paragraph, TextDirection};
+use impellers::{LineMetrics, Paragraph, TextDirection};
 
 use crate::util::utf16::byte_index;
 
@@ -118,10 +118,16 @@ impl TextLayout for ImpellerTextLayout {
         let start = glyph.get_grapheme_cluster_code_unit_range_begin_utf16();
         let end = glyph.get_grapheme_cluster_code_unit_range_end_utf16();
         // A glyph knows its width but not where it stands. The point is in its right half when
-        // half a width further is another glyph, or past the text.
-        let half = glyph.get_grapheme_cluster_bounds().max_x() / 2.0;
+        // half a width further is another glyph, or past its line's right edge.
+        let half = glyph.get_grapheme_cluster_bounds().size.width / 2.0;
         let further = position.x + half;
-        let right_half = further >= self.max_intrinsic_width
+        let line_right = self
+            .paragraph
+            .as_ref()
+            .map_or(self.max_intrinsic_width, |paragraph| {
+                line_right_edge(paragraph, position.y, start, self.max_intrinsic_width)
+            });
+        let right_half = further >= line_right
             || glyph_at(further).is_some_and(|next| {
                 next.get_grapheme_cluster_code_unit_range_begin_utf16() != start
             });
@@ -135,4 +141,33 @@ impl TextLayout for ImpellerTextLayout {
     fn memory_bytes(&self) -> usize {
         self.memory_bytes
     }
+}
+
+fn line_right_edge(paragraph: &Paragraph, y: f32, code_unit: usize, fallback: f32) -> f32 {
+    let Some(metrics) = paragraph.get_line_metrics() else {
+        return fallback;
+    };
+    let line_count = paragraph.get_line_count() as usize;
+    if line_count == 0 {
+        return fallback;
+    }
+    let line = (0..line_count)
+        .find(|&line| {
+            let start = metrics.get_code_unit_start_index_utf16(line);
+            let end = metrics.get_code_unit_end_index_including_newline_utf16(line);
+            code_unit >= start && code_unit < end
+        })
+        .unwrap_or_else(|| line_at_y(&metrics, line_count, y));
+    (metrics.get_left(line) + metrics.get_width(line)) as f32
+}
+
+fn line_at_y(metrics: &LineMetrics, line_count: usize, y: f32) -> usize {
+    let mut bottom = 0.0;
+    for line in 0..line_count {
+        bottom += metrics.get_height(line) as f32;
+        if y < bottom {
+            return line;
+        }
+    }
+    line_count.saturating_sub(1)
 }
