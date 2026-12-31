@@ -169,6 +169,119 @@ mod tests {
     }
 
     #[test]
+    fn finite_width_aligned_and_rtl_text_hits_nearest_edge() -> anyhow::Result<()> {
+        const ROUNDING_TOLERANCE: f32 = 1.5;
+        let mut text = ImpellerTextSystem::new();
+        for align in [TextAlign::Center, TextAlign::End] {
+            let style = TextStyle {
+                align,
+                ..body_style()
+            };
+            let sample = "abc";
+            let layout = text.layout(sample, &style, Some(200.0));
+            let paragraph = layout.paragraph().context("expected a shaped paragraph")?;
+            let metrics = paragraph
+                .get_line_metrics()
+                .context("expected line metrics")?;
+            let left = metrics.get_left(0) as f32;
+            let mut advance = left;
+            let mut edges = vec![advance];
+            for index in 0..sample.len() {
+                let glyph = paragraph
+                    .create_glyph_info_at_code_unit_index_utf16(index)
+                    .with_context(|| format!("missing glyph at {index}"))?;
+                advance += glyph.get_grapheme_cluster_bounds().size.width;
+                edges.push(advance);
+            }
+            // Clicking inside the left half of the first glyph must return caret 0.
+            let first_width = edges[1] - edges[0];
+            assert_eq!(
+                layout
+                    .hit_test(sample, Point::new(left + first_width * 0.25, 5.0))
+                    .caret(),
+                0,
+                "{align:?}: left-half of first glyph"
+            );
+            for x in 0..200usize {
+                let x = x as f32;
+                let caret = layout.hit_test(sample, Point::new(x, 5.0)).caret();
+                let nearest = edges
+                    .iter()
+                    .map(|edge| (edge - x).abs())
+                    .fold(f32::MAX, f32::min);
+                assert!(
+                    (edges[caret] - x).abs() <= nearest + ROUNDING_TOLERANCE,
+                    "{align:?} at {x}: caret {caret} edges={edges:?}"
+                );
+            }
+        }
+
+        // Shorter second line in a multiline paragraph also uses its own right edge.
+        let multiline = "abcdefgh\nab";
+        let layout = text.layout(multiline, &body_style(), Some(200.0));
+        let paragraph = layout.paragraph().context("expected a shaped paragraph")?;
+        let metrics = paragraph
+            .get_line_metrics()
+            .context("expected line metrics")?;
+        let line1_y = metrics.get_height(0) as f32 + metrics.get_height(1) as f32 * 0.5;
+        let line1_right = (metrics.get_left(1) + metrics.get_width(1)) as f32;
+        assert_eq!(
+            layout
+                .hit_test(multiline, Point::new(line1_right - 1.0, line1_y))
+                .caret(),
+            multiline.len()
+        );
+
+        // Pure RTL aligned to the right edge at explicit width keeps caret 0 on the rightmost side.
+        let rtl_sample = "أهلا";
+        let rtl_style = TextStyle {
+            rtl: true,
+            ..body_style()
+        };
+        let rtl_layout = text.layout(rtl_sample, &rtl_style, Some(200.0));
+        let rtl_paragraph = rtl_layout
+            .paragraph()
+            .context("expected a shaped paragraph")?;
+        let rtl_metrics = rtl_paragraph
+            .get_line_metrics()
+            .context("expected line metrics")?;
+        let rtl_left = rtl_metrics.get_left(0) as f32;
+        let rtl_right = rtl_left + rtl_metrics.get_width(0) as f32;
+        let first_char_width = rtl_paragraph
+            .create_glyph_info_at_code_unit_index_utf16(0)
+            .context("expected first RTL glyph")?
+            .get_grapheme_cluster_bounds()
+            .size
+            .width;
+        assert!(
+            rtl_left > 80.0,
+            "expected RTL line on right edge, left={rtl_left}"
+        );
+        assert_eq!(
+            rtl_layout
+                .hit_test(rtl_sample, Point::new(rtl_right - 1.0, 5.0))
+                .caret(),
+            0
+        );
+        assert_eq!(
+            rtl_layout
+                .hit_test(
+                    rtl_sample,
+                    Point::new(rtl_right - first_char_width * 0.75, 5.0)
+                )
+                .caret(),
+            'أ'.len_utf8()
+        );
+        assert_eq!(
+            rtl_layout
+                .hit_test(rtl_sample, Point::new(rtl_left + 1.0, 5.0))
+                .caret(),
+            rtl_sample.len()
+        );
+        Ok(())
+    }
+
+    #[test]
     fn unbroken_text_is_as_wide_as_its_trailing_spaces() {
         let mut text = ImpellerTextSystem::new();
         let mut width = |sample: &str| text.layout(sample, &body_style(), None).size().width;
