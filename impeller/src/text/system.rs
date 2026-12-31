@@ -233,7 +233,7 @@ mod tests {
         );
 
         // Pure RTL aligned to the right edge at explicit width keeps caret 0 on the rightmost side.
-        let rtl_sample = "أهلا";
+        let rtl_sample = "ورد";
         let rtl_style = TextStyle {
             rtl: true,
             ..body_style()
@@ -279,7 +279,7 @@ mod tests {
                     Point::new(rtl_right - first_char_width * 0.75, 5.0)
                 )
                 .caret(),
-            'أ'.len_utf8()
+            'و'.len_utf8()
         );
         assert_eq!(
             rtl_layout
