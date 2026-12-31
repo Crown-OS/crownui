@@ -511,12 +511,72 @@ fn dragging_across_the_text_selects_it() {
 }
 
 #[test]
+fn the_caret_remains_visible_at_the_end_of_exact_fit_text() {
+    // Ten 8.4px advances fill the 84px viewport inside width(104.0) with 10px padding each side.
+    let mut app = app("", |field| field.width(104.0));
+    typed(&mut app, "1234567890");
+    app.settle();
+    let frame = app.frame_snapshot();
+    assert!(frame.contains("layer at -1.5,"), "{frame}");
+    assert!(frame.contains("fill 0,0 1.5x16.8 #7170ffff"), "{frame}");
+
+    app.press_key("ArrowLeft");
+    app.settle();
+    let left_frame = app.frame_snapshot();
+    assert!(!left_frame.contains("layer at -"), "{left_frame}");
+    assert!(
+        left_frame.contains("fill 0,0 1.5x16.8 #7170ffff"),
+        "{left_frame}"
+    );
+
+    app.press_key("ArrowRight");
+    app.settle();
+    let end_frame = app.frame_snapshot();
+    assert!(end_frame.contains("layer at -1.5,"), "{end_frame}");
+    assert!(
+        end_frame.contains("fill 0,0 1.5x16.8 #7170ffff"),
+        "{end_frame}"
+    );
+}
+
+#[test]
+fn the_caret_remains_visible_when_text_overflows_and_shrinks_back() {
+    let mut app = app("", |field| field.width(104.0));
+    typed(&mut app, "123456789012345");
+    app.settle();
+    let frame = app.frame_snapshot();
+    assert!(frame.contains("layer at -43.5,"), "{frame}");
+    assert!(frame.contains("fill 0,0 1.5x16.8 #7170ffff"), "{frame}");
+
+    for _ in 0..5 {
+        app.press_key("Backspace");
+    }
+    app.settle();
+    let exact_frame = app.frame_snapshot();
+    assert!(exact_frame.contains("layer at -1.5,"), "{exact_frame}");
+    assert!(
+        exact_frame.contains("fill 0,0 1.5x16.8 #7170ffff"),
+        "{exact_frame}"
+    );
+
+    app.press_key("Backspace");
+    app.settle();
+    let short_frame = app.frame_snapshot();
+    assert!(!short_frame.contains("layer at -"), "{short_frame}");
+    assert!(
+        short_frame.contains("fill 0,0 1.5x16.8 #7170ffff"),
+        "{short_frame}"
+    );
+}
+
+#[test]
 fn long_text_scrolls_so_the_caret_stays_inside_the_field() {
     let mut app = app("", |field| field);
     typed(&mut app, "the quick brown fox jumps over the lazy dog");
     app.settle();
     let frame = app.frame_snapshot();
     assert!(frame.contains("layer at -"), "{frame}");
+    assert!(frame.contains("fill 0,0 1.5x16.8 #7170ffff"), "{frame}");
     app.press_key("Home");
     app.settle();
     assert!(
