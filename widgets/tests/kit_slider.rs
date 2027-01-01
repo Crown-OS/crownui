@@ -328,3 +328,89 @@ fn small_touchpad_moves_add_up_to_whole_steps() {
     }
     assert_eq!(value_of(&mut app), 80.0);
 }
+
+fn stepped_slider(initial: f32, min: f32, max: f32, step: f32) -> TestApp {
+    TestApp::new(component(move |cx| {
+        provide_theme(cx, Theme::dark());
+        let value = cx.signal(initial);
+        vstack((
+            slider(value).range(min, max).step(step),
+            text(bind(move |runtime| format!("Value {}", value.get(runtime)))),
+        ))
+        .p(24.0)
+    }))
+}
+
+#[test]
+fn pointer_reaches_both_endpoints_when_range_is_not_divisible_by_step() {
+    let mut app = stepped_slider(0.0, 0.0, 10.0, 3.0);
+    app.focus(role(Role::Slider));
+    app.press_key("End");
+    let end_value = value_of(&mut app);
+    assert_eq!(end_value, 10.0);
+
+    tap_at_progress(&mut app, 0.0);
+    assert_eq!(value_of(&mut app), 0.0);
+
+    tap_at_progress(&mut app, 1.0);
+    assert_eq!(value_of(&mut app), end_value);
+
+    app.drag(role(Role::Slider), TRACK_LEFT + TRACK_WIDTH * 0.5, 39.0);
+    assert_eq!(value_of(&mut app), 6.0);
+
+    app.drag(role(Role::Slider), 2000.0, 39.0);
+    assert_eq!(value_of(&mut app), 10.0);
+}
+
+#[test]
+fn pointer_and_keyboard_reach_endpoints_with_fractional_steps_and_nonzero_minimum() {
+    let mut app = stepped_slider(0.5, 0.5, 1.85, 0.4);
+    tap_at_progress(&mut app, 1.0);
+    assert_eq!(value_of(&mut app), 1.85);
+    tap_at_progress(&mut app, 0.0);
+    assert_eq!(value_of(&mut app), 0.5);
+
+    app.focus(role(Role::Slider));
+    for expected in [0.9, 1.3, 1.7, 1.85] {
+        app.press_key("ArrowRight");
+        assert!(
+            (value_of(&mut app) - expected).abs() < 1e-5,
+            "expected {expected}, got {}",
+            value_of(&mut app)
+        );
+    }
+}
+
+#[test]
+fn step_larger_than_range_reaches_both_endpoints() {
+    let mut app = stepped_slider(0.0, 0.0, 1.0, 3.0);
+    tap_at_progress(&mut app, 1.0);
+    assert_eq!(value_of(&mut app), 1.0);
+    tap_at_progress(&mut app, 0.0);
+    assert_eq!(value_of(&mut app), 0.0);
+
+    app.focus(role(Role::Slider));
+    app.press_key("ArrowRight");
+    assert_eq!(value_of(&mut app), 1.0);
+    app.press_key("ArrowLeft");
+    assert_eq!(value_of(&mut app), 0.0);
+}
+
+#[test]
+fn reversed_bounds_keep_endpoints_and_directional_steps_consistent() {
+    let mut app = stepped_slider(10.0, 10.0, 0.0, 3.0);
+    tap_at_progress(&mut app, 1.0);
+    assert_eq!(value_of(&mut app), 0.0);
+    tap_at_progress(&mut app, 0.0);
+    assert_eq!(value_of(&mut app), 10.0);
+
+    app.focus(role(Role::Slider));
+    for expected in [7.0, 4.0, 1.0, 0.0] {
+        app.press_key("ArrowRight");
+        assert_eq!(value_of(&mut app), expected);
+    }
+    app.press_key("Home");
+    assert_eq!(value_of(&mut app), 10.0);
+    app.press_key("End");
+    assert_eq!(value_of(&mut app), 0.0);
+}

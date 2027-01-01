@@ -32,29 +32,53 @@ impl SliderScale {
         self.min.max(self.max)
     }
 
+    fn direction(self) -> f32 {
+        if self.max < self.min { -1.0 } else { 1.0 }
+    }
+
     pub(super) fn settle(self, value: f32) -> f32 {
+        let (low, high) = (self.lowest(), self.highest());
+        if value.is_nan() {
+            return self.min;
+        }
+        if value <= low {
+            return low;
+        }
+        if value >= high {
+            return high;
+        }
         let snapped = match self.step {
-            Some(step) if step > 0.0 => {
-                self.lowest() + ((value - self.lowest()) / step).round() * step
+            Some(step) if step > 0.0 && step.is_finite() => {
+                self.min + ((value - self.min) / step).round() * step
             }
             _ => value,
         };
-        snapped.clamp(self.lowest(), self.highest())
+        snapped.clamp(low, high)
     }
 
     pub(super) fn progress(self, value: f32) -> f32 {
-        if self.max == self.min {
+        if self.max == self.min || value.is_nan() {
             return 0.0;
         }
         ((value - self.min) / (self.max - self.min)).clamp(0.0, 1.0)
     }
 
     pub(super) fn value_at(self, progress: f32) -> f32 {
-        self.settle(self.min + progress.clamp(0.0, 1.0) * (self.max - self.min))
+        if progress.is_nan() {
+            return self.min;
+        }
+        let progress = progress.clamp(0.0, 1.0);
+        if progress <= 0.0 {
+            return self.min;
+        }
+        if progress >= 1.0 {
+            return self.max;
+        }
+        self.settle(self.min + progress * (self.max - self.min))
     }
 
     pub(super) fn nudged(self, value: f32, steps: f32) -> f32 {
-        self.settle(value + steps * self.keyboard_step())
+        self.settle(value + steps * self.direction() * self.keyboard_step())
     }
 
     /// The part of `steps` that moves the value: a stepped scale only moves by whole steps.
@@ -144,5 +168,90 @@ mod tests {
             Some(6.0)
         );
         assert_eq!(stepped.after_key(4.0, NamedKey::PageUp, false), Some(10.0));
+    }
+
+    #[test]
+    fn endpoints_are_reachable_when_range_is_not_divisible_by_step() {
+        let scale = SliderScale {
+            min: 0.0,
+            max: 10.0,
+            step: Some(3.0),
+        };
+        assert_eq!(
+            scale.value_at(0.0),
+            scale.after_key(5.0, NamedKey::Home, false).unwrap_or(-1.0)
+        );
+        assert_eq!(
+            scale.value_at(1.0),
+            scale.after_key(0.0, NamedKey::End, false).unwrap_or(-1.0)
+        );
+        assert_eq!(scale.value_at(0.95), 9.0);
+        assert_eq!(
+            scale.after_key(9.0, NamedKey::ArrowRight, false),
+            Some(10.0)
+        );
+
+        let larger_step = SliderScale {
+            min: 0.0,
+            max: 1.0,
+            step: Some(3.0),
+        };
+        assert_eq!(larger_step.value_at(0.0), 0.0);
+        assert_eq!(larger_step.value_at(1.0), 1.0);
+        assert_eq!(
+            larger_step.after_key(0.0, NamedKey::ArrowRight, false),
+            Some(1.0)
+        );
+        assert_eq!(
+            larger_step.after_key(1.0, NamedKey::ArrowLeft, false),
+            Some(0.0)
+        );
+    }
+
+    #[test]
+    fn fractional_steps_nonzero_minimum_and_reversed_bounds_work_consistently() {
+        let fractional = SliderScale {
+            min: 0.5,
+            max: 1.85,
+            step: Some(0.4),
+        };
+        assert_eq!(fractional.value_at(0.0), 0.5);
+        assert_eq!(fractional.value_at(1.0), 1.85);
+        assert!((fractional.value_at(0.3) - 0.9).abs() < 1e-5);
+        assert_eq!(
+            fractional.after_key(1.7, NamedKey::ArrowRight, false),
+            Some(1.85)
+        );
+
+        let offset_fractional = SliderScale {
+            min: 100.0,
+            max: 100.7,
+            step: Some(0.3),
+        };
+        assert_eq!(offset_fractional.value_at(0.0), 100.0);
+        assert_eq!(offset_fractional.value_at(1.0), 100.7);
+
+        let reversed = SliderScale {
+            min: 10.0,
+            max: 0.0,
+            step: Some(3.0),
+        };
+        assert_eq!(reversed.value_at(0.0), 10.0);
+        assert_eq!(reversed.value_at(1.0), 0.0);
+        assert_eq!(reversed.value_at(0.3), 7.0);
+        assert_eq!(
+            reversed.after_key(10.0, NamedKey::ArrowRight, false),
+            Some(7.0)
+        );
+        assert_eq!(
+            reversed.after_key(1.0, NamedKey::ArrowRight, false),
+            Some(0.0)
+        );
+        assert_eq!(
+            reversed.after_key(4.0, NamedKey::ArrowLeft, false),
+            Some(7.0)
+        );
+        assert_eq!(reversed.after_key(0.0, NamedKey::Home, false), Some(10.0));
+        assert_eq!(reversed.after_key(10.0, NamedKey::End, false), Some(0.0));
     }
 }

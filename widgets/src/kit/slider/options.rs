@@ -7,7 +7,8 @@ pub trait SliderOptions: Sized {
     /// The value range; the default is `0.0..=1.0`.
     fn range(self, min: f32, max: f32) -> Self;
 
-    /// Snaps every pointer and keyboard value to multiples of `step` from the range's start.
+    /// Snaps interior pointer and keyboard values to multiples of `step` from the range's start,
+    /// while keeping both range endpoints reachable.
     fn step(self, step: f32) -> Self;
 }
 
