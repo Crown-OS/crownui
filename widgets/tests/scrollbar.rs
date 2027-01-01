@@ -172,3 +172,89 @@ fn a_wide_content_gets_a_bar_along_the_bottom() {
     let first = app.find(role(Role::Button).name("Column 0")).bounds;
     assert!((-first.min_x() - 300.0).abs() < 0.5, "{first:?}");
 }
+
+#[test]
+fn dragging_a_full_track_compact_vertical_scrollbar_preserves_nonzero_offset() {
+    let mut app = TestApp::with_size(
+        vstack(
+            scroll_view(vstack(
+                (0..20)
+                    .map(|index| button(format!("Row {index}")).h(20.0).w(200.0))
+                    .collect::<Vec<_>>(),
+            ))
+            .h(30.0)
+            .w(240.0)
+            .role(Role::ScrollView),
+        ),
+        240.0,
+        120.0,
+    );
+    wheel(&mut app, 190.0);
+    app.pointer_move(100.0, 15.0).advance_ms(300);
+    let before = offset(&mut app);
+    assert!((before - 190.0).abs() < 0.5, "{before}");
+    let layout = app.layout_snapshot();
+    assert!(layout.contains("8x26 absolute w-8 h-26"), "{layout}");
+
+    // Grab the 26px thumb occupying the entire 26px track and drag downward and upward.
+    app.pointer_down(237.0, 10.0);
+    for y in [14.0, 22.0, 4.0] {
+        app.pointer_move(237.0, y);
+    }
+    app.pointer_up(237.0, 4.0).advance_ms(50);
+    let after = offset(&mut app);
+    assert!(after.is_finite(), "{after}");
+    assert!(
+        (after - before).abs() < 0.5,
+        "scroll unexpectedly jumped from {before} to {after}"
+    );
+}
+
+#[test]
+fn dragging_a_full_track_compact_horizontal_scrollbar_preserves_nonzero_offset() {
+    let mut app = TestApp::with_size(
+        scroll_view(
+            hstack(
+                (0..20)
+                    .map(|index| button(format!("Col {index}")).w(40.0).h(20.0))
+                    .collect::<Vec<_>>(),
+            )
+            .w(800.0),
+        )
+        .h(100.0)
+        .w(30.0)
+        .role(Role::ScrollView),
+        200.0,
+        120.0,
+    );
+    app.scroll(role(Role::ScrollView), 0.0);
+    // Scroll horizontally via synthetic wheel event.
+    app.deliver(windowing::WindowEvent::Wheel(input::WheelEvent {
+        delta: input::WheelDelta::Pixels(geometry::Vector::new(180.0, 0.0)),
+        position: geometry::Point::new(15.0, 50.0),
+        modifiers: input::Modifiers::NONE,
+        source: input::AxisSource::Wheel,
+        stop: false,
+        timestamp: std::time::Duration::ZERO,
+    }));
+    app.pointer_move(15.0, 50.0).advance_ms(300);
+    let before = -app.find(role(Role::Button).name("Col 0")).bounds.min_x();
+    assert!(
+        before > 50.0,
+        "expected horizontal scroll offset, got {before}"
+    );
+    let layout = app.layout_snapshot();
+    assert!(layout.contains("26x8 absolute"), "{layout}");
+
+    app.pointer_down(12.0, 97.0);
+    for x in [18.0, 25.0, 6.0] {
+        app.pointer_move(x, 97.0);
+    }
+    app.pointer_up(6.0, 97.0).advance_ms(50);
+    let after = -app.find(role(Role::Button).name("Col 0")).bounds.min_x();
+    assert!(after.is_finite(), "{after}");
+    assert!(
+        (after - before).abs() < 0.5,
+        "horizontal scroll jumped from {before} to {after}"
+    );
+}
