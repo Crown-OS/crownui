@@ -3,8 +3,8 @@ use view::{Cx, Listener, NodeId, Styled, bind, component, show};
 
 use super::{
     bubble::tooltip_bubble,
-    hover::HoverReveal,
-    metrics::{BUBBLE_HEIGHT, GAP},
+    hover::{AnchorFrame, HoverReveal},
+    metrics::GAP,
 };
 use crate::{
     stack::{hstack, vstack},
@@ -41,12 +41,30 @@ pub(crate) fn attach(
 ) -> NodeId {
     let reveal = HoverReveal::new(cx, anchor, options.start_visible);
     let size = cx.observe_size(anchor);
+    let anchor_rect = cx.observe_rect(anchor);
+    let window_size = cx.window_size();
     let frame = reveal.frame;
+    let bubble_size = reveal.bubble_size;
     let side = options.side;
+    cx.effect(move |runtime| {
+        if !reveal.visible.get(runtime) {
+            return;
+        }
+        let anchor = anchor_rect.get(runtime);
+        let window = window_size.get(runtime);
+        let measured = bubble_size.get(runtime);
+        if anchor.size.is_empty() || window.is_empty() {
+            return;
+        }
+        let next = AnchorFrame::place(anchor, window, measured.height);
+        if frame.with_untracked(runtime, |current| *current != next) {
+            frame.set(runtime, next);
+        }
+    });
     let bubble = move || {
         component(move |cx| {
             let above = frame.with_untracked(cx, |frame| frame.flipped);
-            tooltip_bubble(label, frame, above, side)
+            tooltip_bubble(label, frame, bubble_size, above, side)
         })
     };
     let labels = hstack(show(reveal.visible, bubble, || vstack(())))
@@ -55,22 +73,21 @@ pub(crate) fn attach(
         .pointer_events_none()
         .transition(instant())
         .top_layer();
+    let top = bind(move |runtime| {
+        frame.get(runtime).top_offset(
+            side,
+            size.get(runtime).height,
+            bubble_size.get(runtime).height,
+        )
+    });
     let overlay = match side {
         TooltipSide::Below => labels
             .left(bind(move |runtime| -frame.get(runtime).left))
             .w(bind(move |runtime| frame.get(runtime).window_width))
-            .top(bind(move |runtime| {
-                if frame.get(runtime).flipped {
-                    -(BUBBLE_HEIGHT + GAP)
-                } else {
-                    size.get(runtime).height + GAP
-                }
-            })),
+            .top(top),
         TooltipSide::Right => labels
             .left(bind(move |runtime| size.get(runtime).width + GAP))
-            .top(bind(move |runtime| {
-                (size.get(runtime).height - BUBBLE_HEIGHT) / 2.0
-            })),
+            .top(top),
     };
     let overlay = cx.build(overlay);
     let enabled = move |cx: &mut Cx| options.enabled.is_none_or(|enabled| enabled.get(cx));

@@ -1,3 +1,4 @@
+use geometry::Size;
 use reactive::{Memo, Signal};
 use semantics::Role;
 use view::{Cx, Edges, Element, Kind, NodeId, Semantic, StyleProp, Styled, bind};
@@ -13,6 +14,7 @@ use crate::{
 pub struct TooltipBubbleKind {
     label: Memo<String>,
     frame: Signal<AnchorFrame>,
+    bubble_size: Signal<Size>,
     side: TooltipSide,
 }
 
@@ -23,9 +25,16 @@ impl Kind for TooltipBubbleKind {
         let theme = use_theme(cx);
         let label = self.label;
         let frame = self.frame;
+        let bubble_size = self.bubble_size;
         let side = self.side;
         cx.set_role(node, Role::Tooltip);
         let size = cx.observe_size(node);
+        cx.effect(move |runtime| {
+            let measured = size.get(runtime);
+            if bubble_size.with_untracked(runtime, |current| *current != measured) {
+                bubble_size.set(runtime, measured);
+            }
+        });
         if side == TooltipSide::Below {
             cx.bind_style(node, move |runtime| {
                 let left = frame.get(runtime).label_left(size.get(runtime).width);
@@ -43,6 +52,7 @@ impl Kind for TooltipBubbleKind {
 pub(super) fn tooltip_bubble(
     label: Memo<String>,
     frame: Signal<AnchorFrame>,
+    bubble_size: Signal<Size>,
     flipped: bool,
     side: TooltipSide,
 ) -> Element<TooltipBubbleKind> {
@@ -56,20 +66,27 @@ pub(super) fn tooltip_bubble(
         (_, true) => 1.0,
         (_, false) => 0.0,
     };
-    Element::new(TooltipBubbleKind { label, frame, side })
-        .label(bind(move |runtime| label.get(runtime)))
-        .shrink(0.0)
-        .max_w(MAX_WIDTH)
-        .px(H_PADDING)
-        .py(V_PADDING)
-        .border(BORDER_WIDTH)
-        .rounded(RADIUS)
-        .text_size(TEXT_SIZE)
-        .leading(LINE_HEIGHT)
-        .font_family(INTER_FAMILY)
-        .pointer_events_none()
-        .origin(if side == TooltipSide::Right { 0.0 } else { 0.5 }, origin_y)
-        .enter(|style| style.opacity(0.0).scale(APPEAR_SCALE).translate_y(slide))
-        .exit(|style| style.opacity(0.0).scale(APPEAR_SCALE))
-        .transition(spring::crisp())
+    Element::new(TooltipBubbleKind {
+        label,
+        frame,
+        bubble_size,
+        side,
+    })
+    .label(bind(move |runtime| label.get(runtime)))
+    .shrink(0.0)
+    .max_w(bind(move |runtime| {
+        frame.get(runtime).max_bubble_width(side)
+    }))
+    .px(H_PADDING)
+    .py(V_PADDING)
+    .border(BORDER_WIDTH)
+    .rounded(RADIUS)
+    .text_size(TEXT_SIZE)
+    .leading(LINE_HEIGHT)
+    .font_family(INTER_FAMILY)
+    .pointer_events_none()
+    .origin(if side == TooltipSide::Right { 0.0 } else { 0.5 }, origin_y)
+    .enter(|style| style.opacity(0.0).scale(APPEAR_SCALE).translate_y(slide))
+    .exit(|style| style.opacity(0.0).scale(APPEAR_SCALE))
+    .transition(spring::crisp())
 }

@@ -14,5 +14,7 @@ pub(super) const LINE_HEIGHT: f32 = 1.2;
 pub(super) const BORDER_WIDTH: f32 = 1.0;
 pub(super) const APPEAR_SCALE: f32 = 0.96;
 
-/// Height of a one-line bubble, for deciding whether it fits below its anchor.
+/// Height of a one-line bubble, used as an initial estimate before layout.
 pub(super) const BUBBLE_HEIGHT: f32 = TEXT_SIZE * LINE_HEIGHT + 2.0 * V_PADDING;
+/// Minimum horizontal wrap width even in very narrow windows.
+pub(super) const MIN_BUBBLE_WIDTH: f32 = 2.0 * H_PADDING + 2.0 * BORDER_WIDTH;
