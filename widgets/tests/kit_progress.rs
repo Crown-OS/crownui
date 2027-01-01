@@ -38,9 +38,74 @@ fn the_track_is_the_palettes_and_the_fill_stops_where_the_fraction_says() {
 }
 
 #[test]
-fn a_bar_that_cannot_yet_be_its_own_pill_paints_no_fill() {
-    let app = stage(progress(7.0 / 240.0));
-    assert!(!app.frame_snapshot().contains("gradient"));
+fn small_positive_values_paint_a_visible_clipped_fill_at_default_width() {
+    for (fraction, expected_fill) in [
+        (
+            0.01,
+            "fill 0,0 2.4x8 r1.2 gradient(#828fffff@0,#7170ffff@1)",
+        ),
+        (
+            0.02,
+            "fill 0,0 4.8x8 r2.4 gradient(#828fffff@0,#7170ffff@1)",
+        ),
+        (
+            0.03,
+            "fill 0,0 7.2x8 r3.6 gradient(#828fffff@0,#7170ffff@1)",
+        ),
+        (
+            7.0 / 240.0,
+            "fill 0,0 7x8 r3.5 gradient(#828fffff@0,#7170ffff@1)",
+        ),
+    ] {
+        let app = stage(progress(fraction));
+        let frame = app.frame_snapshot();
+        assert!(frame.contains("clip 0,0 240x8 r4"), "{fraction}\n{frame}");
+        assert!(frame.contains(expected_fill), "{fraction}\n{frame}");
+    }
+}
+
+#[test]
+fn narrow_allocations_scale_corners_and_skip_empty_bounds() {
+    let full_narrow = stage(progress(1.0).w(4.0)).frame_snapshot();
+    assert!(
+        full_narrow.contains("fill 0,0 4x8 r2 gradient(#828fffff@0,#7170ffff@1)"),
+        "{full_narrow}"
+    );
+    assert!(!full_narrow.contains("clip 0,0 4x8"), "{full_narrow}");
+
+    let half_narrow = stage(progress(0.5).w(4.0)).frame_snapshot();
+    assert!(half_narrow.contains("clip 0,0 4x8 r2"), "{half_narrow}");
+    assert!(
+        half_narrow.contains("fill 0,0 2x8 r1 gradient(#828fffff@0,#7170ffff@1)"),
+        "{half_narrow}"
+    );
+
+    let tiny_narrow = stage(progress(0.01).w(10.0)).frame_snapshot();
+    assert!(tiny_narrow.contains("clip 0,0 10x8 r4"), "{tiny_narrow}");
+    assert!(
+        tiny_narrow.contains("fill 0,0 0.1x8 r0.05 gradient(#828fffff@0,#7170ffff@1)"),
+        "{tiny_narrow}"
+    );
+
+    let empty = stage(progress(0.5).w(0.0)).frame_snapshot();
+    assert!(!empty.contains("gradient"), "{empty}");
+}
+
+#[test]
+fn taller_progress_bars_preserve_track_corner_radius_at_full_and_small_values() {
+    let full_tall = stage(progress(1.0).h(32.0)).frame_snapshot();
+    assert!(
+        full_tall.contains("fill 0,0 240x32 r4 gradient(#828fffff@0,#7170ffff@1)"),
+        "{full_tall}"
+    );
+    assert!(!full_tall.contains("clip 0,0 240x32"), "{full_tall}");
+
+    let small_tall = stage(progress(0.01).h(32.0)).frame_snapshot();
+    assert!(small_tall.contains("clip 0,0 240x32 r4"), "{small_tall}");
+    assert!(
+        small_tall.contains("fill 0,0 2.4x32 r1.2 gradient(#828fffff@0,#7170ffff@1)"),
+        "{small_tall}"
+    );
 }
 
 #[test]
