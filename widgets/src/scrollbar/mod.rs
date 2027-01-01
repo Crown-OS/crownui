@@ -230,7 +230,11 @@ fn thumb(source: Source, axis: Axis) -> Element<impl view::Kind> {
                 Axis::Horizontal => event.total.x,
             };
             let start = grabbed_at.get(cx);
-            source.scroll_to(cx, axis, bar.offset_for_position(start + moved));
+            let current = source.offset(cx, axis);
+            let next = bar.drag_offset(current, start, moved);
+            if next != current {
+                source.scroll_to(cx, axis, next);
+            }
         })
         .on_drag_end(move |cx, _| source.activity.dragging.set(cx, false))
 }

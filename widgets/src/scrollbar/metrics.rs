@@ -22,10 +22,14 @@ impl Bar {
 
     /// The thumb's length: the track in the ratio of the visible area to the content.
     pub(super) fn thumb_length(self) -> f32 {
-        if self.content <= 0.0 {
-            return self.track.max(0.0);
+        let track = if self.track.is_finite() {
+            self.track.max(0.0)
+        } else {
+            return 0.0;
+        };
+        if self.content <= 0.0 || !self.content.is_finite() {
+            return track;
         }
-        let track = self.track.max(0.0);
         (track * self.viewport / self.content).clamp(MIN_THUMB.min(track), track)
     }
 
@@ -36,33 +40,69 @@ impl Bar {
     /// Where the thumb starts along the track for a scroll `offset`.
     pub(super) fn thumb_position(self, offset: f32) -> f32 {
         let scrollable = self.scrollable();
-        if scrollable <= 0.0 {
+        if scrollable <= 0.0 || !offset.is_finite() {
             return 0.0;
         }
         (offset / scrollable).clamp(0.0, 1.0) * self.travel()
     }
 
-    /// The scroll offset that puts the thumb's start at `position` along the track.
-    pub(super) fn offset_for_position(self, position: f32) -> f32 {
-        let travel = self.travel();
-        if travel <= 0.0 {
-            return 0.0;
+    /// The scroll offset that puts the thumb's start at `position` along the track, or `None`
+    /// when an overflowing bar has no available thumb travel or `position` is not finite.
+    pub(super) fn try_offset_for_position(self, position: f32) -> Option<f32> {
+        let scrollable = self.scrollable();
+        if scrollable <= 0.0 {
+            return Some(0.0);
         }
-        (position / travel).clamp(0.0, 1.0) * self.scrollable()
+        let travel = self.travel();
+        if travel <= 0.0 || !travel.is_finite() || !position.is_finite() {
+            return None;
+        }
+        Some((position / travel).clamp(0.0, 1.0) * scrollable)
+    }
+
+    /// The scroll offset after dragging a thumb grabbed at `start` by `moved` logical pixels.
+    /// When an overflowing thumb fills the track (`travel == 0`), preserves `current_offset`
+    /// clamped to the scrollable range instead of resetting to zero or dividing by zero.
+    pub(super) fn drag_offset(self, current_offset: f32, start: f32, moved: f32) -> f32 {
+        let current = if current_offset.is_finite() {
+            current_offset.clamp(0.0, self.scrollable())
+        } else {
+            0.0
+        };
+        if !start.is_finite() || !moved.is_finite() {
+            return current;
+        }
+        self.try_offset_for_position(start + moved)
+            .unwrap_or(current)
+    }
+
+    /// The scroll offset that puts the thumb's start at `position` along the track.
+    #[cfg(test)]
+    pub(super) fn offset_for_position(self, position: f32) -> f32 {
+        self.try_offset_for_position(position).unwrap_or(0.0)
     }
 
     /// The offset after pressing the track at `press` (along the track): a page toward it when
     /// it is off the thumb, unchanged when it is on it.
     pub(super) fn after_track_press(self, offset: f32, press: f32) -> f32 {
-        let start = self.thumb_position(offset);
-        let target = if press < start {
-            offset - self.viewport
-        } else if press > start + self.thumb_length() {
-            offset + self.viewport
+        let scrollable = self.scrollable();
+        let current = if offset.is_finite() {
+            offset.clamp(0.0, scrollable)
         } else {
-            offset
+            0.0
         };
-        target.clamp(0.0, self.scrollable())
+        if !press.is_finite() {
+            return current;
+        }
+        let start = self.thumb_position(current);
+        let target = if press < start {
+            current - self.viewport
+        } else if press > start + self.thumb_length() {
+            current + self.viewport
+        } else {
+            current
+        };
+        target.clamp(0.0, scrollable)
     }
 }
 
@@ -175,5 +215,36 @@ mod tests {
         };
         assert_eq!(fits.thumb_position(10.0), 0.0);
         assert_eq!(fits.offset_for_position(10.0), 0.0);
+        assert_eq!(fits.drag_offset(0.0, 0.0, 10.0), 0.0);
+    }
+
+    #[test]
+    fn an_overflowing_full_track_thumb_preserves_offset_without_reset_or_invalid_values() {
+        let compact = Bar {
+            viewport: 20.0,
+            content: 400.0,
+            track: 16.0,
+        };
+        assert!(compact.overflows());
+        assert_eq!(compact.thumb_length(), 16.0);
+        assert_eq!(compact.travel(), 0.0);
+        assert_eq!(compact.try_offset_for_position(0.0), None);
+        for offset in [0.0, 190.0, 380.0] {
+            let start = compact.thumb_position(offset);
+            for moved in [0.0, 4.0, -4.0, 50.0, -50.0] {
+                assert_eq!(compact.drag_offset(offset, start, moved), offset);
+            }
+        }
+
+        let zero_track = Bar {
+            track: 0.0,
+            ..compact
+        };
+        assert_eq!(zero_track.drag_offset(190.0, 0.0, 12.0), 190.0);
+        assert_eq!(compact.drag_offset(500.0, 0.0, 0.0), 380.0);
+        assert_eq!(BAR.drag_offset(150.0, 16.0, f32::NAN), 150.0);
+        assert_eq!(BAR.drag_offset(150.0, 16.0, f32::INFINITY), 150.0);
+        assert_eq!(BAR.drag_offset(150.0, 16.0, 16.0), 150.0);
+        assert_eq!(BAR.thumb_position(f32::NAN), 0.0);
     }
 }
