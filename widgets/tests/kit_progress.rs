@@ -92,6 +92,23 @@ fn narrow_allocations_scale_corners_and_skip_empty_bounds() {
 }
 
 #[test]
+fn taller_progress_bars_preserve_track_corner_radius_at_full_and_small_values() {
+    let full_tall = stage(progress(1.0).h(32.0)).frame_snapshot();
+    assert!(
+        full_tall.contains("fill 0,0 240x32 r4 gradient(#828fffff@0,#7170ffff@1)"),
+        "{full_tall}"
+    );
+    assert!(!full_tall.contains("clip 0,0 240x32"), "{full_tall}");
+
+    let small_tall = stage(progress(0.01).h(32.0)).frame_snapshot();
+    assert!(small_tall.contains("clip 0,0 240x32 r4"), "{small_tall}");
+    assert!(
+        small_tall.contains("fill 0,0 2.4x32 r1.2 gradient(#828fffff@0,#7170ffff@1)"),
+        "{small_tall}"
+    );
+}
+
+#[test]
 fn nonsense_fractions_are_clamped() {
     for (fraction, fill) in [
         (-1.0, None),

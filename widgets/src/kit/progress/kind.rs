@@ -31,17 +31,20 @@ fn paint_fill(list: &mut DrawList, bounds: Size, filled_width: f32, accent: Grad
         return;
     }
     let filled_width = filled_width.min(bounds.width);
-    let track_diameter = bounds.width.min(bounds.height);
+    let track_radius = (HEIGHT / 2.0)
+        .min(bounds.width / 2.0)
+        .min(bounds.height / 2.0);
+    let fill_radius = track_radius.min(filled_width / 2.0);
     let fill_rect = Rect::new(Point::ZERO, Size::new(filled_width, bounds.height));
-    let fill_radii = CornerRadii::uniform(filled_width.min(bounds.height) / 2.0);
+    let fill_radii = CornerRadii::uniform(fill_radius);
     let brush = accent.horizontal(0.0, bounds.width);
-    // A fill narrower than the track's circular ends would spill past its rounded corners unless
+    // A fill narrower than the track's rounded leading corners would spill past them unless
     // clipped to the track capsule.
-    if filled_width < track_diameter {
+    if fill_radius < track_radius {
         list.save();
         list.clip(
             Rect::new(Point::ZERO, bounds),
-            CornerRadii::uniform(track_diameter / 2.0),
+            CornerRadii::uniform(track_radius),
         );
         list.fill(fill_rect, fill_radii, brush);
         list.restore();
@@ -137,6 +140,20 @@ mod tests {
             list.commands()[0],
             DrawCommand::FillRoundedRect(rect, radii, _)
                 if rect == Rect::new(Point::ZERO, bounds) && radii == CornerRadii::uniform(2.0)
+        ));
+    }
+
+    #[test]
+    fn taller_bars_keep_track_corner_radius_consistent() {
+        let accent = Theme::dark().accent;
+        let bounds = Size::new(240.0, 32.0);
+        let mut list = DrawList::new();
+        paint_fill(&mut list, bounds, bounds.width, accent);
+        assert_eq!(list.commands().len(), 1);
+        assert!(matches!(
+            list.commands()[0],
+            DrawCommand::FillRoundedRect(rect, radii, _)
+                if rect == Rect::new(Point::ZERO, bounds) && radii == CornerRadii::uniform(4.0)
         ));
     }
 }
